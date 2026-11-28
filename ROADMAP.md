@@ -14,8 +14,8 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ---
 
-## v1.1.0 — Ramah Harian & Orang Tua
-Fokus membuat pemakaian rutin sehari-hari makin cepat, nyaman dibaca, dan membantu pengguna lanjut usia.
+## v1.1.0 — Lebih Nyaman Dipakai Sehari-hari
+Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
 - [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
 - [ ] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
 - [ ] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
@@ -42,7 +42,7 @@ Fokus mendampingi pemeriksaan laboratorium berkala agar arsip tetap rapi walau k
 
 ---
 
-## v1.4.0 — Laporan & Ringkasan Tren Pintar (100% Lokal)
+## v1.4.0 — Ringkasan Tren & PDF Dokter Lebih Lengkap
 Fokus membantu pengguna dan dokter membaca pola kesehatan lebih cepat tanpa mengirim data ke server atau AI eksternal.
 - [ ] **Ringkasan Tren Otomatis Lokal** — perbandingan berbasis aturan klinis (misal selisih rata-rata tensi pagi vs malam dan persentase kepatuhan minum obat bulanan)
 - [ ] **Laporan PDF Dokter v2** — menyertakan grafik tren ringkas, daftar obat rutin aktif, dan ringkasan kepatuhan minum obat
@@ -50,7 +50,7 @@ Fokus membantu pengguna dan dokter membaca pola kesehatan lebih cepat tanpa meng
 
 ---
 
-## v1.5.0 — Otomatisasi Ringan & Widget Android
+## v1.5.0 — Widget Layar Depan & Baca Angka dari Foto
 Fokus mengurangi hambatan pencatatan rutin.
 - [ ] **Widget Layar Utama Android** — tampilkan jadwal minum obat berikutnya (centang langsung dari layar depan) dan ringkasan tensi/gula terakhir
 - [ ] **Pengingat Cadangan Berkala** — pengingat halus berkala (misal tiap 30 hari) untuk menyimpan file `.catatsehat` ke Google Drive atau memori HP
