@@ -14,15 +14,21 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ---
 
-## v1.1.0 — Lebih Nyaman Dipakai Sehari-hari
+## v1.1.2 — Lebih Nyaman Dipakai Sehari-hari *(Rilis gabungan langsung v1.1.0 + v1.1.1 + v1.1.2)*
 Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
-- [ ] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
-- [ ] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
-- [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
+
+### v1.1.0 *(Not Released — digabung ke v1.1.2)*
 - [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
 - [ ] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
 - [ ] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
 - [ ] **Peringatan Stok Obat** — hitung sisa tablet/kapsul otomatis tiap obat dicentang dan beri pengingat sebelum obat habis
+
+### v1.1.1 *(Not Released — digabung ke v1.1.2)*
+- [ ] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
+- [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
+
+### v1.1.2 *(Rilis berikutnya)*
+- [ ] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
 
 ---
 
@@ -34,8 +40,9 @@ Fokus membantu satu HP mencatat kesehatan lebih dari satu anggota keluarga (misa
 
 ---
 
-## v1.3.0 — Cek Lab Lebih Lengkap & Lampiran Foto Offline
-Fokus mendampingi pemeriksaan laboratorium berkala agar arsip tetap rapi walau kertas lab hilang.
+## v1.3.0 — Cek Lab Lebih Lengkap, Foto Lab & Pengingat Tensi (HBPM)
+Fokus mendampingi pemeriksaan berkala di rumah maupun laboratorium agar arsip tetap rapi walau kertas lab hilang.
+- [ ] **Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)** — jadwal pengingat cek tekanan darah 2x sehari (pagi & malam) selama 3–7 hari jelang kontrol dokter atau 1–3x seminggu saat tensi stabil, lengkap dengan timer jeda 1 menit untuk 2x ukur otomatis dirata-rata dan checklist singkat sebelum tensi
 - [ ] **Lampiran Foto Lembar Lab & Resep (Lokal)** — simpan foto terkompresi di penyimpanan internal aplikasi tanpa memenuhi galeri utama
 - [ ] **Metrik Opsional Tambahan** *(nonaktif secara default, bisa dinyalakan di `Atur`)*:
   - **HbA1c** (pemantauan rata-rata gula darah 3 bulanan)
