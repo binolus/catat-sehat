@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catat Sehat — Aplikasi Catatan Kesehatan Offline untuk Android</title>
+  <meta name="description" content="Catat tensi, gula darah, kolesterol, asam urat, hasil lab, dan pengingat obat langsung di HP Android. Gratis, 100% offline, tanpa akun, dan privasi terjaga.">
+  <meta property="og:title" content="Catat Sehat — Catatan Kesehatan Offline untuk Android">
+  <meta property="og:description" content="Simpan riwayat tensi, gula darah, kolesterol, asam urat, fungsi hati, ginjal, dan jadwal obat langsung di HP. Gratis, tanpa akun, tanpa server.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="screenshots/01_beranda.png">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten-utama">Langsung ke isi utama</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#beranda" aria-label="Catat Sehat, kembali ke atas">
+        <img src="assets/icon.png" alt="" width="38" height="38" class="brand-icon">
+        <span class="brand-name">Catat Sehat</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Navigasi utama">
+        <a href="#tampilan">Tampilan</a>
+        <a href="#catatan">Yang Bisa Dicatat</a>
+        <a href="#manfaat">Keunggulan</a>
+        <a href="#cara-pasang">Cara Pasang</a>
+        <a href="#tanya-jawab">Tanya Jawab</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          class="btn btn-primary btn-sm js-apk-link"
+          href="https://github.com/binolus/catat-sehat/releases/latest"
+          rel="noopener"
+        >Unduh APK</a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="Buka menu navigasi"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Navigasi ponsel" hidden>
+      <div class="container mobile-nav-inner">
+        <a href="#tampilan">Tampilan Aplikasi</a>
+        <a href="#catatan">Yang Bisa Dicatat</a>
+        <a href="#manfaat">Kenapa Nyaman Dipakai</a>
+        <a href="#cara-pasang">Cara Pasang di HP</a>
+        <a href="#tanya-jawab">Tanya Jawab</a>
+        <a
+          class="btn btn-primary js-apk-link"
+          href="https://github.com/binolus/catat-sehat/releases/latest"
+          rel="noopener"
+        >Unduh APK Gratis</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="konten-utama">
+    <!-- Hero -->
+    <section id="beranda" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="status-dot" aria-hidden="true"></span>
+            Aplikasi Android • 100% Offline • Gratis &amp; Sumber Terbuka
+          </p>
+
+          <h1>Catat hasil cek kesehatan di HP sendiri, tanpa ribet bikin akun.</h1>
+
+          <p class="hero-lead">
+            Simpan riwayat tensi, gula darah, kolesterol, asam urat, hasil lab, sampai pengingat minum obat dalam satu tempat yang rapi. Jalan tanpa internet, dan catatan Anda tidak pernah dikirim ke server mana pun.
+          </p>
+
+          <div class="hero-cta">
+            <a
+              class="btn btn-primary btn-lg js-apk-link"
+              href="https://github.com/binolus/catat-sehat/releases/latest"
+              rel="noopener"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+              <span class="js-apk-label">Unduh APK Android</span>
+            </a>
+
+            <a class="btn btn-secondary btn-lg" href="#cara-pasang">
+              Lihat Cara Pasang
+            </a>
+          </div>
+
+          <p class="release-meta" id="release-meta" aria-live="polite">
+            Untuk Android • Gratis tanpa iklan • Kode terbuka (GPLv3)
+          </p>
+
+          <ul class="trust-list">
+            <li>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Tidak perlu email, nomor HP, apalagi NIK</span>
+            </li>
+            <li>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Cocok untuk pemakaian pribadi maupun orang tua</span>
+            </li>
+            <li>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Bisa cetak ringkasan PDF saat kontrol ke dokter</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <figure class="phone-frame">
+            <img
+              src="screenshots/01_beranda.png"
+              alt="Tampilan Beranda Catat Sehat yang menampilkan pengingat obat harian serta ringkasan tensi, berat badan, dan hasil pemeriksaan lainnya"
+              width="772"
+              height="1445"
+              fetchpriority="high"
+            >
+            <figcaption class="sr-only">Tangkapan layar beranda aplikasi Catat Sehat di Android.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plain-language privacy strip -->
+    <section class="promise-strip" aria-label="Prinsip Catat Sehat">
+      <div class="container promise-grid">
+        <div class="promise-item">
+          <h2>Data tinggal di HP Anda</h2>
+          <p>Semua angka tersimpan di memori perangkat sendiri. Buka aplikasi kapan saja, bahkan saat tidak ada sinyal.</p>
+        </div>
+        <div class="promise-item">
+          <h2>Angka langsung jelas artinya</h2>
+          <p>Setiap catatan otomatis diberi tanda warna yang mudah dipahami—normal, perlu perhatian, atau tinggi—mengikuti standar lab pilihan Anda.</p>
+        </div>
+        <div class="promise-item">
+          <h2>Tanpa iklan &amp; tanpa langganan</h2>
+          <p>Dibuat sebagai aplikasi sumber terbuka berlisensi GPLv3. Semua fitur lengkap bisa langsung dipakai sejak hari pertama.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Screenshot Tour -->
+    <section id="tampilan" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Tampilan Asli Aplikasi</p>
+          <h2>Bentuk layarnya bersih, hurufnya jelas dibaca</h2>
+          <p class="section-desc">Pilih menu di bawah untuk melihat langsung isi tiap layar sebelum memasangnya di HP Anda.</p>
+        </div>
+
+        <div class="tour-layout">
+          <div class="tour-controls" role="tablist" aria-label="Pilihan tampilan layar Catat Sehat">
+            <button
+              type="button"
+              class="tour-tab"
+              role="tab"
+              id="tab-tensi"
+              aria-selected="true"
+              aria-controls="panel-layar"
+              data-src="screenshots/02_tekanan_darah.png"
+              data-alt="Layar Tekanan Darah menampilkan nilai sistolik, diastolik, detak jantung, pilihan pedoman medis, dan grafik garis perkembangan dari waktu ke waktu"
+              data-title="Grafik tren yang gampang dibaca"
+              data-body="Lihat naik-turunnya tekanan darah dan detak jantung dari minggu ke minggu atau tahun ke tahun, lengkap dengan zona warna normal."
+            >
+              <span class="tour-tab-title">1. Tekanan Darah &amp; Grafik</span>
+              <span class="tour-tab-sub">Sistolik, diastolik, detak jantung, dan tren</span>
+            </button>
+
+            <button
+              type="button"
+              class="tour-tab"
+              role="tab"
+              id="tab-kolesterol"
+              aria-selected="false"
+              aria-controls="panel-layar"
+              tabindex="-1"
+              data-src="screenshots/03_kolesterol_lipid.png"
+              data-alt="Layar Kolesterol dan Profil Lipid menampilkan Kolesterol Total, LDL, HDL, dan Trigliserida beserta status klasifikasi lab"
+              data-title="Lengkap untuk hasil cek lab"
+              data-body="Cukup isi Kolesterol Total kalau cek pakai alat strip di rumah, atau lengkapi LDL, HDL, dan Trigliserida saat membawa lembar hasil dari laboratorium."
+            >
+              <span class="tour-tab-title">2. Kolesterol &amp; Profil Lipid</span>
+              <span class="tour-tab-sub">Total wajib, LDL/HDL/Trigliserida opsional</span>
+            </button>
+
+            <button
+              type="button"
+              class="tour-tab"
+              role="tab"
+              id="tab-profil"
+              aria-selected="false"
+              aria-controls="panel-layar"
+              tabindex="-1"
+              data-src="screenshots/04_profil.png"
+              data-alt="Layar Profil menampilkan nama panggilan, statistik jumlah catatan, kunci sidik jari, ekspor laporan PDF dokter, dan backup file terenkripsi"
+              data-title="Privasi, PDF Dokter, &amp; Cadangan Data"
+              data-body="Cukup nama panggilan dan jenis kelamin (untuk akurasi batas rujukan lab). Dari sini Anda bisa kunci aplikasi, buat PDF untuk dokter, atau simpan cadangan data."
+            >
+              <span class="tour-tab-title">3. Profil, PDF &amp; Cadangan</span>
+              <span class="tour-tab-sub">Kunci sidik jari, laporan dokter, dan backup aman</span>
+            </button>
+
+            <button
+              type="button"
+              class="tour-tab"
+              role="tab"
+              id="tab-beranda"
+              aria-selected="false"
+              aria-controls="panel-layar"
+              tabindex="-1"
+              data-src="screenshots/01_beranda.png"
+              data-alt="Layar Beranda menampilkan jadwal obat hari ini dan kartu ringkasan tinggi berat badan, tekanan darah, gula darah, serta metrik kesehatan lainnya"
+              data-title="Beranda yang bisa diatur sendiri"
+              data-body="Semua pemeriksaan terakhir terlihat dalam satu layar. Kalau hanya ingin memantau tensi dan gula darah saja, kartu lain bisa disembunyikan lewat tombol Atur."
+            >
+              <span class="tour-tab-title">4. Beranda &amp; Pengingat Obat</span>
+              <span class="tour-tab-sub">Ringkasan seluruh catatan + ceklis obat harian</span>
+            </button>
+          </div>
+
+          <div class="tour-stage" id="panel-layar" role="tabpanel" aria-labelledby="tab-tensi">
+            <div class="tour-phone">
+              <img
+                id="tour-image"
+                src="screenshots/02_tekanan_darah.png"
+                alt="Layar Tekanan Darah menampilkan nilai sistolik, diastolik, detak jantung, pilihan pedoman medis, dan grafik garis perkembangan dari waktu ke waktu"
+                width="772"
+                height="1445"
+                loading="lazy"
+              >
+            </div>
+            <div class="tour-caption">
+              <h3 id="tour-title">Grafik tren yang gampang dibaca</h3>
+              <p id="tour-body">Lihat naik-turunnya tekanan darah dan detak jantung dari minggu ke minggu atau tahun ke tahun, lengkap dengan zona warna normal.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 Health Metrics -->
+    <section id="catatan" class="section section-tinted">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">7 Catatan Kesehatan + Pengingat Obat</p>
+          <h2>Satu tempat untuk hasil cek mandiri maupun hasil lab</h2>
+          <p class="section-desc">Anda bisa menyesuaikan standar batas normal di aplikasi agar cocok dengan keterangan pada kertas hasil lab rumah sakit atau klinik Anda.</p>
+        </div>
+
+        <div class="metrics-grid">
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Harian / Mandiri</span>
+              <h3>Tekanan Darah</h3>
+            </div>
+            <p>Catat angka atas (sistolik), angka bawah (diastolik), dan detak jantung. Lengkap dengan grafik naik-turun.</p>
+            <p class="metric-std">Standar: Kemenkes RI / ESC-ESH, ACC/AHA, JNC 7</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Harian / Lab</span>
+              <h3>Gula Darah</h3>
+            </div>
+            <p>Bedakan catatan gula darah Sewaktu, Puasa, dan 2 Jam Setelah Makan agar pembacaan statusnya tepat.</p>
+            <p class="metric-std">Standar: PERKENI / ADA, WHO / IDF</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Mandiri / Lab</span>
+              <h3>Kolesterol &amp; Lemak Darah</h3>
+            </div>
+            <p>Catat Kolesterol Total saja jika pakai alat tes cepat, atau lengkapi dengan LDL, HDL, dan Trigliserida.</p>
+            <p class="metric-std">Standar: Kemenkes RI / NCEP ATP III, WHO / ESC</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Mandiri / Lab</span>
+              <h3>Asam Urat</h3>
+            </div>
+            <p>Batas normal otomatis menyesuaikan jenis kelamin (pria dan wanita) supaya klasifikasi akurat.</p>
+            <p class="metric-std">Standar: Kemenkes RI / RSUP, Roche / BioSystems, POCT</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Harian</span>
+              <h3>Tinggi, Berat &amp; IMT</h3>
+            </div>
+            <p>Hitung Indeks Massa Tubuh secara otomatis dari tinggi dan berat badan untuk memantau berat ideal.</p>
+            <p class="metric-std">Standar: Kemenkes RI, WHO Asia-Pasifik, WHO Global</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Hasil Lab</span>
+              <h3>Fungsi Hati (SGOT &amp; SGPT)</h3>
+            </div>
+            <p>Simpan hasil pemeriksaan enzim hati dari medical check-up rutin beserta batas rujukan lab terkait.</p>
+            <p class="metric-std">Standar: IFCC / DiaSys, Kemenkes 2011, Roche Cobas, IFCC P-5-P</p>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">Hasil Lab</span>
+              <h3>Fungsi Ginjal (Ureum &amp; Kreatinin)</h3>
+            </div>
+            <p>Pantau kadar Ureum dan Kreatinin dari waktu ke waktu dengan pilihan metode uji lab yang sesuai.</p>
+            <p class="metric-std">Standar: Kemenkes / Lab RS (Jaffé), Roche Gen.2, IDMS</p>
+          </article>
+
+          <article class="metric-card metric-card-accent">
+            <div class="metric-head">
+              <span class="metric-tag metric-tag-green">Pengingat Rutin</span>
+              <h3>Jadwal Minum Obat</h3>
+            </div>
+            <p>Atur nama obat, dosis, aturan makan (sebelum/sesudah makan), jam pengingat, dan centang setiap selesai diminum.</p>
+            <p class="metric-std">Notifikasi lokal langsung dari HP, tetap berbunyi walau offline</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Everyday Benefits (varied editorial layout) -->
+    <section id="manfaat" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Dirancang untuk Kebutuhan Nyata</p>
+          <h2>Hal-hal kecil yang bikin tenang saat dipakai tiap hari</h2>
+        </div>
+
+        <div class="benefit-list">
+          <article class="benefit-row">
+            <div class="benefit-num" aria-hidden="true">01</div>
+            <div class="benefit-content">
+              <h3>Siap ditunjukkan saat kontrol ke dokter</h3>
+              <p>Tidak perlu lagi menumpuk sobekan kertas lab atau menghafal angka tensi minggu lalu. Dari menu <strong>Profil</strong>, buat laporan PDF ringkas (30 hari terakhir, 90 hari, atau semua riwayat) dalam sekali ketuk—bisa langsung diperlihatkan di layar HP atau dikirim lewat WhatsApp.</p>
+            </div>
+          </article>
+
+          <article class="benefit-row">
+            <div class="benefit-num" aria-hidden="true">02</div>
+            <div class="benefit-content">
+              <h3>Cadangkan ke Google Drive atau memori HP sendiri</h3>
+              <p>Mau ganti HP baru? Simpan seluruh data ke satu berkas ringkas berformat <code>.catatsehat</code> langsung lewat pemilih berkas bawaan Android—bisa diarahkan ke Google Drive, kartu memori, atau folder Unduhan tanpa perlu login akun apa pun di dalam aplikasi. Anda juga bisa menguncinya dengan kata sandi (enkripsi AES-256).</p>
+            </div>
+          </article>
+
+          <article class="benefit-row">
+            <div class="benefit-num" aria-hidden="true">03</div>
+            <div class="benefit-content">
+              <h3>Bisa dikunci pakai sidik jari atau PIN HP</h3>
+              <p>Catatan kesehatan adalah urusan pribadi. Aktifkan <strong>Kunci Aplikasi</strong> di menu Profil agar siapa pun yang meminjam HP Anda tidak bisa membuka isi catatan kesehatan tanpa sidik jari, wajah, atau PIN layar HP Anda.</p>
+            </div>
+          </article>
+
+          <article class="benefit-row">
+            <div class="benefit-num" aria-hidden="true">04</div>
+            <div class="benefit-content">
+              <h3>Update mudah langsung dari dalam aplikasi</h3>
+              <p>Setiap ada pembaruan atau perbaikan fitur baru, aplikasi memberi tahu dengan sopan. Cukup ketuk <strong>Cek Pembaruan Aplikasi</strong> di menu Profil untuk mengunduh versi terbaru—catatan dan jadwal obat yang sudah tersimpan tetap aman.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Friendly 3-step Android APK install guide -->
+    <section id="cara-pasang" class="section section-tinted">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Panduan Singkat untuk Pemula</p>
+          <h2>Cara memasang di HP Android (cukup 3 langkah)</h2>
+          <p class="section-desc">Karena dibagikan gratis langsung lewat GitHub (bukan Play Store), ikuti langkah sederhana ini di HP Android Anda:</p>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="step-card">
+            <span class="step-badge">Langkah 1</span>
+            <h3>Unduh file aplikasi (.apk)</h3>
+            <p>Ketuk tombol <strong>Unduh APK Android</strong> di halaman ini lewat browser di HP Anda (Chrome atau browser bawaan). Tunggu sampai unduhan selesai.</p>
+          </li>
+
+          <li class="step-card">
+            <span class="step-badge">Langkah 2</span>
+            <h3>Buka file &amp; izinkan pemasangan</h3>
+            <p>Ketuk file <code>catat-sehat-v*.apk</code> yang baru diunduh. Jika muncul pesan <em>"Izinkan pemasangan aplikasi tidak dikenal"</em>, pilih <strong>Setelan</strong> lalu aktifkan izin untuk browser Anda—ini wajar untuk aplikasi di luar Play Store.</p>
+          </li>
+
+          <li class="step-card">
+            <span class="step-badge">Langkah 3</span>
+            <h3>Ketuk Pasang &amp; langsung pakai</h3>
+            <p>Ketuk <strong>Pasang (Install)</strong>. Setelah selesai, buka <strong>Catat Sehat</strong> dan mulai catat hasil pemeriksaan Anda. Tidak perlu daftar akun apa pun.</p>
+          </li>
+        </ol>
+
+        <div class="download-box">
+          <div class="download-box-text">
+            <h3>Siap mencoba Catat Sehat di HP Anda?</h3>
+            <p class="js-download-note">File APK resmi ditandatangani langsung oleh pengembang dan bersumber dari repositori terbuka GitHub.</p>
+          </div>
+          <div class="download-box-actions">
+            <a
+              class="btn btn-primary btn-lg js-apk-link"
+              href="https://github.com/binolus/catat-sehat/releases/latest"
+              rel="noopener"
+            >
+              <span class="js-apk-label">Unduh APK Android</span>
+            </a>
+            <a
+              class="btn btn-secondary btn-lg"
+              href="https://github.com/binolus/catat-sehat"
+              target="_blank"
+              rel="noopener"
+            >Lihat Kode di GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="tanya-jawab" class="section">
+      <div class="container faq-container">
+        <div class="section-head">
+          <p class="section-kicker">Tanya Jawab</p>
+          <h2>Pertanyaan yang sering ditanyakan</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Apakah aplikasi ini benar-benar gratis dan tanpa iklan?</summary>
+            <div class="faq-body">
+              <p>Ya, sepenuhnya gratis, tanpa iklan, dan tanpa fitur berbayar tersembunyi. Kode sumbernya juga dibuka secara publik di GitHub dengan lisensi GPLv3 agar siapa pun bisa memeriksa keamanannya.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Apakah data kesehatan saya bisa dilihat pengembang atau pihak lain?</summary>
+            <div class="faq-body">
+              <p>Tidak. Catat Sehat tidak memiliki server penyimpan data dan tidak memakai pelacak (analytics). Semua catatan hanya disimpan di dalam HP Anda. Koneksi internet hanya dipakai ketika Anda menekan tombol cek pembaruan aplikasi.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Kenapa HP Android memunculkan peringatan saat memasang file APK?</summary>
+            <div class="faq-body">
+              <p>Android selalu menampilkan peringatan standar untuk setiap aplikasi yang diunduh di luar Google Play Store. Pastikan Anda mengunduh langsung dari halaman ini atau repositori resmi <code>github.com/binolus/catat-sehat</code>.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Kalau suatu hari ganti HP, bagaimana cara memindahkan catatannya?</summary>
+            <div class="faq-body">
+              <p>Buka menu <strong>Profil → Cadangkan Data</strong> di HP lama. Simpan file <code>.catatsehat</code> ke Google Drive atau kirim ke HP baru. Di HP baru, buka <strong>Profil → Pulihkan Data</strong> dan pilih file tersebut. Semua riwayat dan jadwal obat akan kembali utuh.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Apakah tersedia untuk iPhone (iOS)?</summary>
+            <div class="faq-body">
+              <p>Saat ini Catat Sehat baru tersedia untuk perangkat Android (file <code>.apk</code>).</p>
+            </div>
+          </details>
+        </div>
+
+        <aside class="medical-note" aria-label="Catatan medis penting">
+          <h3>Catatan Medis Penting</h3>
+          <p>Catat Sehat adalah alat bantu pencatatan kesehatan pribadi, <strong>bukan alat diagnosis medis</strong>. Warna status membantu Anda membaca tren angka dengan lebih cepat, tetapi selalu konsultasikan hasil laboratorium dan keputusan pengobatan dengan dokter atau tenaga kesehatan.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="34" height="34" class="brand-icon">
+        <div>
+          <p class="footer-title">Catat Sehat</p>
+          <p class="footer-sub">Catatan kesehatan offline untuk Android • Lisensi GNU GPLv3</p>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Tautan bawah">
+        <a href="https://github.com/binolus/catat-sehat/releases/latest" rel="noopener">Rilis APK Terbaru</a>
+        <a href="https://github.com/binolus/catat-sehat" target="_blank" rel="noopener">Repositori GitHub</a>
+        <a href="https://github.com/binolus/catat-sehat/blob/main/LICENSE" target="_blank" rel="noopener">Lisensi GPLv3</a>
+        <a href="https://github.com/binolus/catat-sehat/issues" target="_blank" rel="noopener">Lapor Masalah</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

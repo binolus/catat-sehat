@@ -10,6 +10,9 @@
 </p>
 
 <p align="center">
+  <a href="https://binolus.github.io/catat-sehat/">
+    <img src="https://img.shields.io/badge/Website-Catat%20Sehat-132238?style=for-the-badge" alt="Website Catat Sehat" />
+  </a>
   <a href="https://github.com/binolus/catat-sehat/releases/latest">
     <img src="https://img.shields.io/github/v/release/binolus/catat-sehat?label=Unduh%20APK&color=1976D2&style=for-the-badge" alt="Unduh APK Terbaru" />
   </a>
