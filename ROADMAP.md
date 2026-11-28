@@ -16,6 +16,7 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ## v1.1.0 — Lebih Nyaman Dipakai Sehari-hari
 Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
+- [ ] **Perbaikan Karakter di Laporan PDF Dokter** — ganti pemisah non-ASCII (`•`) & pakai font TTF Unicode agar tidak muncul kotak bertanda `X` pada header, footer, maupun catatan pengguna di PDF
 - [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
 - [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
 - [ ] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
