@@ -1,28 +1,88 @@
-# Catat Sehat
+<p align="center">
+  <img src="android/app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
+</p>
 
-Aplikasi pencatatan kesehatan mandiri Android yang **100% offline & privat** (tanpa akun, tanpa server).
+<h1 align="center">Catat Sehat</h1>
+
+<p align="center">
+  <strong>Aplikasi pencatatan kesehatan mandiri Android yang 100% offline, ringan, dan privat.</strong><br/>
+  Tanpa akun • Tanpa NIK • Tanpa server • Data sepenuhnya di tangan Anda.
+</p>
+
+<p align="center">
+  <a href="https://github.com/binolus/catat-sehat/releases/latest">
+    <img src="https://img.shields.io/github/v/release/binolus/catat-sehat?label=Unduh%20APK&color=1976D2&style=for-the-badge" alt="Unduh APK Terbaru" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Android-04B4AC?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/binolus/catat-sehat?color=1E9E5A&style=for-the-badge" alt="GPLv3 License" />
+  </a>
+</p>
+
+---
+
+## Tangkapan Layar
+
+| Beranda & Dasbor | Tekanan Darah & Tren | Kolesterol & Profil Lipid | Profil & Privasi Lokal |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01_beranda.png" width="210" alt="Beranda Catat Sehat" /> | <img src="docs/screenshots/02_tekanan_darah.png" width="210" alt="Tekanan Darah" /> | <img src="docs/screenshots/03_kolesterol_lipid.png" width="210" alt="Kolesterol & Profil Lipid" /> | <img src="docs/screenshots/04_profil.png" width="210" alt="Profil Privat" /> |
+
+---
 
 ## Fitur Utama
 
-- **7 Metrik Kesehatan + Standar Rujukan yang Dapat Dipilih**:
-  - Tinggi & Berat Badan / IMT (Kemenkes RI, WHO Asia-Pasifik, WHO Global)
-  - Tekanan Darah & Detak Jantung (Kemenkes/ESC-ESH, ACC/AHA, JNC 7)
-  - Gula Darah Sewaktu, Puasa & 2 Jam PP (PERKENI/ADA, WHO/IDF)
-  - Kolesterol Total & Profil Lipid opsional LDL, HDL, Trigliserida (NCEP ATP III/Kemenkes, WHO/ESC)
-  - Asam Urat (Kemenkes/RSUP, Roche/BioSystems, POCT)
-  - Fungsi Hati SGOT & SGPT (IFCC/DiaSys, Kemenkes 2011, Roche Cobas, IFCC P-5-P)
-  - Fungsi Ginjal Ureum & Kreatinin (Kemenkes/Lab RS, Roche Jaffé, Enzimatik IDMS)
-- **Dasbor Dapat Diatur**: atur urutan & visibilitas kartu metrik.
-- **Pengingat Minum Obat**: jadwal harian + notifikasi lokal + log kepatuhan.
-- **Profil Privat & Keamanan**: foto & nama panggilan lokal, kunci aplikasi biometrik/PIN.
-- **Backup `.catatsehat` (Android SAF)**: format terkompresi + opsional enkripsi **AES-256-GCM (PBKDF2)**; simpan/pulihkan langsung ke Google Drive atau penyimpanan HP lewat pemilih berkas Android.
-- **Ekspor Ringkasan PDF**: laporan ringkas siap dibawa saat konsultasi dokter.
-- **Cek Pembaruan Otomatis**: cek dan pasang rilis APK terbaru langsung dari GitHub Releases.
+- **Dasbor Kesehatan Kustom**: pantau seluruh metrik dari satu layar, lengkap dengan pengaturan urutan & visibilitas kartu (`Atur`).
+- **7 Metrik Kesehatan + Standar Rujukan Klinis yang Dapat Dipilih**: cocokkan klasifikasi aplikasi dengan lembar hasil laboratorium atau pedoman klinis pilihan Anda.
+- **Pengingat Minum Obat**: atur jadwal minum obat harian, aturan makan, notifikasi lokal, serta centang kepatuhan harian.
+- **Privasi Penuh & Kunci Aplikasi**: seluruh data tersimpan lokal di SQLite perangkat; cukup foto & nama panggilan, plus **Kunci Biometrik / PIN** bawaan perangkat.
+- **Backup Unik `.catatsehat` (Android SAF)**: terkompresi Gzip dengan **opsional enkripsi AES-256-GCM (PBKDF2 100.000 iterasi)** — simpan atau pulihkan langsung ke **Google Drive**, OneDrive, atau memori HP lewat pemilih berkas Android tanpa login cloud di dalam aplikasi.
+- **Ekspor Ringkasan PDF untuk Dokter**: buat laporan ringkas (30 hari / 90 hari / seluruh riwayat) dalam sekali ketuk.
+- **Cek Pembaruan Otomatis**: periksa dan pasang rilis APK terbaru langsung dari GitHub Releases lewat menu **Profil → Cek Pembaruan Aplikasi**.
 
-## Unduh APK
+---
 
-Lihat halaman [Releases](https://github.com/binolus/catat-sehat/releases) untuk mengunduh file `.apk` terbaru.
+## 7 Metrik & Standar Rujukan yang Didukung
+
+| Metrik | Parameter | Pilihan Standar Rujukan |
+| :--- | :--- | :--- |
+| **Tinggi & Berat Badan (IMT)** | Tinggi, Berat, IMT | Kemenkes RI, WHO Asia-Pasifik, WHO Global |
+| **Tekanan Darah** | Sistolik, Diastolik, Detak Jantung | Kemenkes RI / ESC-ESH / InaSH, ACC/AHA, JNC 7 |
+| **Gula Darah** | Sewaktu, Puasa, 2 Jam PP | PERKENI / ADA, WHO / IDF |
+| **Kolesterol & Profil Lipid** | Total *(wajib)*, LDL, HDL, Trigliserida *(opsional)* | Kemenkes RI / NCEP ATP III / AHA, WHO / ESC |
+| **Asam Urat** | Kadar Asam Urat (berbasis gender) | Kemenkes RI / RSUP, Roche / BioSystems, POCT |
+| **Fungsi Hati** | SGOT (AST) & SGPT (ALT) | IFCC / DiaSys, Kemenkes 2011, Roche Cobas, IFCC P-5-P |
+| **Fungsi Ginjal** | Ureum & Kreatinin | Kemenkes / Lab RS (Jaffé), Roche Jaffé Gen.2, Enzimatik IDMS |
+
+---
+
+## Cara Pasang (Android)
+
+1. Buka halaman [**Releases Terbaru**](https://github.com/binolus/catat-sehat/releases/latest) dan unduh file `catat-sehat-v*.apk`.
+2. Buka file APK di perangkat Android Anda (izinkan *Pasang aplikasi tidak dikenal* jika diminta).
+3. Untuk pembaruan berikutnya, buka **Profil → Cek Pembaruan Aplikasi** — data catatan & jadwal obat tetap aman saat diperbarui.
+
+---
+
+## Build dari Source
+
+Prasyarat: **Flutter 3.50+** (Dart 3.14+), **JDK 21**, dan **Android SDK 37**.
+
+```bash
+git clone https://github.com/binolus/catat-sehat.git
+cd catat-sehat
+flutter pub get
+flutter test
+flutter build apk --release
+```
+
+> Untuk menandatangani rilis produksi dengan keystore sendiri, buat `android/key.properties` berisi `storePassword`, `keyPassword`, `keyAlias`, dan `storeFile` (file ini sudah masuk `.gitignore`).
+
+---
+
+## Catatan Medis
+
+Catat Sehat adalah alat bantu pencatatan mandiri, **bukan alat diagnosis medis**. Konsultasikan hasil pemeriksaan laboratorium maupun keputusan pengobatan dengan dokter atau tenaga kesehatan.
 
 ## Lisensi
 
-Proyek ini berlisensi **GNU General Public License v3.0 (GPLv3)** — lihat file [LICENSE](LICENSE).
+Dirilis di bawah lisensi **GNU General Public License v3.0 (GPLv3)** — lihat file [LICENSE](LICENSE).
