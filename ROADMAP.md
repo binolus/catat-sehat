@@ -16,6 +16,7 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ## v1.1.0 — Lebih Nyaman Dipakai Sehari-hari
 Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
+- [ ] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
 - [ ] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
 - [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
 - [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
