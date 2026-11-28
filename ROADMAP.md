@@ -16,6 +16,7 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ## v1.1.0 — Lebih Nyaman Dipakai Sehari-hari
 Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
+- [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
 - [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
 - [ ] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
 - [ ] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
