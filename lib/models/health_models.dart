@@ -1,0 +1,737 @@
+enum Gender {
+  male('Laki-laki'),
+  female('Perempuan');
+
+  final String label;
+  const Gender(this.label);
+
+  static Gender fromString(String? value) {
+    return value == 'female' ? Gender.female : Gender.male;
+  }
+}
+
+enum BmiStandard {
+  kemenkes(
+    'kemenkes',
+    'Kemenkes RI (P2PTM)',
+    'Kemenkes RI (P2PTM)',
+  ),
+  whoAsia(
+    'who_asia',
+    'WHO Asia-Pasifik (WPRO)',
+    'WHO Regional Office for the Western Pacific (WPRO, 2000)',
+  ),
+  whoGlobal(
+    'who_global',
+    'WHO Global / CDC',
+    'WHO Global & CDC (Dewasa Umum)',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const BmiStandard(this.key, this.label, this.citation);
+
+  static BmiStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return BmiStandard.kemenkes;
+  }
+}
+
+enum BpStandard {
+  kemenkesEsc(
+    'kemenkes_esc',
+    'Kemenkes RI / ESC-ESH (2018) / InaSH',
+    'Kemenkes RI, InaSH & ESC/ESH Guidelines (2018)',
+  ),
+  accAha(
+    'acc_aha',
+    'ACC / AHA (2017)',
+    'ACC/AHA High Blood Pressure Guideline (2017)',
+  ),
+  jnc7(
+    'jnc7',
+    'JNC 7 (NHLBI)',
+    'Seventh Report of the Joint National Committee (JNC 7)',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const BpStandard(this.key, this.label, this.citation);
+
+  static BpStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return BpStandard.kemenkesEsc;
+  }
+}
+
+enum BloodSugarStandard {
+  perkeniAda(
+    'perkeni_ada',
+    'PERKENI / ADA / Kemenkes RI',
+    'PERKENI (2021), ADA Standards of Care & Kemenkes RI',
+  ),
+  whoIdf(
+    'who_idf',
+    'WHO / IDF',
+    'WHO & International Diabetes Federation (IDF)',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const BloodSugarStandard(this.key, this.label, this.citation);
+
+  static BloodSugarStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return BloodSugarStandard.perkeniAda;
+  }
+}
+
+enum CholesterolStandard {
+  kemenkesAtp3(
+    'kemenkes_atp3',
+    'Kemenkes RI / NCEP ATP III / AHA / PERKI',
+    'Kemenkes RI, PERKI, AHA & NCEP ATP III',
+  ),
+  whoEsc(
+    'who_esc',
+    'WHO / ESC',
+    'WHO & European Society of Cardiology (ESC — batas < 190 mg/dL)',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const CholesterolStandard(this.key, this.label, this.citation);
+
+  static CholesterolStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return CholesterolStandard.kemenkesAtp3;
+  }
+}
+
+enum UricAcidStandard {
+  kemenkesRsup(
+    'kemenkes_rsup',
+    'Kemenkes RI (RSUP / Spektrofotometri)',
+    'Kemenkes RI (RSUP / Metode Spektrofotometri)',
+  ),
+  kemenkesWho(
+    'kemenkes_who',
+    'Kemenkes RI / WHO (POCT)',
+    'Kemenkes RI & WHO (Metode POCT / Umum)',
+  ),
+  iraAcr(
+    'ira_acr',
+    'IRA / ACR (Batas Jenuh Serum)',
+    'Perhimpunan Reumatologi Indonesia (IRA 2018/2024) & ACR',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const UricAcidStandard(this.key, this.label, this.citation);
+
+  static UricAcidStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return UricAcidStandard.kemenkesRsup;
+  }
+}
+
+enum LiverStandard {
+  ifccDiasys(
+    'ifcc_diasys',
+    'IFCC Tanpa P-5-P (DiaSys / CDC NHANES)',
+    'DiaSys ALAT FS & CDC NHANES (IFCC 37 °C tanpa P-5-P)',
+  ),
+  rocheNoP5p(
+    'roche_no_p5p',
+    'Roche Cobas (IFCC Tanpa P-5-P)',
+    'Roche Cobas ASTL/ALTL (IFCC 37 °C tanpa P-5-P)',
+  ),
+  kemenkes2011(
+    'kemenkes_2011',
+    'Kemenkes RI (2011)',
+    'Pedoman Interpretasi Data Klinik Kemenkes RI (2011)',
+  ),
+  ifccP5p(
+    'ifcc_p5p',
+    'IFCC Dengan P-5-P (Roche / DiaSys)',
+    'Roche Cobas ASTP & DiaSys ALAT (IFCC 37 °C dengan P-5-P)',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const LiverStandard(this.key, this.label, this.citation);
+
+  static LiverStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return LiverStandard.ifccDiasys;
+  }
+}
+
+enum KidneyStandard {
+  kemenkesRs(
+    'kemenkes_rs',
+    'Kemenkes RI 2011 / Lab RS Umum (Jaffe)',
+    'Pedoman Interpretasi Data Klinik Kemenkes RI (2011) & Lab RS Indonesia',
+  ),
+  rocheEnzymatic(
+    'roche_enzymatic',
+    'Roche Cobas Enzimatik / CDC NHANES',
+    'Roche Cobas UREAL & CREP2 Enzimatik / CDC NHANES',
+  ),
+  rocheJaffe(
+    'roche_jaffe',
+    'Roche Cobas Jaffe Gen.2',
+    'Roche Cobas UREAL & Creatinine Jaffé Gen.2',
+  );
+
+  final String key;
+  final String label;
+  final String citation;
+  const KidneyStandard(this.key, this.label, this.citation);
+
+  static KidneyStandard fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return KidneyStandard.kemenkesRs;
+  }
+}
+
+enum MetricCardType {
+  bmi('bmi', 'Tinggi dan Berat Badan'),
+  bloodPressure('blood_pressure', 'Tekanan Darah'),
+  bloodSugar('blood_sugar', 'Gula Darah'),
+  cholesterol('cholesterol', 'Kolesterol & Lipid'),
+  uricAcid('uric_acid', 'Asam Urat'),
+  liver('liver', 'SGOT & SGPT'),
+  kidney('kidney', 'Ureum & Kreatinin');
+
+  final String key;
+  final String title;
+  const MetricCardType(this.key, this.title);
+
+  static MetricCardType? fromKey(String key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return null;
+  }
+}
+
+enum BloodSugarType {
+  sewaktu('sewaktu', 'Sewaktu'),
+  puasa('puasa', 'Puasa'),
+  pp2Jam('pp2jam', '2 Jam PP');
+
+  final String key;
+  final String label;
+  const BloodSugarType(this.key, this.label);
+
+  static BloodSugarType fromKey(String key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return BloodSugarType.sewaktu;
+  }
+}
+
+enum ChartRange {
+  day('Hari', 1),
+  week('Minggu', 7),
+  month('Bulan', 30),
+  year('1 Tahun', 365);
+
+  final String label;
+  final int days;
+  const ChartRange(this.label, this.days);
+}
+
+class UserProfile {
+  final String name;
+  final Gender gender;
+  final String? photoPath;
+  final bool appLockEnabled;
+  final BmiStandard bmiStandard;
+  final BpStandard bpStandard;
+  final BloodSugarStandard bloodSugarStandard;
+  final CholesterolStandard cholesterolStandard;
+  final UricAcidStandard uricAcidStandard;
+  final LiverStandard liverStandard;
+  final KidneyStandard kidneyStandard;
+
+  const UserProfile({
+    required this.name,
+    required this.gender,
+    this.photoPath,
+    this.appLockEnabled = false,
+    this.bmiStandard = BmiStandard.kemenkes,
+    this.bpStandard = BpStandard.kemenkesEsc,
+    this.bloodSugarStandard = BloodSugarStandard.perkeniAda,
+    this.cholesterolStandard = CholesterolStandard.kemenkesAtp3,
+    this.uricAcidStandard = UricAcidStandard.kemenkesRsup,
+    this.liverStandard = LiverStandard.ifccDiasys,
+    this.kidneyStandard = KidneyStandard.kemenkesRs,
+  });
+
+  UserProfile copyWith({
+    String? name,
+    Gender? gender,
+    String? photoPath,
+    bool clearPhoto = false,
+    bool? appLockEnabled,
+    BmiStandard? bmiStandard,
+    BpStandard? bpStandard,
+    BloodSugarStandard? bloodSugarStandard,
+    CholesterolStandard? cholesterolStandard,
+    UricAcidStandard? uricAcidStandard,
+    LiverStandard? liverStandard,
+    KidneyStandard? kidneyStandard,
+  }) =>
+      UserProfile(
+        name: name ?? this.name,
+        gender: gender ?? this.gender,
+        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+        appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+        bmiStandard: bmiStandard ?? this.bmiStandard,
+        bpStandard: bpStandard ?? this.bpStandard,
+        bloodSugarStandard: bloodSugarStandard ?? this.bloodSugarStandard,
+        cholesterolStandard: cholesterolStandard ?? this.cholesterolStandard,
+        uricAcidStandard: uricAcidStandard ?? this.uricAcidStandard,
+        liverStandard: liverStandard ?? this.liverStandard,
+        kidneyStandard: kidneyStandard ?? this.kidneyStandard,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': 1,
+        'name': name,
+        'gender': gender.name,
+        'photo_path': photoPath,
+        'app_lock_enabled': appLockEnabled ? 1 : 0,
+        'bmi_standard': bmiStandard.key,
+        'bp_standard': bpStandard.key,
+        'bs_standard': bloodSugarStandard.key,
+        'chol_standard': cholesterolStandard.key,
+        'uric_standard': uricAcidStandard.key,
+        'liver_standard': liverStandard.key,
+        'kidney_standard': kidneyStandard.key,
+      };
+
+  factory UserProfile.fromMap(Map<String, dynamic> map) => UserProfile(
+        name: (map['name'] as String?)?.trim().isNotEmpty == true
+            ? map['name'] as String
+            : 'Pengguna',
+        gender: Gender.fromString(map['gender'] as String?),
+        photoPath: (map['photo_path'] as String?)?.trim().isNotEmpty == true
+            ? map['photo_path'] as String
+            : null,
+        appLockEnabled: (map['app_lock_enabled'] as int? ?? 0) == 1,
+        bmiStandard: BmiStandard.fromKey(map['bmi_standard'] as String?),
+        bpStandard: BpStandard.fromKey(map['bp_standard'] as String?),
+        bloodSugarStandard:
+            BloodSugarStandard.fromKey(map['bs_standard'] as String?),
+        cholesterolStandard:
+            CholesterolStandard.fromKey(map['chol_standard'] as String?),
+        uricAcidStandard:
+            UricAcidStandard.fromKey(map['uric_standard'] as String?),
+        liverStandard: LiverStandard.fromKey(map['liver_standard'] as String?),
+        kidneyStandard:
+            KidneyStandard.fromKey(map['kidney_standard'] as String?),
+      );
+}
+
+class ProfileStats {
+  final int totalRecords;
+  final int activeMedications;
+  final DateTime? lastRecordedAt;
+
+  const ProfileStats({
+    required this.totalRecords,
+    required this.activeMedications,
+    this.lastRecordedAt,
+  });
+}
+
+class CardSetting {
+  final MetricCardType type;
+  final bool visible;
+  final int sortOrder;
+
+  const CardSetting({
+    required this.type,
+    required this.visible,
+    required this.sortOrder,
+  });
+
+  CardSetting copyWith({bool? visible, int? sortOrder}) => CardSetting(
+        type: type,
+        visible: visible ?? this.visible,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'card_key': type.key,
+        'visible': visible ? 1 : 0,
+        'sort_order': sortOrder,
+      };
+
+  static CardSetting? fromMap(Map<String, dynamic> map) {
+    final t = MetricCardType.fromKey(map['card_key'] as String? ?? '');
+    if (t == null) return null;
+    return CardSetting(
+      type: t,
+      visible: (map['visible'] as int? ?? 1) == 1,
+      sortOrder: map['sort_order'] as int? ?? 0,
+    );
+  }
+}
+
+class BmiRecord {
+  final int? id;
+  final double weightKg;
+  final double heightCm;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const BmiRecord({
+    this.id,
+    required this.weightKg,
+    required this.heightCm,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  double get bmi {
+    final hMeter = heightCm / 100.0;
+    if (hMeter <= 0) return 0;
+    return weightKg / (hMeter * hMeter);
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'weight_kg': weightKg,
+        'height_cm': heightCm,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory BmiRecord.fromMap(Map<String, dynamic> map) => BmiRecord(
+        id: map['id'] as int?,
+        weightKg: (map['weight_kg'] as num).toDouble(),
+        heightCm: (map['height_cm'] as num).toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class BloodPressureRecord {
+  final int? id;
+  final int systolic;
+  final int diastolic;
+  final int? heartRate; // Detak jantung (bpm)
+  final DateTime recordedAt;
+  final String? notes;
+
+  const BloodPressureRecord({
+    this.id,
+    required this.systolic,
+    required this.diastolic,
+    this.heartRate,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'systolic': systolic,
+        'diastolic': diastolic,
+        'heart_rate': heartRate,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory BloodPressureRecord.fromMap(Map<String, dynamic> map) =>
+      BloodPressureRecord(
+        id: map['id'] as int?,
+        systolic: (map['systolic'] as num).toInt(),
+        diastolic: (map['diastolic'] as num).toInt(),
+        heartRate: (map['heart_rate'] as num?)?.toInt(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class BloodSugarRecord {
+  final int? id;
+  final double valueMgDl;
+  final BloodSugarType type;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const BloodSugarRecord({
+    this.id,
+    required this.valueMgDl,
+    required this.type,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'value_mg_dl': valueMgDl,
+        'sugar_type': type.key,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory BloodSugarRecord.fromMap(Map<String, dynamic> map) => BloodSugarRecord(
+        id: map['id'] as int?,
+        valueMgDl: (map['value_mg_dl'] as num).toDouble(),
+        type: BloodSugarType.fromKey(map['sugar_type'] as String? ?? 'sewaktu'),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class CholesterolRecord {
+  final int? id;
+  final double totalMgDl;
+  final double? ldlMgDl;
+  final double? hdlMgDl;
+  final double? triglyceridesMgDl;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const CholesterolRecord({
+    this.id,
+    required this.totalMgDl,
+    this.ldlMgDl,
+    this.hdlMgDl,
+    this.triglyceridesMgDl,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  bool get hasLipidPanel =>
+      ldlMgDl != null || hdlMgDl != null || triglyceridesMgDl != null;
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'total_mg_dl': totalMgDl,
+        'ldl_mg_dl': ldlMgDl,
+        'hdl_mg_dl': hdlMgDl,
+        'triglycerides_mg_dl': triglyceridesMgDl,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory CholesterolRecord.fromMap(Map<String, dynamic> map) =>
+      CholesterolRecord(
+        id: map['id'] as int?,
+        totalMgDl: (map['total_mg_dl'] as num).toDouble(),
+        ldlMgDl: (map['ldl_mg_dl'] as num?)?.toDouble(),
+        hdlMgDl: (map['hdl_mg_dl'] as num?)?.toDouble(),
+        triglyceridesMgDl: (map['triglycerides_mg_dl'] as num?)?.toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class UricAcidRecord {
+  final int? id;
+  final double valueMgDl;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const UricAcidRecord({
+    this.id,
+    required this.valueMgDl,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'value_mg_dl': valueMgDl,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory UricAcidRecord.fromMap(Map<String, dynamic> map) => UricAcidRecord(
+        id: map['id'] as int?,
+        valueMgDl: (map['value_mg_dl'] as num).toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class LiverRecord {
+  final int? id;
+  final double? sgot; // AST (U/L)
+  final double? sgpt; // ALT (U/L)
+  final DateTime recordedAt;
+  final String? notes;
+
+  const LiverRecord({
+    this.id,
+    this.sgot,
+    this.sgpt,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'sgot': sgot,
+        'sgpt': sgpt,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory LiverRecord.fromMap(Map<String, dynamic> map) => LiverRecord(
+        id: map['id'] as int?,
+        sgot: (map['sgot'] as num?)?.toDouble(),
+        sgpt: (map['sgpt'] as num?)?.toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class KidneyRecord {
+  final int? id;
+  final double? ureum; // mg/dL
+  final double? creatinine; // mg/dL
+  final DateTime recordedAt;
+  final String? notes;
+
+  const KidneyRecord({
+    this.id,
+    this.ureum,
+    this.creatinine,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'ureum': ureum,
+        'creatinine': creatinine,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory KidneyRecord.fromMap(Map<String, dynamic> map) => KidneyRecord(
+        id: map['id'] as int?,
+        ureum: (map['ureum'] as num?)?.toDouble(),
+        creatinine: (map['creatinine'] as num?)?.toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class MedicationSchedule {
+  final int? id;
+  final String name;
+  final String dosage;
+  final String form; // Tablet, Kapsul, Sirup, Tetes, Lainnya
+  final String rule; // Sebelum Makan, Sesudah Makan, Saat Makan, Bebas
+  final List<String> times; // ["07:00", "19:00"]
+  final bool active;
+  final String? notes;
+  final DateTime createdAt;
+
+  const MedicationSchedule({
+    this.id,
+    required this.name,
+    required this.dosage,
+    required this.form,
+    required this.rule,
+    required this.times,
+    this.active = true,
+    this.notes,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'name': name,
+        'dosage': dosage,
+        'form': form,
+        'rule': rule,
+        'times_csv': times.join(','),
+        'active': active ? 1 : 0,
+        'notes': notes,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+
+  factory MedicationSchedule.fromMap(Map<String, dynamic> map) {
+    final csv = (map['times_csv'] as String? ?? '').trim();
+    final parsed = csv.isEmpty
+        ? <String>[]
+        : csv.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    return MedicationSchedule(
+      id: map['id'] as int?,
+      name: map['name'] as String,
+      dosage: map['dosage'] as String,
+      form: map['form'] as String? ?? 'Tablet',
+      rule: map['rule'] as String? ?? 'Sesudah Makan',
+      times: parsed,
+      active: (map['active'] as int? ?? 1) == 1,
+      notes: map['notes'] as String?,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+    );
+  }
+}
+
+class MedicationLog {
+  final int? id;
+  final int scheduleId;
+  final String medicationName;
+  final String scheduledTime; // "07:00"
+  final String dateKey; // "2026-11-28"
+  final DateTime takenAt;
+
+  const MedicationLog({
+    this.id,
+    required this.scheduleId,
+    required this.medicationName,
+    required this.scheduledTime,
+    required this.dateKey,
+    required this.takenAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'schedule_id': scheduleId,
+        'medication_name': medicationName,
+        'scheduled_time': scheduledTime,
+        'date_key': dateKey,
+        'taken_at': takenAt.millisecondsSinceEpoch,
+      };
+
+  factory MedicationLog.fromMap(Map<String, dynamic> map) => MedicationLog(
+        id: map['id'] as int?,
+        scheduleId: map['schedule_id'] as int,
+        medicationName: map['medication_name'] as String,
+        scheduledTime: map['scheduled_time'] as String,
+        dateKey: map['date_key'] as String,
+        takenAt: DateTime.fromMillisecondsSinceEpoch(map['taken_at'] as int),
+      );
+}

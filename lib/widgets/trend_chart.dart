@@ -1,0 +1,523 @@
+import 'dart:math' as math;
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import '../models/health_models.dart';
+import '../theme/app_theme.dart';
+
+class ChartPoint {
+  final DateTime date;
+  final double primaryValue;
+  final double? secondaryValue;
+  final String tooltipText;
+
+  const ChartPoint({
+    required this.date,
+    required this.primaryValue,
+    this.secondaryValue,
+    required this.tooltipText,
+  });
+}
+
+class HealthTrendChart extends StatefulWidget {
+  final List<ChartPoint> allPoints;
+  final ChartRange range;
+  final ValueChanged<ChartRange> onRangeChanged;
+  final double? normalMin;
+  final double? normalMax;
+  final double minYFloor;
+  final double maxYCeil;
+  final Color primaryColor;
+  final Color? secondaryColor;
+  final String primaryLabel;
+  final String? secondaryLabel;
+  final String unit;
+
+  const HealthTrendChart({
+    super.key,
+    required this.allPoints,
+    required this.range,
+    required this.onRangeChanged,
+    this.normalMin,
+    this.normalMax,
+    required this.minYFloor,
+    required this.maxYCeil,
+    this.primaryColor = AppColors.primary,
+    this.secondaryColor,
+    required this.primaryLabel,
+    this.secondaryLabel,
+    required this.unit,
+  });
+
+  @override
+  State<HealthTrendChart> createState() => _HealthTrendChartState();
+}
+
+class _HealthTrendChartState extends State<HealthTrendChart> {
+  int? _selectedIndex;
+
+  List<ChartPoint> get _filteredPoints {
+    final now = DateTime.now();
+    final cutoff = now.subtract(Duration(days: widget.range.days));
+    final list = widget.allPoints
+        .where((p) => !p.date.isBefore(cutoff))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    return list;
+  }
+
+  @override
+  void didUpdateWidget(covariant HealthTrendChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.range != widget.range ||
+        oldWidget.allPoints.length != widget.allPoints.length) {
+      _selectedIndex = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final points = _filteredPoints;
+    final activeIdx = points.isEmpty
+        ? null
+        : (_selectedIndex != null && _selectedIndex! < points.length
+            ? _selectedIndex!
+            : points.length - 1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.secondaryLabel != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _LegendDot(color: widget.primaryColor, label: widget.primaryLabel),
+                const SizedBox(width: 14),
+                _LegendDot(
+                  color: widget.secondaryColor ?? AppColors.teal,
+                  label: widget.secondaryLabel!,
+                ),
+              ],
+            ),
+          ),
+        if (activeIdx != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F7FC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.circle, size: 8, color: widget.primaryColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      points[activeIdx].tooltipText,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    DateFormat('d MMM yyyy, HH:mm').format(points[activeIdx].date),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        SizedBox(
+          height: 225,
+          child: points.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.show_chart_rounded,
+                        size: 38,
+                        color: AppColors.textMuted.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Belum ada data pada rentang ${widget.range.label.toLowerCase()}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (details) => _selectNearest(
+                        details.localPosition.dx,
+                        constraints.maxWidth,
+                        points,
+                      ),
+                      onHorizontalDragUpdate: (details) => _selectNearest(
+                        details.localPosition.dx,
+                        constraints.maxWidth,
+                        points,
+                      ),
+                      child: CustomPaint(
+                        size: Size(constraints.maxWidth, 225),
+                        painter: _TrendChartPainter(
+                          points: points,
+                          selectedIndex: activeIdx!,
+                          normalMin: widget.normalMin,
+                          normalMax: widget.normalMax,
+                          minYFloor: widget.minYFloor,
+                          maxYCeil: widget.maxYCeil,
+                          primaryColor: widget.primaryColor,
+                          secondaryColor: widget.secondaryColor,
+                          range: widget.range,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        const SizedBox(height: 14),
+        // Segmented range selector: Hari | Minggu | Bulan | 1 Tahun
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF3F9),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            children: ChartRange.values.map((r) {
+              final selected = r == widget.range;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => widget.onRangeChanged(r),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: selected ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: selected
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              )
+                            ]
+                          : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      r.label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? AppColors.primary : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _selectNearest(double dx, double width, List<ChartPoint> points) {
+    if (points.isEmpty) return;
+    const leftPad = 42.0;
+    const rightPad = 16.0;
+    final plotW = math.max(1.0, width - leftPad - rightPad);
+
+    int best = 0;
+    double bestDist = double.infinity;
+    for (var i = 0; i < points.length; i++) {
+      final frac = points.length == 1 ? 0.5 : i / (points.length - 1);
+      final x = leftPad + frac * plotW;
+      final d = (x - dx).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    setState(() => _selectedIndex = best);
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrendChartPainter extends CustomPainter {
+  final List<ChartPoint> points;
+  final int selectedIndex;
+  final double? normalMin;
+  final double? normalMax;
+  final double minYFloor;
+  final double maxYCeil;
+  final Color primaryColor;
+  final Color? secondaryColor;
+  final ChartRange range;
+
+  _TrendChartPainter({
+    required this.points,
+    required this.selectedIndex,
+    required this.normalMin,
+    required this.normalMax,
+    required this.minYFloor,
+    required this.maxYCeil,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.range,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const leftPad = 42.0;
+    const rightPad = 16.0;
+    const topPad = 14.0;
+    const bottomPad = 32.0;
+
+    final plotRect = Rect.fromLTWH(
+      leftPad,
+      topPad,
+      math.max(1.0, size.width - leftPad - rightPad),
+      math.max(1.0, size.height - topPad - bottomPad),
+    );
+
+    // Compute dynamic Y bounds
+    double dataMin = minYFloor;
+    double dataMax = maxYCeil;
+    for (final p in points) {
+      dataMin = math.min(dataMin, p.primaryValue);
+      dataMax = math.max(dataMax, p.primaryValue);
+      if (p.secondaryValue != null) {
+        dataMin = math.min(dataMin, p.secondaryValue!);
+        dataMax = math.max(dataMax, p.secondaryValue!);
+      }
+    }
+    if (normalMax != null) dataMax = math.max(dataMax, normalMax! * 1.15);
+    final bool smallScale = dataMax <= 10.0;
+    final minY = smallScale
+        ? math.max(0.0, (dataMin * 0.85 * 10).floorToDouble() / 10.0)
+        : math.max(0.0, (dataMin * 0.9).floorToDouble());
+    final maxY = smallScale
+        ? math.max(minY + 1.0, (dataMax * 1.15 * 10).ceilToDouble() / 10.0)
+        : math.max(minY + 10, (dataMax * 1.12).ceilToDouble());
+
+    double yFor(double v) {
+      final frac = ((v - minY) / (maxY - minY)).clamp(0.0, 1.0);
+      return plotRect.bottom - frac * plotRect.height;
+    }
+
+    double xFor(int index) {
+      if (points.length == 1) return plotRect.left + plotRect.width * 0.5;
+      return plotRect.left + (index / (points.length - 1)) * plotRect.width;
+    }
+
+    // Normal green zone band
+    if (normalMin != null && normalMax != null) {
+      final bandTop = yFor(normalMax!);
+      final bandBottom = yFor(normalMin!);
+      canvas.drawRect(
+        Rect.fromLTRB(plotRect.left, bandTop, plotRect.right, bandBottom),
+        Paint()..color = AppColors.normalZoneBand.withValues(alpha: 0.72),
+      );
+    }
+
+    // Horizontal grid lines + Y axis ticks
+    const tickCount = 5;
+    final axisPaint = Paint()
+      ..color = const Color(0xFFE5ECF4)
+      ..strokeWidth = 1;
+
+    for (var i = 0; i <= tickCount; i++) {
+      final frac = i / tickCount;
+      final val = minY + frac * (maxY - minY);
+      final y = plotRect.bottom - frac * plotRect.height;
+      canvas.drawLine(Offset(plotRect.left, y), Offset(plotRect.right, y), axisPaint);
+
+      final label = (maxY - minY) <= 20 ? val.toStringAsFixed(1) : val.round().toString();
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: leftPad - 6);
+      tp.paint(canvas, Offset(leftPad - tp.width - 8, y - tp.height / 2));
+    }
+
+    // Axes lines
+    final borderAxis = Paint()
+      ..color = const Color(0xFFD5DFEA)
+      ..strokeWidth = 1.1;
+    canvas.drawLine(
+      Offset(plotRect.left, plotRect.top),
+      Offset(plotRect.left, plotRect.bottom),
+      borderAxis,
+    );
+    canvas.drawLine(
+      Offset(plotRect.left, plotRect.bottom),
+      Offset(plotRect.right, plotRect.bottom),
+      borderAxis,
+    );
+
+    // Dashed vertical cursor at selected point
+    final selX = xFor(selectedIndex);
+    final dashPaint = Paint()
+      ..color = const Color(0xFF94A3B8)
+      ..strokeWidth = 1.2;
+    for (double y = plotRect.top; y < plotRect.bottom; y += 7) {
+      canvas.drawLine(
+        Offset(selX, y),
+        Offset(selX, math.min(y + 3.5, plotRect.bottom)),
+        dashPaint,
+      );
+    }
+
+    // Draw secondary line first (e.g., diastolic)
+    final hasSecondary = points.any((p) => p.secondaryValue != null);
+    if (hasSecondary && secondaryColor != null) {
+      _drawSeries(
+        canvas,
+        points,
+        (p) => p.secondaryValue,
+        xFor,
+        yFor,
+        secondaryColor!,
+        selectedIndex,
+      );
+    }
+
+    // Draw primary line
+    _drawSeries(
+      canvas,
+      points,
+      (p) => p.primaryValue,
+      xFor,
+      yFor,
+      primaryColor,
+      selectedIndex,
+    );
+
+    // X-axis labels (up to 6 evenly spaced)
+    final step = math.max(1, (points.length / 5).ceil());
+    final fmt = switch (range) {
+      ChartRange.day => DateFormat('HH:mm'),
+      ChartRange.week => DateFormat('d MMM'),
+      ChartRange.month => DateFormat('d MMM'),
+      ChartRange.year => DateFormat('MMM yy'),
+    };
+    for (var i = 0; i < points.length; i += step) {
+      final x = xFor(i);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: fmt.format(points[i].date),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w400,
+            color: i == selectedIndex ? AppColors.textPrimary : AppColors.textSecondary,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final clampedX = (x - tp.width / 2).clamp(plotRect.left, plotRect.right - tp.width);
+      tp.paint(canvas, Offset(clampedX, plotRect.bottom + 8));
+    }
+  }
+
+  void _drawSeries(
+    Canvas canvas,
+    List<ChartPoint> points,
+    double? Function(ChartPoint) getter,
+    double Function(int) xFor,
+    double Function(double) yFor,
+    Color color,
+    int selectedIndex,
+  ) {
+    final offsets = <(int, Offset)>[];
+    for (var i = 0; i < points.length; i++) {
+      final v = getter(points[i]);
+      if (v != null) {
+        offsets.add((i, Offset(xFor(i), yFor(v))));
+      }
+    }
+    if (offsets.isEmpty) return;
+
+    if (offsets.length > 1) {
+      final path = Path()..moveTo(offsets.first.$2.dx, offsets.first.$2.dy);
+      for (var i = 1; i < offsets.length; i++) {
+        final prev = offsets[i - 1].$2;
+        final curr = offsets[i].$2;
+        final midX = (prev.dx + curr.dx) / 2;
+        path.cubicTo(midX, prev.dy, midX, curr.dy, curr.dx, curr.dy);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    for (final (idx, pos) in offsets) {
+      final isSel = idx == selectedIndex;
+      if (isSel) {
+        canvas.drawCircle(pos, 9, Paint()..color = color.withValues(alpha: 0.2));
+      }
+      canvas.drawCircle(pos, isSel ? 5.5 : 4.2, Paint()..color = color);
+      canvas.drawCircle(
+        pos,
+        isSel ? 5.5 : 4.2,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendChartPainter oldDelegate) => true;
+}
