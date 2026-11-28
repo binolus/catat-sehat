@@ -86,6 +86,10 @@ flutter build apk --release
 
 Catat Sehat adalah alat bantu pencatatan mandiri, **bukan alat diagnosis medis**. Konsultasikan hasil pemeriksaan laboratorium maupun keputusan pengobatan dengan dokter atau tenaga kesehatan.
 
+## Roadmap
+
+Lihat rencana pengembangan `v1.1.0` – `v1.5.0` di [ROADMAP.md](ROADMAP.md).
+
 ## Lisensi
 
 Dirilis di bawah lisensi **GNU General Public License v3.0 (GPLv3)** — lihat file [LICENSE](LICENSE).
