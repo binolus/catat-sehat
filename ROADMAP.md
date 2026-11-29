@@ -46,11 +46,18 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
-## v1.2.0 *(Berikutnya)*
+## v1.1.7 *(Berikutnya)*
+- [ ] **Edit Jam Minum di Riwayat Obat** — ubah jam aktual minum obat pada catatan riwayat yang sudah ditandai diminum (untuk kasus obat sudah diminum tepat waktu tapi lupa langsung menekan tombol `Minum`)
+- [ ] **Perbaikan Notifikasi Pengingat Obat & Pengaturan Notifikasi** — perbaiki penjadwalan notifikasi sesuai zona waktu lokal perangkat (sebelumnya `tz.local` masih UTC sehingga jam pengingat meleset) + mode alarm tepat waktu, dilengkapi menu pengaturan notifikasi (sakelar pengingat obat & stok, tes notifikasi, dan cek izin notifikasi/alarm Android)
+- [ ] **Navigasi 3 Tab Bawah (Beranda, Profil, Pengaturan)** — tab **Pengaturan** tersendiri berisi Tampilan & Aksesibilitas, Pengaturan Notifikasi, Kunci Aplikasi, Cadangan `.catatsehat`, serta Cek Pembaruan & Catatan Rilis
+- [ ] **Ekspor PDF Rentang Tanggal Kustom di Tab Profil** — kartu ekspor PDF dokter tetap di tab **Profil** tepat di bawah ringkasan statistik, dilengkapi pilihan rentang tanggal kustom (**Dari Tanggal** & **Sampai Tanggal** terpisah via kalender standar Android) selain 30 hari, 90 hari, dan seluruh riwayat
+
+---
+
+## v1.2.0 *(Direncanakan)*
 - [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi
-- [ ] **Ekspor PDF Rentang Tanggal Kustom & Tata Letak Profil** — pilih tanggal **Dari Tanggal** dan **Sampai Tanggal** terpisah (kalender standar Android) di samping preset 30 hari, 90 hari, dan seluruh riwayat (semua catatan di rentang pilihan tercetak penuh), serta pindahkan kartu **Cadangan & Laporan Dokter** ke posisi atas sebelum **Tampilan & Aksesibilitas** agar lebih cepat dijangkau
 
 ---
 
