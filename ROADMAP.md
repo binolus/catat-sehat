@@ -61,6 +61,7 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi
 - [ ] **Dukungan Layar Refresh Rate Tinggi (90/120Hz LTPO Native)** — minta mode refresh rate layar tertinggi di Android (`preferredDisplayModeId` / `preferredRefreshRate`) agar animasi dan gulir halaman lebih halus di HP 90Hz/120Hz (termasuk layar LTPO seperti Realme UI / ColorOS) tanpa menahan penurunan Hz saat layar diam
 - [ ] **Notifikasi Pembaruan Aplikasi di Latar Belakang (`WorkManager`)** — cek berkala (misal 1x sehari saat ada koneksi) ke GitHub Releases tanpa mengirim data kesehatan apa pun, lalu kirim notifikasi lokal 1x per versi baru (*"Pembaruan Catat Sehat vX.Y.Z tersedia"*) yang langsung membuka dialog update saat diketuk; dilengkapi sakelar nyala/mati di tab **Pengaturan**
+- [ ] **Auto-hapus Sisa APK Pembaruan** — bersihkan otomatis sisa file `*.apk` unduhan versi lama di folder unduhan internal aplikasi saat versi baru selesai dipasang dan dibuka agar memori HP tidak menumpuk
 
 ---
 
