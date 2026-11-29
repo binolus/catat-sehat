@@ -15,9 +15,14 @@ Future<void> main() async {
   await initializeDateFormatting('id_ID', null);
   Intl.defaultLocale = 'id_ID';
   await DatabaseHelper.instance.database;
-  await NotificationService.instance.init();
+  await NotificationService.instance.init(requestPermission: true);
   final profile = await DatabaseHelper.instance.getProfile();
   AppSettingsController.instance.applyProfile(profile);
+  final schedules = await DatabaseHelper.instance.getMedicationSchedules();
+  await NotificationService.instance.syncMedicationNotifications(
+    schedules,
+    enabled: profile.medReminderEnabled,
+  );
   runApp(
     CatatSehatApp(
       initialLocked: profile.appLockEnabled,

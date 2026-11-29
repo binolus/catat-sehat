@@ -46,15 +46,16 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
-## v1.1.7 *(Berikutnya)*
-- [ ] **Edit Jam Minum di Riwayat Obat** — ubah jam aktual minum obat pada catatan riwayat yang sudah ditandai diminum (untuk kasus obat sudah diminum tepat waktu tapi lupa langsung menekan tombol `Minum`)
-- [ ] **Perbaikan Notifikasi Pengingat Obat & Pengaturan Notifikasi** — perbaiki penjadwalan notifikasi sesuai zona waktu lokal perangkat (sebelumnya `tz.local` masih UTC sehingga jam pengingat meleset) + mode alarm tepat waktu, dilengkapi menu pengaturan notifikasi (sakelar pengingat obat & stok, tes notifikasi, dan cek izin notifikasi/alarm Android)
-- [ ] **Navigasi 3 Tab Bawah (Beranda, Profil, Pengaturan)** — tab **Pengaturan** tersendiri berisi Tampilan & Aksesibilitas, Pengaturan Notifikasi, Kunci Aplikasi, Cadangan `.catatsehat`, serta Cek Pembaruan & Catatan Rilis
-- [ ] **Ekspor PDF Rentang Tanggal Kustom di Tab Profil** — kartu ekspor PDF dokter tetap di tab **Profil** tepat di bawah ringkasan statistik, dilengkapi pilihan rentang tanggal kustom (**Dari Tanggal** & **Sampai Tanggal** terpisah via kalender standar Android) selain 30 hari, 90 hari, dan seluruh riwayat
+## v1.1.7 *(Dirilis)*
+- [x] **Perbaikan Notifikasi Pengingat Obat (Zona Waktu, Receiver & Doze)** — daftarkan receiver jadwal & pemulihan setelah restart HP di `AndroidManifest.xml`, gunakan zona waktu lokal perangkat (WIB/WITA/WIT) alih-alih UTC, dan pakai mode alarm tepat waktu (`alarmClock`) agar tahan Doze
+- [x] **Pengaturan Notifikasi & Pengingat** — sakelar nyala/mati pengingat minum obat & peringatan stok, cek status izin notifikasi, alarm tepat waktu, dan penghemat baterai, tombol **Tes Notifikasi**, serta pintasan ke pengaturan nada sistem
+- [x] **Edit Jam Minum di Riwayat Obat** — ketuk catatan obat yang sudah diminum di tab **Hari Ini** atau **Riwayat** untuk mengubah jam aktual minum obat tanpa mengubah stok
+- [x] **Ekspor PDF Rentang Tanggal Kustom di Tab Profil** — kartu ekspor PDF dokter tetap di tab **Profil** tepat di bawah ringkasan statistik, dilengkapi pilihan rentang tanggal kustom (**Dari Tanggal** & **Sampai Tanggal** terpisah via kalender standar Android) selain 30 hari, 90 hari, dan seluruh riwayat
+- [x] **Navigasi 3 Tab Bawah (Beranda, Profil, Pengaturan)** — tab **Pengaturan** tersendiri berisi Tampilan & Aksesibilitas, Notifikasi & Pengingat, Kunci Aplikasi, Cadangan `.catatsehat`, serta Cek Pembaruan & Catatan Rilis
 
 ---
 
-## v1.2.0 *(Direncanakan)*
+## v1.2.0 *(Berikutnya)*
 - [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi

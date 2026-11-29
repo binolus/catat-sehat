@@ -49,9 +49,41 @@ class _MedicationScreenState extends State<MedicationScreen>
     });
   }
 
-  bool _isTaken(int scheduleId, String time) {
-    return _todayLogs
-        .any((l) => l.scheduleId == scheduleId && l.scheduledTime == time);
+  MedicationLog? _findTodayLog(int scheduleId, String time) {
+    for (final l in _todayLogs) {
+      if (l.scheduleId == scheduleId && l.scheduledTime == time) {
+        return l;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _editTakenTime(MedicationLog log) async {
+    if (log.id == null) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(log.takenAt),
+      helpText: 'Ubah Jam Minum ${log.medicationName}',
+    );
+    if (picked == null || !mounted) return;
+
+    final updated = DateTime(
+      log.takenAt.year,
+      log.takenAt.month,
+      log.takenAt.day,
+      picked.hour,
+      picked.minute,
+    );
+    await DatabaseHelper.instance.updateMedicationLogTakenAt(log.id!, updated);
+    await _load();
+    if (!mounted) return;
+    final hh = picked.hour.toString().padLeft(2, '0');
+    final mm = picked.minute.toString().padLeft(2, '0');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Jam minum ${log.medicationName} diperbarui ke $hh:$mm.'),
+      ),
+    );
   }
 
   Future<void> _toggleTaken(MedicationSchedule s, String time) async {
@@ -644,7 +676,8 @@ class _MedicationScreenState extends State<MedicationScreen>
                           _buildLowStockBanner(cs, lowStockMeds),
                           ...todayItems.map((pair) {
                             final (s, time) = pair;
-                            final taken = _isTaken(s.id!, time);
+                            final takenLog = _findTodayLog(s.id!, time);
+                            final taken = takenLog != null;
                             return Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.all(14),
@@ -707,6 +740,39 @@ class _MedicationScreenState extends State<MedicationScreen>
                                             color: cs.textSecondary,
                                           ),
                                         ),
+                                        if (takenLog != null) ...[
+                                          const SizedBox(height: 5),
+                                          InkWell(
+                                            onTap: () => _editTakenTime(takenLog),
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                vertical: 2,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.edit_outlined,
+                                                    size: 13.5,
+                                                    color: greenFg,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      'Diminum ${takenLog.takenAt.hour.toString().padLeft(2, '0')}:${takenLog.takenAt.minute.toString().padLeft(2, '0')} • Ubah jam',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: greenFg,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                         if (s.tracksStock) ...[
                                           const SizedBox(height: 6),
                                           _stockChip(cs, s),
@@ -868,6 +934,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                         itemBuilder: (ctx, i) {
                           final l = _allLogs[i];
                           return ListTile(
+                            onTap: () => _editTakenTime(l),
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 2),
                             leading: CircleAvatar(
@@ -886,6 +953,15 @@ class _MedicationScreenState extends State<MedicationScreen>
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: cs.textSecondary,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Ubah jam minum',
+                              onPressed: () => _editTakenTime(l),
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                size: 19,
+                                color: cs.primary,
                               ),
                             ),
                           );

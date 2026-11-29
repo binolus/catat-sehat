@@ -1,31 +1,25 @@
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../data/backup_service.dart';
 import '../data/database_helper.dart';
 import '../data/pdf_report_service.dart';
-import '../data/update_service.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
-import 'changelog_screen.dart';
 import 'reference_standards_screen.dart';
 
 class ProfileTab extends StatefulWidget {
   final UserProfile profile;
   final ProfileStats stats;
   final Future<void> Function(UserProfile updated) onProfileUpdated;
-  final Future<void> Function() onDataRestored;
 
   const ProfileTab({
     super.key,
     required this.profile,
     required this.stats,
     required this.onProfileUpdated,
-    required this.onDataRestored,
   });
 
   @override
@@ -37,9 +31,7 @@ class _ProfileTabState extends State<ProfileTab> {
   late Gender _gender;
   String? _photoPath;
   bool _saving = false;
-  bool _busyAction = false;
-  bool _checkingUpdate = false;
-  String _appVersion = '1.1.2';
+  bool _busyPdf = false;
 
   @override
   void initState() {
@@ -47,38 +39,6 @@ class _ProfileTabState extends State<ProfileTab> {
     _nameCtrl = TextEditingController(text: widget.profile.name);
     _gender = widget.profile.gender;
     _photoPath = widget.profile.photoPath;
-    _loadAppVersion();
-  }
-
-  Future<void> _loadAppVersion() async {
-    final v = await UpdateService.getCurrentVersion();
-    if (!mounted) return;
-    setState(() => _appVersion = v);
-  }
-
-  Future<void> _checkAppUpdate() async {
-    if (_checkingUpdate) return;
-    setState(() => _checkingUpdate = true);
-    try {
-      final info = await UpdateService.checkForUpdate();
-      if (!mounted) return;
-      if (info.hasUpdate) {
-        await showUpdateDialogSheet(context, info);
-      } else if (info.noReleasePublishedYet) {
-        _snack(
-          'Belum ada rilis di GitHub (${UpdateService.githubRepo}). Versi terpasang: v${info.currentVersion}.',
-          duration: const Duration(seconds: 4),
-        );
-      } else {
-        _snack('Catat Sehat sudah versi terbaru (v${info.currentVersion}).');
-      }
-    } on UpdateException catch (e) {
-      _snack(e.message, duration: const Duration(seconds: 4));
-    } catch (e) {
-      _snack('Gagal memeriksa pembaruan: $e');
-    } finally {
-      if (mounted) setState(() => _checkingUpdate = false);
-    }
   }
 
   @override
@@ -107,12 +67,6 @@ class _ProfileTabState extends State<ProfileTab> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), duration: duration),
     );
-  }
-
-  Future<void> _updateAppearance(UserProfile next) async {
-    await DatabaseHelper.instance.saveProfile(next);
-    AppSettingsController.instance.applyProfile(next);
-    await widget.onProfileUpdated(next);
   }
 
   Future<void> _pickPhoto() async {
@@ -269,39 +223,6 @@ class _ProfileTabState extends State<ProfileTab> {
     _snack('Profil tersimpan.');
   }
 
-  Future<void> _toggleAppLock(bool enable) async {
-    final auth = LocalAuthentication();
-    if (enable) {
-      try {
-        final supported = await auth.isDeviceSupported();
-        if (!supported) {
-          _snack('Perangkat ini belum mengaktifkan kunci layar atau biometrik.');
-          return;
-        }
-        final ok = await auth.authenticate(
-          localizedReason: 'Verifikasi untuk mengaktifkan Kunci Catat Sehat',
-          biometricOnly: false,
-          persistAcrossBackgrounding: true,
-        );
-        if (!ok) {
-          _snack('Verifikasi dibatalkan.');
-          return;
-        }
-      } catch (e) {
-        _snack('Biometrik/kunci perangkat tidak tersedia: $e');
-        return;
-      }
-    }
-    final next = widget.profile.copyWith(appLockEnabled: enable);
-    await DatabaseHelper.instance.saveProfile(next);
-    await widget.onProfileUpdated(next);
-    _snack(
-      enable
-          ? 'Kunci Aplikasi aktif. Catat Sehat akan meminta verifikasi saat dibuka.'
-          : 'Kunci Aplikasi dinonaktifkan.',
-    );
-  }
-
   Future<void> _openReferenceStandards() async {
     final updated = await Navigator.push<UserProfile>(
       context,
@@ -314,15 +235,14 @@ class _ProfileTabState extends State<ProfileTab> {
     }
   }
 
-  Future<void> _exportCatatSehatBackup() async {
-    final pwdCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    bool usePassword = false;
-    bool obscure = true;
-    String? errText;
+  Future<({DateTime start, DateTime end})?> _pickCustomDateRange() async {
     final cs = context.cs;
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    DateTime startDate = todayDate.subtract(const Duration(days: 30));
+    DateTime endDate = todayDate;
 
-    final result = await showModalBottomSheet<({bool proceed, String? password})>(
+    return showModalBottomSheet<({DateTime start, DateTime end})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.sheetBg,
@@ -332,346 +252,149 @@ class _ProfileTabState extends State<ProfileTab> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final pcs = ctx.cs;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              16,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 22,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: pcs.dragHandle,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Simpan Backup .catatsehat',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: pcs.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Di Android, Anda dapat menyimpan langsung ke Google Drive, OneDrive, atau penyimpanan perangkat lewat pemilih berkas sistem.',
-                  style: TextStyle(fontSize: 12.5, color: pcs.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  value: usePassword,
-                  onChanged: (v) => setModalState(() {
-                    usePassword = v;
-                    errText = null;
-                  }),
-                  title: Text(
-                    'Kunci dengan Kata Sandi (AES-256)',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: pcs.textPrimary,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Disarankan jika menyimpan backup ke Google Drive.',
-                    style: TextStyle(fontSize: 12, color: pcs.textSecondary),
-                  ),
-                ),
-                if (usePassword) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: pwdCtrl,
-                    obscureText: obscure,
-                    decoration: InputDecoration(
-                      labelText: 'Kata Sandi Backup',
-                      suffixIcon: IconButton(
-                        icon: Icon(obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
-                        onPressed: () => setModalState(() => obscure = !obscure),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: confirmCtrl,
-                    obscureText: obscure,
-                    decoration: const InputDecoration(
-                      labelText: 'Ulangi Kata Sandi',
-                    ),
-                  ),
-                  if (errText != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      errText!,
-                      style: TextStyle(
-                        fontSize: 12.2,
-                        color: pcs.statusFg(AppColors.highRed),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: () {
-                    if (usePassword) {
-                      final p1 = pwdCtrl.text.trim();
-                      final p2 = confirmCtrl.text.trim();
-                      if (p1.length < 4) {
-                        setModalState(
-                            () => errText = 'Kata sandi minimal 4 karakter.');
-                        return;
-                      }
-                      if (p1 != p2) {
-                        setModalState(
-                            () => errText = 'Konfirmasi kata sandi tidak cocok.');
-                        return;
-                      }
-                      Navigator.pop(ctx, (proceed: true, password: p1));
-                    } else {
-                      Navigator.pop(ctx, (proceed: true, password: null));
-                    }
-                  },
-                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                  label: const Text('Pilih Lokasi Simpan'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
 
-    if (result == null || !result.proceed) return;
-
-    setState(() => _busyAction = true);
-    try {
-      final savedUri =
-          await BackupService.exportBackupViaSaf(password: result.password);
-      if (savedUri == null) {
-        _snack('Penyimpanan backup dibatalkan.');
-      } else {
-        final lockNote =
-            result.password != null ? ' (terenkripsi AES-256)' : '';
-        _snack(
-          'Backup .catatsehat$lockNote berhasil disimpan!',
-          duration: const Duration(seconds: 4),
-        );
-      }
-    } catch (e) {
-      _snack('Gagal menyimpan backup: $e');
-    } finally {
-      if (mounted) setState(() => _busyAction = false);
-    }
-  }
-
-  Future<void> _restoreCatatSehatBackup() async {
-    setState(() => _busyAction = true);
-    ({String fileName, dynamic bytes})? picked;
-    try {
-      picked = await BackupService.pickBackupFile();
-    } catch (e) {
-      _snack('Gagal membuka pemilih file: $e');
-    } finally {
-      if (mounted) setState(() => _busyAction = false);
-    }
-    if (picked == null || !mounted) return;
-
-    final fileBytes = picked.bytes;
-    final encrypted = CatatSehatBackupCodec.isEncrypted(fileBytes);
-
-    final pwdCtrl = TextEditingController();
-    bool obscure = true;
-    RestoreMode selectedMode = RestoreMode.merge;
-
-    final confirmed = await showDialog<RestoreMode>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) {
-          final pcs = ctx.cs;
-          Widget modeOption({
-            required RestoreMode mode,
-            required String title,
-            required String subtitle,
-            required IconData icon,
+          Widget dateField({
+            required String label,
+            required DateTime value,
+            required VoidCallback onTap,
           }) {
-            final sel = selectedMode == mode;
             return InkWell(
-              onTap: () => setDlgState(() => selectedMode = mode),
-              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(14),
               child: Container(
-                padding: const EdgeInsets.all(11),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: sel ? pcs.primary.withValues(alpha: 0.12) : pcs.surfaceAlt,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: sel ? pcs.primary : pcs.border,
-                    width: sel ? 1.5 : pcs.borderWidth,
-                  ),
+                  color: pcs.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: pcs.border, width: pcs.borderWidth),
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      sel
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      size: 19,
-                      color: sel ? pcs.primary : pcs.textMuted,
-                    ),
-                    const SizedBox(width: 9),
+                    Icon(Icons.calendar_month_outlined, size: 20, color: pcs.primary),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Icon(icon, size: 15, color: sel ? pcs.primary : pcs.textSecondary),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: sel ? pcs.primary : pcs.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
                           Text(
-                            subtitle,
+                            label,
                             style: TextStyle(
-                              fontSize: 11.8,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
                               color: pcs.textSecondary,
-                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            formatShortDate(value),
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: pcs.textPrimary,
                             ),
                           ),
                         ],
                       ),
                     ),
+                    Icon(Icons.edit_calendar_outlined, size: 18, color: pcs.textMuted),
                   ],
                 ),
               ),
             );
           }
 
-          return AlertDialog(
-            title: const Text('Pulihkan Backup'),
-            content: SingleChildScrollView(
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: pcs.dragHandle,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   Text(
-                    'File: ${picked!.fileName}',
+                    'Pilih Rentang Tanggal PDF',
                     style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
                       color: pcs.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  modeOption(
-                    mode: RestoreMode.merge,
-                    title: 'Gabung Data (Disarankan)',
-                    subtitle:
-                        'Tambahkan riwayat dari backup tanpa menghapus data saat ini. Catatan identik dilewati otomatis.',
-                    icon: Icons.merge_rounded,
+                  const SizedBox(height: 4),
+                  Text(
+                    'Semua catatan kesehatan dalam rentang tanggal ini akan dicetak penuh ke laporan PDF.',
+                    style: TextStyle(fontSize: 12.5, color: pcs.textSecondary),
                   ),
-                  const SizedBox(height: 8),
-                  modeOption(
-                    mode: RestoreMode.overwrite,
-                    title: 'Timpa Semua Data',
-                    subtitle:
-                        'Ganti seluruh riwayat kesehatan, profil, dan jadwal obat dengan isi file backup.',
-                    icon: Icons.sync_problem_rounded,
+                  const SizedBox(height: 14),
+                  dateField(
+                    label: 'Dari Tanggal',
+                    value: startDate,
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: startDate,
+                        firstDate: DateTime(2000),
+                        lastDate: todayDate,
+                        helpText: 'Pilih Tanggal Awal',
+                      );
+                      if (picked == null) return;
+                      setModalState(() {
+                        startDate = picked;
+                        if (endDate.isBefore(startDate)) {
+                          endDate = startDate;
+                        }
+                      });
+                    },
                   ),
-                  if (encrypted) ...[
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: pwdCtrl,
-                      obscureText: obscure,
-                      decoration: InputDecoration(
-                        labelText: 'Kata Sandi Backup',
-                        suffixIcon: IconButton(
-                          icon: Icon(obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined),
-                          onPressed: () => setDlgState(() => obscure = !obscure),
-                        ),
-                      ),
+                  const SizedBox(height: 10),
+                  dateField(
+                    label: 'Sampai Tanggal',
+                    value: endDate,
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: endDate.isBefore(startDate) ? startDate : endDate,
+                        firstDate: startDate,
+                        lastDate: todayDate,
+                        helpText: 'Pilih Tanggal Akhir',
+                      );
+                      if (picked == null) return;
+                      setModalState(() => endDate = picked);
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(
+                      ctx,
+                      (start: startDate, end: endDate),
                     ),
-                  ],
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: const Text('Ekspor PDF Rentang Ini'),
+                  ),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, selectedMode),
-                child: Text(
-                  selectedMode == RestoreMode.merge ? 'Gabung Data' : 'Timpa Data',
-                ),
-              ),
-            ],
           );
         },
       ),
     );
-
-    if (confirmed == null || !mounted) return;
-
-    setState(() => _busyAction = true);
-    try {
-      final result = await BackupService.restoreFromBytes(
-        fileBytes,
-        password: encrypted ? pwdCtrl.text : null,
-        mode: confirmed,
-      );
-      await widget.onDataRestored();
-      if (result.mode == RestoreMode.merge) {
-        _snack(
-          'Gabung selesai: ${result.addedRecords} catatan ditambahkan'
-          '${result.skippedDuplicates > 0 ? ', ${result.skippedDuplicates} duplikat dilewati' : ''}.',
-          duration: const Duration(seconds: 4),
-        );
-      } else {
-        _snack(
-          'Backup berhasil dipulihkan (${result.addedRecords} catatan kesehatan).',
-          duration: const Duration(seconds: 4),
-        );
-      }
-    } on BackupException catch (e) {
-      _snack(e.message, duration: const Duration(seconds: 4));
-    } catch (e) {
-      _snack('Gagal memulihkan backup: $e', duration: const Duration(seconds: 4));
-    } finally {
-      if (mounted) setState(() => _busyAction = false);
-    }
   }
 
   Future<void> _exportDoctorPdf() async {
     final cs = context.cs;
-    final days = await showModalBottomSheet<int?>(
+    // -1 = custom date range, 0 = all history, >0 = lastDays
+    final choice = await showModalBottomSheet<int?>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: cs.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
@@ -679,7 +402,7 @@ class _ProfileTabState extends State<ProfileTab> {
       builder: (ctx) {
         final pcs = ctx.cs;
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -712,24 +435,51 @@ class _ProfileTabState extends State<ProfileTab> {
                 const SizedBox(height: 12),
                 ListTile(
                   leading: Icon(Icons.calendar_today_outlined, color: pcs.primary),
-                  title: Text('30 Hari Terakhir',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: pcs.textPrimary)),
+                  title: Text(
+                    '30 Hari Terakhir',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: pcs.textPrimary,
+                    ),
+                  ),
                   onTap: () => Navigator.pop(ctx, 30),
                 ),
                 ListTile(
                   leading: Icon(Icons.date_range_outlined, color: pcs.primary),
-                  title: Text('90 Hari Terakhir (3 Bulan)',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: pcs.textPrimary)),
+                  title: Text(
+                    '90 Hari Terakhir (3 Bulan)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: pcs.textPrimary,
+                    ),
+                  ),
                   onTap: () => Navigator.pop(ctx, 90),
                 ),
                 ListTile(
                   leading: Icon(Icons.history_rounded, color: pcs.primary),
-                  title: Text('Seluruh Riwayat',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: pcs.textPrimary)),
+                  title: Text(
+                    'Seluruh Riwayat',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: pcs.textPrimary,
+                    ),
+                  ),
                   onTap: () => Navigator.pop(ctx, 0),
+                ),
+                ListTile(
+                  leading: Icon(Icons.edit_calendar_outlined, color: pcs.primary),
+                  title: Text(
+                    'Pilih Rentang Tanggal',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: pcs.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Tentukan Dari Tanggal & Sampai Tanggal sendiri',
+                    style: TextStyle(fontSize: 12, color: pcs.textSecondary),
+                  ),
+                  onTap: () => Navigator.pop(ctx, -1),
                 ),
               ],
             ),
@@ -738,11 +488,27 @@ class _ProfileTabState extends State<ProfileTab> {
       },
     );
 
-    if (days == null) return;
-    setState(() => _busyAction = true);
+    if (choice == null || !mounted) return;
+
+    DateTime? startDate;
+    DateTime? endDate;
+    int? lastDays;
+
+    if (choice == -1) {
+      final range = await _pickCustomDateRange();
+      if (range == null || !mounted) return;
+      startDate = range.start;
+      endDate = range.end;
+    } else if (choice > 0) {
+      lastDays = choice;
+    }
+
+    setState(() => _busyPdf = true);
     try {
       final uri = await PdfReportService.exportPdfViaSaf(
-        lastDays: days == 0 ? null : days,
+        lastDays: lastDays,
+        startDate: startDate,
+        endDate: endDate,
       );
       if (uri == null) {
         _snack('Ekspor PDF dibatalkan.');
@@ -755,7 +521,7 @@ class _ProfileTabState extends State<ProfileTab> {
     } catch (e) {
       _snack('Gagal membuat PDF: $e');
     } finally {
-      if (mounted) setState(() => _busyAction = false);
+      if (mounted) setState(() => _busyPdf = false);
     }
   }
 
@@ -956,19 +722,19 @@ class _ProfileTabState extends State<ProfileTab> {
         ),
         const SizedBox(height: 14),
 
-        // Tampilan & Aksesibilitas (Mode Gelap, Huruf Besar, Kontras Tinggi)
+        // Doctor PDF Export Card (tepat di bawah ringkasan statistik)
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.all(18),
           decoration: cardDeco(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Icon(Icons.palette_outlined, size: 19, color: cs.primary),
+                  const Icon(Icons.picture_as_pdf_outlined, size: 19, color: AppColors.teal),
                   const SizedBox(width: 8),
                   Text(
-                    'Tampilan & Aksesibilitas',
+                    'Laporan PDF untuk Dokter',
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
@@ -977,129 +743,28 @@ class _ProfileTabState extends State<ProfileTab> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               Text(
-                'Tema Aplikasi',
+                'Cetak ringkasan hasil pemeriksaan & jadwal obat aktif untuk dibawa saat kontrol. Bisa pilih 30 hari, 90 hari, seluruh riwayat, atau rentang tanggal sendiri.',
                 style: TextStyle(
-                  fontSize: 12.2,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 12.3,
+                  height: 1.42,
                   color: cs.textSecondary,
                 ),
               ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: cs.segmentTrack,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: AppThemeMode.values.map((m) {
-                    final sel = widget.profile.themeMode == m;
-                    final icon = switch (m) {
-                      AppThemeMode.system => Icons.brightness_auto_rounded,
-                      AppThemeMode.light => Icons.light_mode_rounded,
-                      AppThemeMode.dark => Icons.dark_mode_rounded,
-                    };
-                    return Expanded(
-                      child: GestureDetector(
-                        onTap: () => _updateAppearance(
-                          widget.profile.copyWith(themeMode: m),
-                        ),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: sel ? cs.cardBg : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                icon,
-                                size: 15,
-                                color: sel ? cs.primary : cs.textSecondary,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  m.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.2,
-                                    fontWeight:
-                                        sel ? FontWeight.w700 : FontWeight.w500,
-                                    color: sel ? cs.primary : cs.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: widget.profile.largeTextEnabled,
-                onChanged: (v) => _updateAppearance(
-                  widget.profile.copyWith(largeTextEnabled: v),
-                ),
-                secondary: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.text_fields_rounded, size: 20, color: cs.primary),
-                ),
-                title: Text(
-                  'Mode Huruf Besar',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: cs.textPrimary,
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _busyPdf ? null : _exportDoctorPdf,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.teal,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                subtitle: Text(
-                  'Perbesar ukuran teks agar lebih nyaman dibaca',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
-              ),
-              Divider(height: 1, color: cs.border),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: widget.profile.highContrastEnabled,
-                onChanged: (v) => _updateAppearance(
-                  widget.profile.copyWith(highContrastEnabled: v),
-                ),
-                secondary: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.contrast_rounded, size: 20, color: cs.primary),
-                ),
-                title: Text(
-                  'Mode Kontras Tinggi',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  'Pertegas warna teks, batas kartu, dan badge status',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('Ekspor Ringkasan PDF untuk Dokter'),
               ),
             ],
           ),
@@ -1174,233 +839,38 @@ class _ProfileTabState extends State<ProfileTab> {
         ),
         const SizedBox(height: 14),
 
-        // Reference Standards + Security Card
+        // Reference Standards Card
         Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: cardDeco(),
-          child: Column(
-            children: [
-              ListTile(
-                onTap: _openReferenceStandards,
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(Icons.tune_rounded, size: 20, color: cs.primary),
-                ),
-                title: Text(
-                  'Standar Rujukan Medis',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  'Atur pedoman klinis & lab untuk 7 metrik dari satu tempat',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
-                trailing: Icon(Icons.chevron_right_rounded, color: cs.textMuted),
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+            onTap: _openReferenceStandards,
+            leading: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(11),
               ),
-              Divider(height: 1, indent: 16, endIndent: 16, color: cs.border),
-              SwitchListTile.adaptive(
-                value: widget.profile.appLockEnabled,
-                onChanged: _toggleAppLock,
-                secondary: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: greenBg,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(Icons.fingerprint_rounded, size: 21, color: greenFg),
-                ),
-                title: Text(
-                  'Kunci Aplikasi (Biometrik / PIN)',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  'Minta sidik jari, wajah, atau PIN saat membuka Catat Sehat',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
+              child: Icon(Icons.tune_rounded, size: 20, color: cs.primary),
+            ),
+            title: Text(
+              'Standar Rujukan Medis',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14.5,
+                color: cs.textPrimary,
               ),
-            ],
+            ),
+            subtitle: Text(
+              'Atur pedoman klinis & lab untuk 7 metrik dari satu tempat',
+              style: TextStyle(fontSize: 12, color: cs.textSecondary),
+            ),
+            trailing: Icon(Icons.chevron_right_rounded, color: cs.textMuted),
           ),
-        ),
-        const SizedBox(height: 14),
-
-        // Backup .catatsehat & Doctor PDF Card
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: cardDeco(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.cloud_done_outlined, size: 19, color: cs.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Cadangan & Laporan Dokter',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: cs.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Format .catatsehat (terkompresi & opsional enkripsi AES-256). Pulihkan dengan Mode Gabung (anti-duplikat) atau Timpa Semua Data.',
-                style: TextStyle(
-                  fontSize: 12.3,
-                  height: 1.42,
-                  color: cs.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: _busyAction ? null : _exportCatatSehatBackup,
-                icon: const Icon(Icons.backup_outlined, size: 18),
-                label: const Text('Simpan Backup (.catatsehat)'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: _busyAction ? null : _restoreCatatSehatBackup,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.restore_rounded, size: 18),
-                label: const Text('Pulihkan Backup (.catatsehat)'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: _busyAction ? null : _exportDoctorPdf,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  foregroundColor: AppColors.teal,
-                  side: BorderSide(color: AppColors.teal.withValues(alpha: 0.55)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Ekspor Ringkasan PDF untuk Dokter'),
-              ),
-            ],
           ),
-        ),
-        const SizedBox(height: 14),
-
-        // App Update & About Card (GitHub Releases)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: cardDeco(),
-          child: Column(
-            children: [
-              ListTile(
-                onTap: _checkingUpdate ? null : _checkAppUpdate,
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: _checkingUpdate
-                      ? const Padding(
-                          padding: EdgeInsets.all(9),
-                          child: CircularProgressIndicator(strokeWidth: 2.2),
-                        )
-                      : Icon(
-                          Icons.system_update_rounded,
-                          size: 20,
-                          color: cs.primary,
-                        ),
-                ),
-                title: Text(
-                  'Cek Pembaruan Aplikasi',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  'GitHub Releases • ${UpdateService.githubRepo}',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
-                trailing: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: cs.infoBannerBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'v$_appVersion',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: cs.primary,
-                    ),
-                  ),
-                ),
-              ),
-              Divider(height: 1, indent: 16, endIndent: 16, color: cs.border),
-              ListTile(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ChangelogScreen(currentVersion: _appVersion),
-                  ),
-                ),
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    Icons.history_edu_rounded,
-                    size: 20,
-                    color: cs.primary,
-                  ),
-                ),
-                title: Text(
-                  'Catatan Rilis (Changelog)',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  'Lihat daftar fitur baru & perbaikan tiap versi (offline)',
-                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
-                ),
-                trailing: Icon(Icons.chevron_right_rounded, color: cs.textMuted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Catat Sehat v$_appVersion • GPLv3 • 100% Offline & Privat',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 11.5, color: cs.textMuted),
         ),
       ],
     );

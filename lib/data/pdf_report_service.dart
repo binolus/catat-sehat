@@ -180,14 +180,95 @@ class PdfReportService {
     );
   }
 
-  static Future<Uint8List> buildSummaryPdf({int? lastDays}) async {
+  static ({DateTime? start, DateTime? end}) normalizeDateBounds({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    DateTime? s = startDate != null
+        ? DateTime(startDate.year, startDate.month, startDate.day)
+        : null;
+    DateTime? e = endDate != null
+        ? DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999)
+        : null;
+    if (s != null && e != null && s.isAfter(e)) {
+      final origStart = startDate!;
+      final origEnd = endDate!;
+      s = DateTime(origEnd.year, origEnd.month, origEnd.day);
+      e = DateTime(origStart.year, origStart.month, origStart.day, 23, 59, 59, 999);
+    }
+    return (start: s, end: e);
+  }
+
+  static String buildPeriodLabel({
+    int? lastDays,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    final shortFmt = DateFormat('d MMM yyyy');
+    if (startDate != null || endDate != null) {
+      final bounds = normalizeDateBounds(startDate: startDate, endDate: endDate);
+      final s = bounds.start;
+      final e = bounds.end;
+      if (s != null && e != null) {
+        final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+        return sameDay
+            ? shortFmt.format(s)
+            : '${shortFmt.format(s)} - ${shortFmt.format(e)}';
+      }
+      if (s != null) return 'Mulai ${shortFmt.format(s)}';
+      return 'Sampai ${shortFmt.format(e!)}';
+    }
+    return lastDays == null ? 'Seluruh Riwayat' : '$lastDays Hari Terakhir';
+  }
+
+  static String buildFileName({
+    int? lastDays,
+    DateTime? startDate,
+    DateTime? endDate,
+    DateTime? now,
+  }) {
+    final stampFmt = DateFormat('yyyyMMdd');
+    if (startDate != null || endDate != null) {
+      final bounds = normalizeDateBounds(startDate: startDate, endDate: endDate);
+      final s = bounds.start;
+      final e = bounds.end;
+      if (s != null && e != null) {
+        final sStr = stampFmt.format(s);
+        final eStr = stampFmt.format(e);
+        return sStr == eStr
+            ? 'ringkasan_catat_sehat_$sStr.pdf'
+            : 'ringkasan_catat_sehat_${sStr}_$eStr.pdf';
+      }
+      final only = stampFmt.format(s ?? e!);
+      return 'ringkasan_catat_sehat_$only.pdf';
+    }
+    final stamp = stampFmt.format(now ?? DateTime.now());
+    return 'ringkasan_catat_sehat_$stamp.pdf';
+  }
+
+  static Future<Uint8List> buildSummaryPdf({
+    int? lastDays,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
     final db = DatabaseHelper.instance;
     final profile = await db.getProfile();
-    final cutoff = lastDays != null
+    final isCustomRange = startDate != null || endDate != null;
+    final bounds = isCustomRange
+        ? normalizeDateBounds(startDate: startDate, endDate: endDate)
+        : (start: null, end: null);
+    final cutoff = !isCustomRange && lastDays != null
         ? DateTime.now().subtract(Duration(days: lastDays))
         : null;
 
-    bool inRange(DateTime dt) => cutoff == null || !dt.isBefore(cutoff);
+    bool inRange(DateTime dt) {
+      if (isCustomRange) {
+        if (bounds.start != null && dt.isBefore(bounds.start!)) return false;
+        if (bounds.end != null && dt.isAfter(bounds.end!)) return false;
+        return true;
+      }
+      return cutoff == null || !dt.isBefore(cutoff);
+    }
 
     final bmi = (await db.getBmiRecords()).where((r) => inRange(r.recordedAt)).toList();
     final bp = (await db.getBloodPressureRecords())
@@ -219,8 +300,11 @@ class PdfReportService {
 
     final dateFmt = DateFormat('d MMM yyyy HH:mm');
     final shortFmt = DateFormat('d MMM yyyy');
-    final periodLabel =
-        lastDays == null ? 'Seluruh Riwayat' : '$lastDays Hari Terakhir';
+    final periodLabel = buildPeriodLabel(
+      lastDays: lastDays,
+      startDate: startDate,
+      endDate: endDate,
+    );
 
     final bmiLatestStatus = bmi.isNotEmpty
         ? HealthClassifier.classifyBmi(bmi.first.bmi, profile.bmiStandard)
@@ -481,7 +565,7 @@ class PdfReportService {
                 3: pw.FlexColumnWidth(1.5),
                 4: pw.FlexColumnWidth(3.0),
               },
-              rows: bp.take(20).map((r) {
+              rows: (isCustomRange ? bp : bp.take(20)).map((r) {
                 final st = HealthClassifier.classifyBloodPressure(
                   r.systolic,
                   r.diastolic,
@@ -508,7 +592,7 @@ class PdfReportService {
                 3: pw.FlexColumnWidth(1.5),
                 4: pw.FlexColumnWidth(3.1),
               },
-              rows: bs.take(18).map((r) {
+              rows: (isCustomRange ? bs : bs.take(18)).map((r) {
                 final st = HealthClassifier.classifyBloodSugar(
                   r.valueMgDl,
                   r.type,
@@ -535,7 +619,7 @@ class PdfReportService {
                 3: pw.FlexColumnWidth(1.3),
                 4: pw.FlexColumnWidth(3.1),
               },
-              rows: bmi.take(12).map((r) {
+              rows: (isCustomRange ? bmi : bmi.take(12)).map((r) {
                 final st = HealthClassifier.classifyBmi(r.bmi, profile.bmiStandard);
                 return [
                   _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
@@ -566,7 +650,7 @@ class PdfReportService {
                 2: pw.FlexColumnWidth(1.4),
                 3: pw.FlexColumnWidth(3.4),
               },
-              rows: chol.take(12).map((r) {
+              rows: (isCustomRange ? chol : chol.take(12)).map((r) {
                 final st = HealthClassifier.classifyLipidProfile(
                   r,
                   profile.gender,
@@ -601,7 +685,7 @@ class PdfReportService {
                 4: pw.FlexColumnWidth(3.0),
               },
               rows: [
-                ...uric.take(8).map((r) {
+                ...(isCustomRange ? uric : uric.take(8)).map((r) {
                   final st = HealthClassifier.classifyUricAcid(
                     r.valueMgDl,
                     profile.gender,
@@ -615,7 +699,7 @@ class PdfReportService {
                     _reasonCell(st, r.notes),
                   ];
                 }),
-                ...liver.take(8).map((r) {
+                ...(isCustomRange ? liver : liver.take(8)).map((r) {
                   final st = HealthClassifier.classifyLiver(
                     r.sgot,
                     r.sgpt,
@@ -632,7 +716,7 @@ class PdfReportService {
                     _reasonCell(st, r.notes),
                   ];
                 }),
-                ...kidney.take(8).map((r) {
+                ...(isCustomRange ? kidney : kidney.take(8)).map((r) {
                   final st = HealthClassifier.classifyKidney(
                     r.ureum,
                     r.creatinine,
@@ -659,10 +743,21 @@ class PdfReportService {
     return doc.save();
   }
 
-  static Future<Uri?> exportPdfViaSaf({int? lastDays}) async {
-    final bytes = await buildSummaryPdf(lastDays: lastDays);
-    final stamp = DateFormat('yyyyMMdd').format(DateTime.now());
-    final fileName = 'ringkasan_catat_sehat_$stamp.pdf';
+  static Future<Uri?> exportPdfViaSaf({
+    int? lastDays,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final bytes = await buildSummaryPdf(
+      lastDays: lastDays,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    final fileName = buildFileName(
+      lastDays: lastDays,
+      startDate: startDate,
+      endDate: endDate,
+    );
 
     return FilePicker.saveFile(
       dialogTitle: 'Simpan Ringkasan PDF untuk Dokter',

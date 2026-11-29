@@ -43,7 +43,7 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 9,
+        version: 10,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
       ),
@@ -131,6 +131,14 @@ class DatabaseHelper {
         'ALTER TABLE user_profile ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 1',
       );
     }
+    if (oldVersion < 10) {
+      await db.execute(
+        'ALTER TABLE user_profile ADD COLUMN med_reminder_enabled INTEGER NOT NULL DEFAULT 1',
+      );
+      await db.execute(
+        'ALTER TABLE user_profile ADD COLUMN low_stock_alert_enabled INTEGER NOT NULL DEFAULT 1',
+      );
+    }
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -164,6 +172,8 @@ class DatabaseHelper {
         photo_path TEXT,
         app_lock_enabled INTEGER NOT NULL DEFAULT 0,
         onboarding_completed INTEGER NOT NULL DEFAULT 0,
+        med_reminder_enabled INTEGER NOT NULL DEFAULT 1,
+        low_stock_alert_enabled INTEGER NOT NULL DEFAULT 1,
         theme_mode TEXT NOT NULL DEFAULT 'system',
         large_text_enabled INTEGER NOT NULL DEFAULT 0,
         high_contrast_enabled INTEGER NOT NULL DEFAULT 0,
@@ -597,6 +607,16 @@ class DatabaseHelper {
     return rows.map(MedicationLog.fromMap).toList();
   }
 
+  Future<void> updateMedicationLogTakenAt(int id, DateTime takenAt) async {
+    final db = await database;
+    await db.update(
+      'medication_logs',
+      {'taken_at': takenAt.millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<({bool taken, int? remainingStock, bool isLowStock})>
       toggleMedicationTaken({
     required MedicationSchedule schedule,
@@ -727,7 +747,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 9,
+      'schema_version': 10,
       'exported_at': DateTime.now().toIso8601String(),
       'user_profile': await db.query('user_profile'),
       'card_settings': await db.query('card_settings'),

@@ -304,6 +304,8 @@ class UserProfile {
   final String? photoPath;
   final bool appLockEnabled;
   final bool onboardingCompleted;
+  final bool medReminderEnabled;
+  final bool lowStockAlertEnabled;
   final AppThemeMode themeMode;
   final bool largeTextEnabled;
   final bool highContrastEnabled;
@@ -321,6 +323,8 @@ class UserProfile {
     this.photoPath,
     this.appLockEnabled = false,
     this.onboardingCompleted = true,
+    this.medReminderEnabled = true,
+    this.lowStockAlertEnabled = true,
     this.themeMode = AppThemeMode.system,
     this.largeTextEnabled = false,
     this.highContrastEnabled = false,
@@ -340,6 +344,8 @@ class UserProfile {
     bool clearPhoto = false,
     bool? appLockEnabled,
     bool? onboardingCompleted,
+    bool? medReminderEnabled,
+    bool? lowStockAlertEnabled,
     AppThemeMode? themeMode,
     bool? largeTextEnabled,
     bool? highContrastEnabled,
@@ -357,6 +363,8 @@ class UserProfile {
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         appLockEnabled: appLockEnabled ?? this.appLockEnabled,
         onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+        medReminderEnabled: medReminderEnabled ?? this.medReminderEnabled,
+        lowStockAlertEnabled: lowStockAlertEnabled ?? this.lowStockAlertEnabled,
         themeMode: themeMode ?? this.themeMode,
         largeTextEnabled: largeTextEnabled ?? this.largeTextEnabled,
         highContrastEnabled: highContrastEnabled ?? this.highContrastEnabled,
@@ -376,6 +384,8 @@ class UserProfile {
         'photo_path': photoPath,
         'app_lock_enabled': appLockEnabled ? 1 : 0,
         'onboarding_completed': onboardingCompleted ? 1 : 0,
+        'med_reminder_enabled': medReminderEnabled ? 1 : 0,
+        'low_stock_alert_enabled': lowStockAlertEnabled ? 1 : 0,
         'theme_mode': themeMode.key,
         'large_text_enabled': largeTextEnabled ? 1 : 0,
         'high_contrast_enabled': highContrastEnabled ? 1 : 0,
@@ -398,6 +408,8 @@ class UserProfile {
             : null,
         appLockEnabled: (map['app_lock_enabled'] as int? ?? 0) == 1,
         onboardingCompleted: (map['onboarding_completed'] as int? ?? 1) == 1,
+        medReminderEnabled: (map['med_reminder_enabled'] as int? ?? 1) == 1,
+        lowStockAlertEnabled: (map['low_stock_alert_enabled'] as int? ?? 1) == 1,
         themeMode: AppThemeMode.fromKey(map['theme_mode'] as String?),
         largeTextEnabled: (map['large_text_enabled'] as int? ?? 0) == 1,
         highContrastEnabled: (map['high_contrast_enabled'] as int? ?? 0) == 1,
@@ -821,6 +833,15 @@ class MedicationLog {
     required this.dateKey,
     required this.takenAt,
   });
+
+  MedicationLog copyWith({DateTime? takenAt}) => MedicationLog(
+        id: id,
+        scheduleId: scheduleId,
+        medicationName: medicationName,
+        scheduledTime: scheduledTime,
+        dateKey: dateKey,
+        takenAt: takenAt ?? this.takenAt,
+      );
 
   Map<String, dynamic> toMap() => {
         if (id != null) 'id': id,

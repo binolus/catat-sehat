@@ -28,6 +28,41 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.1.7',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan Notifikasi Pengingat Obat (Zona Waktu, Receiver & Doze)',
+          description:
+              'Mendaftarkan receiver jadwal & pemulihan setelah restart HP di AndroidManifest, memakai zona waktu lokal perangkat (WIB/WITA/WIT) alih-alih UTC, serta mengganti penjadwalan ke mode alarm tepat waktu agar tahan Doze.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pengaturan Notifikasi & Pengingat',
+          description:
+              'Sakelar nyala/mati pengingat minum obat dan peringatan stok, cek status izin notifikasi, alarm tepat waktu, dan penghemat baterai, tombol Tes Notifikasi, serta pintasan ke pengaturan nada sistem.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Edit Jam Minum di Riwayat Obat',
+          description:
+              'Ketuk catatan obat yang sudah diminum di tab Hari Ini atau Riwayat untuk mengubah jam aktual minum obat (untuk kasus obat sudah diminum tapi terlambat menekan tombol Minum).',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Ekspor PDF Rentang Tanggal Kustom',
+          description:
+              'Pilihan Pilih Rentang Tanggal dengan pemilih Dari Tanggal dan Sampai Tanggal terpisah di samping 30 hari, 90 hari, dan seluruh riwayat. Semua catatan pada rentang pilihan dicetak penuh.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Navigasi 3 Tab (Beranda, Profil, Pengaturan)',
+          description:
+              'Menu Tampilan & Aksesibilitas, Notifikasi, Kunci Aplikasi, Cadangan .catatsehat, Cek Pembaruan, dan Catatan Rilis dipindah ke tab Pengaturan. Kartu Ekspor PDF Dokter tetap di tab Profil tepat di bawah ringkasan statistik.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.6',
       items: [
         ChangelogEntry(

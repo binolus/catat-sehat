@@ -17,10 +17,13 @@ import 'kidney_detail_screen.dart';
 import 'liver_detail_screen.dart';
 import 'medication_screen.dart';
 import 'profile_tab.dart';
+import 'settings_tab.dart';
 import 'uric_acid_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final bool checkUpdateOnInit;
+
+  const DashboardScreen({super.key, this.checkUpdateOnInit = true});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -40,14 +43,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<MedicationLog> _todayMedLogs = [];
   ProfileStats _stats = const ProfileStats(totalRecords: 0, activeMedications: 0);
   UpdateInfo? _availableUpdate;
-  int _currentTab = 0; // 0 = Beranda, 1 = Profil
+  int _currentTab = 0; // 0 = Beranda, 1 = Profil, 2 = Pengaturan
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _loadAll();
-    _checkUpdateSilently();
+    if (widget.checkUpdateOnInit) {
+      _checkUpdateSilently();
+    }
   }
 
   Future<void> _checkUpdateSilently() async {
@@ -300,6 +305,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       required String label,
       required IconData icon,
       required IconData activeIcon,
+      bool showBadge = false,
     }) {
       final active = _currentTab == index;
       return Expanded(
@@ -321,10 +327,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Icon(
-                    active ? activeIcon : icon,
-                    size: 23,
-                    color: active ? cs.primary : cs.textMuted,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        active ? activeIcon : icon,
+                        size: 23,
+                        color: active ? cs.primary : cs.textMuted,
+                      ),
+                      if (showBadge)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: cs.statusFg(AppColors.highRed),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -375,6 +399,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 icon: Icons.person_outline_rounded,
                 activeIcon: Icons.person_rounded,
               ),
+              navItem(
+                index: 2,
+                label: 'Pengaturan',
+                icon: Icons.settings_outlined,
+                activeIcon: Icons.settings_rounded,
+                showBadge: _availableUpdate != null,
+              ),
             ],
           ),
         ),
@@ -408,6 +439,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ProfileTab(
                       profile: _profile,
                       stats: _stats,
+                      onProfileUpdated: (updated) async {
+                        if (!mounted) return;
+                        setState(() => _profile = updated);
+                      },
+                    ),
+                    SettingsTab(
+                      profile: _profile,
+                      availableUpdate: _availableUpdate,
                       onProfileUpdated: (updated) async {
                         if (!mounted) return;
                         setState(() => _profile = updated);
