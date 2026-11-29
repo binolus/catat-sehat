@@ -50,6 +50,7 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 - [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi
+- [ ] **Ekspor PDF Rentang Tanggal Kustom** — pilih tanggal **Dari Tanggal** dan **Sampai Tanggal** terpisah (kalender standar Android) di samping preset 30 hari, 90 hari, dan seluruh riwayat, dengan label periode serta seluruh catatan pada rentang pilihan tercetak penuh
 
 ---
 
