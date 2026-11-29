@@ -26,9 +26,13 @@
 
 ## Tangkapan Layar
 
-| Beranda & Dasbor | Tekanan Darah & Tren | Kolesterol & Profil Lipid | Profil & Privasi Lokal |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01_beranda.png" width="210" alt="Beranda Catat Sehat" /> | <img src="docs/screenshots/02_tekanan_darah.png" width="210" alt="Tekanan Darah" /> | <img src="docs/screenshots/03_kolesterol_lipid.png" width="210" alt="Kolesterol & Profil Lipid" /> | <img src="docs/screenshots/04_profil.png" width="210" alt="Profil Privat" /> |
+| Beranda & Pengingat Obat | Setup Profil Awal | Tekanan Darah & Tren |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_beranda.png" width="220" alt="Beranda Catat Sehat" /> | <img src="docs/screenshots/05_onboarding.png" width="220" alt="Setup Profil Awal" /> | <img src="docs/screenshots/02_tekanan_darah.png" width="220" alt="Tekanan Darah" /> |
+
+| Kolesterol & Profil Lipid | Profil & Privasi Lokal | Catatan Rilis (Offline) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/03_kolesterol_lipid.png" width="220" alt="Kolesterol & Profil Lipid" /> | <img src="docs/screenshots/04_profil.png" width="220" alt="Profil Privat" /> | <img src="docs/screenshots/06_catatan_rilis.png" width="220" alt="Catatan Rilis Offline" /> |
 
 ---
 
