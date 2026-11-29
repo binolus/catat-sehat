@@ -22,16 +22,27 @@ class KidneyDetailScreen extends StatefulWidget {
 
 class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
   List<KidneyRecord> _records = [];
+  late Gender _gender;
   late KidneyStandard _standard;
   ChartRange _range = ChartRange.year;
   int _chartTab = 0; // 0 = Ureum, 1 = Kreatinin
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  HistoryStatusFilter _statusFilter = HistoryStatusFilter.all;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    _gender = widget.gender;
     _standard = widget.initialStandard;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -40,6 +51,7 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
     if (!mounted) return;
     setState(() {
       _records = rows;
+      _gender = profile.gender;
       _standard = profile.kidneyStandard;
       _loading = false;
     });
@@ -59,127 +71,35 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
     return v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
   }
 
+  String _summaryFor(KidneyStandard std) {
+    final (uMin, uMax) = HealthClassifier.ureumNormalBand(std);
+    final (cMin, cMax) = HealthClassifier.creatinineNormalBand(_gender, std);
+    return 'Ureum ${_fmtBandNum(uMin)}–${_fmtBandNum(uMax)} • Kreatinin ${_fmtBandNum(cMin)}–${_fmtBandNum(cMax)} mg/dL';
+  }
+
   Future<void> _openStandardPicker() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD6DEE8),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Pilih Standar Rujukan Ureum & Kreatinin',
-                style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Sesuaikan dengan lembar hasil lab tempat Anda periksa (${widget.gender.label}).',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              ...KidneyStandard.values.map((std) {
-                final selected = std == _standard;
-                final (uMin, uMax) = HealthClassifier.ureumNormalBand(std);
-                final (cMin, cMax) =
-                    HealthClassifier.creatinineNormalBand(widget.gender, std);
-                final rangeLabel =
-                    'Ureum ${_fmtBandNum(uMin)}–${_fmtBandNum(uMax)} • Kreatinin ${_fmtBandNum(cMin)}–${_fmtBandNum(cMax)} mg/dL';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    onTap: () async {
-                      await _changeStandard(std);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.08)
-                            : const Color(0xFFF8FAFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected ? AppColors.primary : AppColors.border,
-                          width: selected ? 1.6 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
-                            color: selected ? AppColors.primary : AppColors.textMuted,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  std.label,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  rangeLabel,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.normalGreen,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
+    await showStandardPickerSheet<KidneyStandard>(
+      context,
+      title: 'Pilih Standar Rujukan Ureum & Kreatinin',
+      subtitle:
+          'Sesuaikan dengan lembar hasil lab tempat Anda periksa (${_gender.label}).',
+      options: KidneyStandard.values,
+      selected: _standard,
+      labelOf: (s) => s.label,
+      summaryOf: _summaryFor,
+      onSelected: _changeStandard,
     );
   }
 
   void _showInfo() {
     final (uMin, uMax) = HealthClassifier.ureumNormalBand(_standard);
     final (crMin, crMax) =
-        HealthClassifier.creatinineNormalBand(widget.gender, _standard);
+        HealthClassifier.creatinineNormalBand(_gender, _standard);
     final uRisk = uMax + 20.0;
     final crRisk = crMax + 0.5;
     showThresholdInfoSheet(
       context,
-      title: 'Klasifikasi Ureum & Kreatinin (${widget.gender.label})',
+      title: 'Klasifikasi Ureum & Kreatinin (${_gender.label})',
       source: _standard.citation,
       rows: [
         (
@@ -220,132 +140,154 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
     );
   }
 
-  Future<void> _openAddForm() async {
-    final ureumCtrl = TextEditingController();
-    final crCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
+  Future<bool> _openForm({KidneyRecord? editing}) async {
+    final ureumCtrl = TextEditingController(
+      text: editing?.ureum != null ? _fmtUreum(editing!.ureum) : '',
+    );
+    final crCtrl = TextEditingController(
+      text: editing?.creatinine != null ? _fmtCreatinine(editing!.creatinine) : '',
+    );
+    final notesCtrl = TextEditingController(text: editing?.notes ?? '');
     final formKey = GlobalKey<FormState>();
-    DateTime selected = DateTime.now();
+    DateTime selected = editing?.recordedAt ?? DateTime.now();
     String? pairError;
+    final cs = context.cs;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: cs.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6DEE8),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Tambah Ureum & Kreatinin',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: ureumCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Ureum',
-                            suffixText: 'mg/dL',
-                            hintText: '28',
-                          ),
-                          validator: (v) {
-                            final t = (v ?? '').trim();
-                            if (t.isEmpty) return null;
-                            final d = double.tryParse(t.replaceAll(',', '.'));
-                            if (d == null || d < 1 || d > 400) return '1 – 400';
-                            return null;
-                          },
+        builder: (ctx, setModalState) {
+          final pcs = ctx.cs;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: pcs.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: crCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Kreatinin',
-                            suffixText: 'mg/dL',
-                            hintText: '0.9',
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      editing == null
+                          ? 'Tambah Ureum & Kreatinin'
+                          : 'Edit Ureum & Kreatinin',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: pcs.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: ureumCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Ureum',
+                              suffixText: 'mg/dL',
+                              hintText: '28',
+                            ),
+                            validator: (v) {
+                              final t = (v ?? '').trim();
+                              if (t.isEmpty) return null;
+                              final d = double.tryParse(t.replaceAll(',', '.'));
+                              if (d == null || d < 1 || d > 400) {
+                                return '1 – 400';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: (v) {
-                            final t = (v ?? '').trim();
-                            if (t.isEmpty) return null;
-                            final d = double.tryParse(t.replaceAll(',', '.'));
-                            if (d == null || d < 0.1 || d > 30) return '0,1 – 30';
-                            return null;
-                          },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: crCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Kreatinin',
+                              suffixText: 'mg/dL',
+                              hintText: '0.9',
+                            ),
+                            validator: (v) {
+                              final t = (v ?? '').trim();
+                              if (t.isEmpty) return null;
+                              final d = double.tryParse(t.replaceAll(',', '.'));
+                              if (d == null || d < 0.1 || d > 30) {
+                                return '0,1 – 30';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (pairError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        pairError!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: pcs.statusFg(AppColors.highRed),
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
-                  ),
-                  if (pairError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      pairError!,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.highRed,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(height: 14),
+                    DateTimePickerRow(
+                      selected: selected,
+                      onChanged: (dt) => setModalState(() => selected = dt),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        hintText: 'Mis. Hasil lab fungsi ginjal',
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 14),
-                  DateTimePickerRow(
-                    selected: selected,
-                    onChanged: (dt) => setModalState(() => selected = dt),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      hintText: 'Mis. Hasil lab fungsi ginjal',
+                    const SizedBox(height: 10),
+                    QuickNoteChips(
+                      controller: notesCtrl,
+                      tags: QuickNoteChips.labTags,
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      final uTxt = ureumCtrl.text.trim();
-                      final cTxt = crCtrl.text.trim();
-                      if (uTxt.isEmpty && cTxt.isEmpty) {
-                        setModalState(
-                            () => pairError = 'Isi minimal Ureum atau Kreatinin.');
-                        return;
-                      }
-                      await DatabaseHelper.instance.insertKidney(
-                        KidneyRecord(
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final uTxt = ureumCtrl.text.trim();
+                        final cTxt = crCtrl.text.trim();
+                        if (uTxt.isEmpty && cTxt.isEmpty) {
+                          setModalState(() =>
+                              pairError = 'Isi minimal Ureum atau Kreatinin.');
+                          return;
+                        }
+                        final rec = KidneyRecord(
+                          id: editing?.id,
                           ureum: uTxt.isEmpty
                               ? null
                               : double.parse(uTxt.replaceAll(',', '.')),
@@ -356,27 +298,81 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                           notes: notesCtrl.text.trim().isEmpty
                               ? null
                               : notesCtrl.text.trim(),
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx, true);
-                    },
-                    child: const Text('Simpan Data'),
-                  ),
-                ],
+                        );
+                        if (editing == null) {
+                          await DatabaseHelper.instance.insertKidney(rec);
+                        } else {
+                          await DatabaseHelper.instance.updateKidney(rec);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: Text(
+                        editing == null ? 'Simpan Data' : 'Simpan Perubahan',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
-    if (saved == true) _load();
+    if (saved == true) {
+      await _load();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _openDetail(KidneyRecord r) async {
+    final st = HealthClassifier.classifyKidney(
+        r.ureum, r.creatinine, _gender, _standard);
+    final uSt = r.ureum != null
+        ? HealthClassifier.classifyUreum(r.ureum!, _standard)
+        : null;
+    final crSt = r.creatinine != null
+        ? HealthClassifier.classifyCreatinine(r.creatinine!, _gender, _standard)
+        : null;
+
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordDetailScreen(
+          metricTitle: 'Fungsi Ginjal (Ureum & Kreatinin)',
+          recordedAt: r.recordedAt,
+          fields: [
+            if (r.ureum != null)
+              RecordDetailField(
+                label: 'Ureum (${uSt?.label ?? ''})',
+                value: _fmtUreum(r.ureum),
+                unit: 'mg/dL',
+                valueColor: uSt?.color,
+              ),
+            if (r.creatinine != null)
+              RecordDetailField(
+                label: 'Kreatinin (${crSt?.label ?? ''})',
+                value: _fmtCreatinine(r.creatinine),
+                unit: 'mg/dL',
+                valueColor: crSt?.color,
+              ),
+          ],
+          status: st,
+          standardLabel: _standard.label,
+          notes: r.notes,
+          onEdit: () => _openForm(editing: r),
+          onDelete: () => _delete(r),
+        ),
+      ),
+    );
+    if (changed == true) _load();
   }
 
   Future<void> _delete(KidneyRecord rec) async {
     if (rec.id == null) return;
     await DatabaseHelper.instance.deleteKidney(rec.id!);
-    _load();
+    await _load();
   }
 
   String _fmtUreum(double? v) {
@@ -391,14 +387,15 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final latest = _records.isNotEmpty ? _records.first : null;
     final status = latest != null
         ? HealthClassifier.classifyKidney(
-            latest.ureum, latest.creatinine, widget.gender, _standard)
+            latest.ureum, latest.creatinine, _gender, _standard)
         : null;
     final (uMin, uMax) = HealthClassifier.ureumNormalBand(_standard);
     final (crMin, crMax) =
-        HealthClassifier.creatinineNormalBand(widget.gender, _standard);
+        HealthClassifier.creatinineNormalBand(_gender, _standard);
 
     final ureumPoints = _records
         .where((r) => r.ureum != null)
@@ -422,20 +419,34 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
         )
         .toList();
 
+    final filteredRecords = _records.where((r) {
+      final st = HealthClassifier.classifyKidney(
+          r.ureum, r.creatinine, _gender, _standard);
+      return matchesHistoryFilter(
+        query: _searchQuery,
+        statusFilter: _statusFilter,
+        status: st,
+        recordedAt: r.recordedAt,
+        notes: r.notes,
+        extraSearchText:
+            'ureum ${_fmtUreum(r.ureum)} kreatinin ${_fmtCreatinine(r.creatinine)}',
+      );
+    }).toList();
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: cs.pageBg,
       appBar: AppBar(
         title: const Text('Ureum & Kreatinin'),
         actions: [
           IconButton(
             tooltip: 'Tambah Pencatatan',
-            onPressed: _openAddForm,
-            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
+            onPressed: () => _openForm(),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
           ),
         ],
       ),
@@ -444,80 +455,29 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
               children: [
-                // Switchable Lab Standard Bar
-                InkWell(
+                StandardSelectorBar(
+                  label: 'Standar Rujukan Lab',
+                  value: _standard.label,
                   onTap: _openStandardPicker,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF2F7FD),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.tune_rounded,
-                            size: 18, color: AppColors.primary),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Standar Rujukan Lab',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Text(
-                                _standard.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Text(
-                          'Ganti',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 18, color: AppColors.primary),
-                      ],
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 if (latest != null && status != null)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cs.cardBg,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppTheme.cardShadow,
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
+                      boxShadow: cs.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           formatMonthYear(latest.recordedAt),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: cs.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -542,9 +502,7 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                                 unit: 'mg/dL',
                                 status: latest.creatinine != null
                                     ? HealthClassifier.classifyCreatinine(
-                                        latest.creatinine!,
-                                        widget.gender,
-                                        _standard)
+                                        latest.creatinine!, _gender, _standard)
                                     : null,
                               ),
                             ),
@@ -563,28 +521,32 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6F9FD),
+                      color: cs.surfaceAlt,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.health_and_safety_outlined,
-                            size: 38, color: AppColors.primary),
+                        Icon(Icons.health_and_safety_outlined,
+                            size: 38, color: cs.primary),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Belum ada catatan Ureum & Kreatinin',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: cs.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Catat hasil lab fungsi ginjal (Ureum & Kreatinin).',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: cs.textSecondary),
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
-                          onPressed: _openAddForm,
+                          onPressed: () => _openForm(),
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('Tambah Pencatatan'),
                         ),
@@ -634,80 +596,114 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                     unit: 'mg/dL',
                   ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Riwayat Pencatatan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_records.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada riwayat.',
-                    style: TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: cs.textMuted),
                   )
-                else
-                  ..._records.map((r) {
-                    final st = HealthClassifier.classifyKidney(
-                        r.ureum, r.creatinine, widget.gender, _standard);
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FBFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                else ...[
+                  HistorySearchBar(
+                    controller: _searchCtrl,
+                    statusFilter: _statusFilter,
+                    onQueryChanged: (q) => setState(() => _searchQuery = q),
+                    onFilterChanged: (f) => setState(() => _statusFilter = f),
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredRecords.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'Tidak ada catatan yang cocok dengan pencarian/filter.',
+                        style: TextStyle(color: cs.textMuted, fontSize: 13),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                    )
+                  else
+                    ...filteredRecords.map((r) {
+                      final st = HealthClassifier.classifyKidney(
+                          r.ureum, r.creatinine, _gender, _standard);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () => _openDetail(r),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceAlt,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: cs.border,
+                                width: cs.borderWidth,
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Ureum ${_fmtUreum(r.ureum)}  •  Kreatinin ${_fmtCreatinine(r.creatinine)} mg/dL',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Ureum ${_fmtUreum(r.ureum)}  •  Kreatinin ${_fmtCreatinine(r.creatinine)} mg/dL',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14,
+                                          color: cs.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        formatDateTime(r.recordedAt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cs.textSecondary,
+                                        ),
+                                      ),
+                                      if (r.notes != null &&
+                                          r.notes!.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          r.notes!,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: cs.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatDateTime(r.recordedAt),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (r.notes != null && r.notes!.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    r.notes!,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+                                const SizedBox(width: 8),
+                                StatusPill(status: st, fontSize: 11.5),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: cs.textMuted),
                               ],
                             ),
                           ),
-                          StatusPill(status: st, fontSize: 11.5),
-                          IconButton(
-                            onPressed: () => _delete(r),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                        ),
+                      );
+                    }),
+                ],
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
-            onPressed: _openAddForm,
+            onPressed: () => _openForm(),
             child: const Text('Tambah Data Baru'),
           ),
         ),
@@ -731,22 +727,23 @@ class _KidneyValueBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F9FD),
+        color: cs.surfaceAlt,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: cs.border, width: cs.borderWidth),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: cs.textSecondary,
             ),
           ),
           const SizedBox(height: 4),
@@ -759,15 +756,15 @@ class _KidneyValueBox extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: status?.color ?? AppColors.textPrimary,
+                  color: status != null ? cs.statusFg(status!.color) : cs.textPrimary,
                 ),
               ),
               const SizedBox(width: 4),
               Text(
                 unit,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: cs.textSecondary,
                 ),
               ),
             ],
@@ -791,6 +788,7 @@ class _SubTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -799,7 +797,7 @@ class _SubTab extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: active ? AppColors.primary : AppColors.border,
+                color: active ? cs.primary : cs.border,
                 width: active ? 2.5 : 1,
               ),
             ),
@@ -810,7 +808,7 @@ class _SubTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? AppColors.primary : AppColors.textSecondary,
+              color: active ? cs.primary : cs.textSecondary,
             ),
           ),
         ),

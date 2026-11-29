@@ -1,12 +1,185 @@
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../domain/health_classifier.dart';
 import 'database_helper.dart';
 
+class _PdfCellSpec {
+  final String text;
+  final String? subtext;
+  final HealthStatusResult? statusBadge;
+  final pw.Alignment alignment;
+
+  const _PdfCellSpec.text(
+    this.text, {
+    this.subtext,
+    this.alignment = pw.Alignment.centerLeft,
+  }) : statusBadge = null;
+
+  const _PdfCellSpec.badge(
+    HealthStatusResult status,
+  )   : text = '',
+        subtext = null,
+        statusBadge = status,
+        alignment = pw.Alignment.center;
+}
+
 class PdfReportService {
+  static const PdfColor _primary = PdfColor.fromInt(0xFF1565C0);
+  static const PdfColor _textDark = PdfColor.fromInt(0xFF1A2433);
+  static const PdfColor _textMuted = PdfColor.fromInt(0xFF5F6D7E);
+  static const PdfColor _oddRowBg = PdfColor.fromInt(0xFFF6F9FD);
+  static const PdfColor _borderColor = PdfColor.fromInt(0xFFD8E2EE);
+
+  static PdfColor _toPdfColor(Color c) => PdfColor.fromInt(c.toARGB32());
+
+  static Future<pw.ThemeData> _loadUnicodeTheme() async {
+    try {
+      final regData = await rootBundle.load('assets/fonts/Roboto-Regular.ttf');
+      final boldData = await rootBundle.load('assets/fonts/Roboto-Bold.ttf');
+      final regular = pw.Font.ttf(regData);
+      final bold = pw.Font.ttf(boldData);
+      return pw.ThemeData.withFont(
+        base: regular,
+        bold: bold,
+        italic: regular,
+        boldItalic: bold,
+      );
+    } catch (_) {
+      return pw.ThemeData.base();
+    }
+  }
+
+  static String _shortReason(HealthStatusResult status) {
+    final s = status.summary.trim();
+    final idx = s.indexOf('. ');
+    if (idx > 0 && idx < 95) {
+      return s.substring(0, idx);
+    }
+    return s;
+  }
+
+  static _PdfCellSpec _reasonCell(HealthStatusResult status, String? notes) {
+    final reason = _shortReason(status);
+    final trimmedNote = notes?.trim() ?? '';
+    return _PdfCellSpec.text(
+      reason,
+      subtext: trimmedNote.isNotEmpty ? 'Catatan: $trimmedNote' : null,
+    );
+  }
+
+  static pw.Widget _buildStatusBadge(HealthStatusResult status) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: pw.BoxDecoration(
+        color: _toPdfColor(status.bgColor),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+        border: pw.Border.all(
+          color: _toPdfColor(status.color),
+          width: 0.45,
+        ),
+      ),
+      child: pw.Text(
+        status.label,
+        textAlign: pw.TextAlign.center,
+        style: pw.TextStyle(
+          fontSize: 7.8,
+          fontWeight: pw.FontWeight.bold,
+          color: _toPdfColor(status.color),
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _buildStyledTable({
+    required List<String> headers,
+    required List<List<_PdfCellSpec>> rows,
+    Map<int, pw.TableColumnWidth>? columnWidths,
+  }) {
+    return pw.Table(
+      columnWidths: columnWidths,
+      border: pw.TableBorder.all(color: _borderColor, width: 0.5),
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+      children: [
+        pw.TableRow(
+          repeat: true,
+          decoration: const pw.BoxDecoration(color: _primary),
+          children: headers
+              .map(
+                (h) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 5,
+                  ),
+                  child: pw.Text(
+                    h,
+                    style: pw.TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.white,
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        for (var i = 0; i < rows.length; i++)
+          pw.TableRow(
+            decoration: i.isOdd ? const pw.BoxDecoration(color: _oddRowBg) : null,
+            children: rows[i].map((cell) {
+              if (cell.statusBadge != null) {
+                return pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 4,
+                  ),
+                  child: pw.Align(
+                    alignment: cell.alignment,
+                    child: _buildStatusBadge(cell.statusBadge!),
+                  ),
+                );
+              }
+              return pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 4.5,
+                ),
+                child: pw.Align(
+                  alignment: cell.alignment,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    mainAxisSize: pw.MainAxisSize.min,
+                    children: [
+                      pw.Text(
+                        cell.text,
+                        style: const pw.TextStyle(
+                          fontSize: 8.3,
+                          color: _textDark,
+                        ),
+                      ),
+                      if (cell.subtext != null && cell.subtext!.isNotEmpty)
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 1.5),
+                          child: pw.Text(
+                            cell.subtext!,
+                            style: const pw.TextStyle(
+                              fontSize: 7.4,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
   static Future<Uint8List> buildSummaryPdf({int? lastDays}) async {
     final db = DatabaseHelper.instance;
     final profile = await db.getProfile();
@@ -37,9 +210,11 @@ class PdfReportService {
         .toList();
     final meds = (await db.getMedicationSchedules()).where((m) => m.active).toList();
 
+    final theme = await _loadUnicodeTheme();
     final doc = pw.Document(
       title: 'Ringkasan Catatan Kesehatan - Catat Sehat',
       author: profile.name,
+      theme: theme,
     );
 
     final dateFmt = DateFormat('d MMM yyyy HH:mm');
@@ -47,100 +222,138 @@ class PdfReportService {
     final periodLabel =
         lastDays == null ? 'Seluruh Riwayat' : '$lastDays Hari Terakhir';
 
-    final summaryRows = <List<String>>[
+    final bmiLatestStatus = bmi.isNotEmpty
+        ? HealthClassifier.classifyBmi(bmi.first.bmi, profile.bmiStandard)
+        : null;
+    final bpLatestStatus = bp.isNotEmpty
+        ? HealthClassifier.classifyBloodPressure(
+            bp.first.systolic,
+            bp.first.diastolic,
+            profile.bpStandard,
+          )
+        : null;
+    final bsLatestStatus = bs.isNotEmpty
+        ? HealthClassifier.classifyBloodSugar(
+            bs.first.valueMgDl,
+            bs.first.type,
+            profile.bloodSugarStandard,
+          )
+        : null;
+    final cholLatestStatus = chol.isNotEmpty
+        ? HealthClassifier.classifyLipidProfile(
+            chol.first,
+            profile.gender,
+            profile.cholesterolStandard,
+          )
+        : null;
+    final uricLatestStatus = uric.isNotEmpty
+        ? HealthClassifier.classifyUricAcid(
+            uric.first.valueMgDl,
+            profile.gender,
+            profile.uricAcidStandard,
+          )
+        : null;
+    final liverLatestStatus = liver.isNotEmpty
+        ? HealthClassifier.classifyLiver(
+            liver.first.sgot,
+            liver.first.sgpt,
+            profile.gender,
+            profile.liverStandard,
+          )
+        : null;
+    final kidneyLatestStatus = kidney.isNotEmpty
+        ? HealthClassifier.classifyKidney(
+            kidney.first.ureum,
+            kidney.first.creatinine,
+            profile.gender,
+            profile.kidneyStandard,
+          )
+        : null;
+
+    final summaryRows = <List<_PdfCellSpec>>[
       [
-        'IMT (Tinggi/Berat)',
-        bmi.isEmpty
-            ? '-'
-            : '${bmi.first.bmi.toStringAsFixed(1)} kg/m2 (${bmi.first.weightKg.toStringAsFixed(1)} kg / ${bmi.first.heightCm.toStringAsFixed(0)} cm)',
-        bmi.isEmpty
-            ? '-'
-            : HealthClassifier.classifyBmi(bmi.first.bmi, profile.bmiStandard).label,
-        bmi.isEmpty ? '-' : shortFmt.format(bmi.first.recordedAt),
+        const _PdfCellSpec.text('IMT (Tinggi/Berat)'),
+        _PdfCellSpec.text(
+          bmi.isEmpty
+              ? '-'
+              : '${bmi.first.bmi.toStringAsFixed(1)} kg/m² (${bmi.first.weightKg.toStringAsFixed(1)} kg / ${bmi.first.heightCm.toStringAsFixed(0)} cm)',
+        ),
+        bmiLatestStatus != null
+            ? _PdfCellSpec.badge(bmiLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(bmi.isEmpty ? '-' : shortFmt.format(bmi.first.recordedAt)),
       ],
       [
-        'Tekanan Darah',
-        bp.isEmpty
-            ? '-'
-            : '${bp.first.systolic}/${bp.first.diastolic} mmHg${bp.first.heartRate != null ? ' (${bp.first.heartRate} bpm)' : ''}',
-        bp.isEmpty
-            ? '-'
-            : HealthClassifier.classifyBloodPressure(
-                bp.first.systolic,
-                bp.first.diastolic,
-                profile.bpStandard,
-              ).label,
-        bp.isEmpty ? '-' : shortFmt.format(bp.first.recordedAt),
+        const _PdfCellSpec.text('Tekanan Darah'),
+        _PdfCellSpec.text(
+          bp.isEmpty
+              ? '-'
+              : '${bp.first.systolic}/${bp.first.diastolic} mmHg${bp.first.heartRate != null ? ' (${bp.first.heartRate} bpm)' : ''}',
+        ),
+        bpLatestStatus != null
+            ? _PdfCellSpec.badge(bpLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(bp.isEmpty ? '-' : shortFmt.format(bp.first.recordedAt)),
       ],
       [
-        'Gula Darah',
-        bs.isEmpty
-            ? '-'
-            : '${bs.first.valueMgDl.round()} mg/dL (${bs.first.type.label})',
-        bs.isEmpty
-            ? '-'
-            : HealthClassifier.classifyBloodSugar(
-                bs.first.valueMgDl,
-                bs.first.type,
-                profile.bloodSugarStandard,
-              ).label,
-        bs.isEmpty ? '-' : shortFmt.format(bs.first.recordedAt),
+        const _PdfCellSpec.text('Gula Darah'),
+        _PdfCellSpec.text(
+          bs.isEmpty
+              ? '-'
+              : '${bs.first.valueMgDl.round()} mg/dL (${bs.first.type.label})',
+        ),
+        bsLatestStatus != null
+            ? _PdfCellSpec.badge(bsLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(bs.isEmpty ? '-' : shortFmt.format(bs.first.recordedAt)),
       ],
       [
-        'Kolesterol & Lipid',
-        chol.isEmpty
-            ? '-'
-            : 'Total ${chol.first.totalMgDl.round()}${chol.first.ldlMgDl != null ? ' | LDL ${chol.first.ldlMgDl!.round()}' : ''}${chol.first.hdlMgDl != null ? ' | HDL ${chol.first.hdlMgDl!.round()}' : ''}${chol.first.triglyceridesMgDl != null ? ' | TG ${chol.first.triglyceridesMgDl!.round()}' : ''} mg/dL',
-        chol.isEmpty
-            ? '-'
-            : HealthClassifier.classifyLipidProfile(
-                chol.first,
-                profile.gender,
-                profile.cholesterolStandard,
-              ).label,
-        chol.isEmpty ? '-' : shortFmt.format(chol.first.recordedAt),
+        const _PdfCellSpec.text('Kolesterol & Lipid'),
+        _PdfCellSpec.text(
+          chol.isEmpty
+              ? '-'
+              : 'Total ${chol.first.totalMgDl.round()}${chol.first.ldlMgDl != null ? ' | LDL ${chol.first.ldlMgDl!.round()}' : ''}${chol.first.hdlMgDl != null ? ' | HDL ${chol.first.hdlMgDl!.round()}' : ''}${chol.first.triglyceridesMgDl != null ? ' | TG ${chol.first.triglyceridesMgDl!.round()}' : ''} mg/dL',
+        ),
+        cholLatestStatus != null
+            ? _PdfCellSpec.badge(cholLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(chol.isEmpty ? '-' : shortFmt.format(chol.first.recordedAt)),
       ],
       [
-        'Asam Urat',
-        uric.isEmpty ? '-' : '${uric.first.valueMgDl.toStringAsFixed(1)} mg/dL',
-        uric.isEmpty
-            ? '-'
-            : HealthClassifier.classifyUricAcid(
-                uric.first.valueMgDl,
-                profile.gender,
-                profile.uricAcidStandard,
-              ).label,
-        uric.isEmpty ? '-' : shortFmt.format(uric.first.recordedAt),
+        const _PdfCellSpec.text('Asam Urat'),
+        _PdfCellSpec.text(
+          uric.isEmpty ? '-' : '${uric.first.valueMgDl.toStringAsFixed(1)} mg/dL',
+        ),
+        uricLatestStatus != null
+            ? _PdfCellSpec.badge(uricLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(uric.isEmpty ? '-' : shortFmt.format(uric.first.recordedAt)),
       ],
       [
-        'SGOT / SGPT',
-        liver.isEmpty
-            ? '-'
-            : 'SGOT ${liver.first.sgot != null ? '${liver.first.sgot!.round()}' : '-'} | SGPT ${liver.first.sgpt != null ? '${liver.first.sgpt!.round()}' : '-'} U/L',
-        liver.isEmpty
-            ? '-'
-            : HealthClassifier.classifyLiver(
-                liver.first.sgot,
-                liver.first.sgpt,
-                profile.gender,
-                profile.liverStandard,
-              ).label,
-        liver.isEmpty ? '-' : shortFmt.format(liver.first.recordedAt),
+        const _PdfCellSpec.text('SGOT / SGPT'),
+        _PdfCellSpec.text(
+          liver.isEmpty
+              ? '-'
+              : 'SGOT ${liver.first.sgot != null ? '${liver.first.sgot!.round()}' : '-'} | SGPT ${liver.first.sgpt != null ? '${liver.first.sgpt!.round()}' : '-'} U/L',
+        ),
+        liverLatestStatus != null
+            ? _PdfCellSpec.badge(liverLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(liver.isEmpty ? '-' : shortFmt.format(liver.first.recordedAt)),
       ],
       [
-        'Ureum / Kreatinin',
-        kidney.isEmpty
-            ? '-'
-            : 'Ureum ${kidney.first.ureum != null ? '${kidney.first.ureum!.round()}' : '-'} | Cr ${kidney.first.creatinine != null ? kidney.first.creatinine!.toStringAsFixed(2) : '-'} mg/dL',
-        kidney.isEmpty
-            ? '-'
-            : HealthClassifier.classifyKidney(
-                kidney.first.ureum,
-                kidney.first.creatinine,
-                profile.gender,
-                profile.kidneyStandard,
-              ).label,
-        kidney.isEmpty ? '-' : shortFmt.format(kidney.first.recordedAt),
+        const _PdfCellSpec.text('Ureum / Kreatinin'),
+        _PdfCellSpec.text(
+          kidney.isEmpty
+              ? '-'
+              : 'Ureum ${kidney.first.ureum != null ? '${kidney.first.ureum!.round()}' : '-'} | Cr ${kidney.first.creatinine != null ? kidney.first.creatinine!.toStringAsFixed(2) : '-'} mg/dL',
+        ),
+        kidneyLatestStatus != null
+            ? _PdfCellSpec.badge(kidneyLatestStatus)
+            : const _PdfCellSpec.text('-', alignment: pw.Alignment.center),
+        _PdfCellSpec.text(
+          kidney.isEmpty ? '-' : shortFmt.format(kidney.first.recordedAt),
+        ),
       ],
     ];
 
@@ -149,31 +362,12 @@ class PdfReportService {
           child: pw.Text(
             title,
             style: pw.TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: pw.FontWeight.bold,
-              color: PdfColor.fromInt(0xFF1565C0),
+              color: _primary,
             ),
           ),
         );
-
-    pw.Widget simpleTable(List<String> headers, List<List<String>> rows) {
-      return pw.TableHelper.fromTextArray(
-        headers: headers,
-        data: rows,
-        headerStyle: pw.TextStyle(
-          fontSize: 9,
-          fontWeight: pw.FontWeight.bold,
-          color: PdfColors.white,
-        ),
-        headerDecoration: const pw.BoxDecoration(
-          color: PdfColor.fromInt(0xFF1565C0),
-        ),
-        cellStyle: const pw.TextStyle(fontSize: 8.8),
-        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
-        oddRowDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF6F9FD)),
-      );
-    }
 
     doc.addPage(
       pw.MultiPage(
@@ -183,7 +377,7 @@ class PdfReportService {
           alignment: pw.Alignment.centerRight,
           margin: const pw.EdgeInsets.only(top: 10),
           child: pw.Text(
-            'Catat Sehat (Offline) • Pencatatan mandiri, bukan diagnosis medis • Hal ${ctx.pageNumber}/${ctx.pagesCount}',
+            'Catat Sehat | Pencatatan mandiri, bukan diagnosis medis | Hal ${ctx.pageNumber}/${ctx.pagesCount}',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
           ),
         ),
@@ -200,13 +394,13 @@ class PdfReportService {
                     style: pw.TextStyle(
                       fontSize: 15,
                       fontWeight: pw.FontWeight.bold,
-                      color: PdfColor.fromInt(0xFF1565C0),
+                      color: _primary,
                     ),
                   ),
                   pw.SizedBox(height: 3),
                   pw.Text(
-                    'Nama: ${profile.name}  •  Jenis Kelamin: ${profile.gender.label}',
-                    style: const pw.TextStyle(fontSize: 10),
+                    'Nama: ${profile.name}  |  Jenis Kelamin: ${profile.gender.label}',
+                    style: const pw.TextStyle(fontSize: 9.8, color: _textDark),
                   ),
                 ],
               ),
@@ -215,136 +409,246 @@ class PdfReportService {
                 children: [
                   pw.Text(
                     'Periode: $periodLabel',
-                    style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold),
+                    style: pw.TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _textDark,
+                    ),
                   ),
                   pw.Text(
                     'Dicetak: ${dateFmt.format(DateTime.now())}',
-                    style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700),
+                    style: const pw.TextStyle(fontSize: 8.5, color: _textMuted),
                   ),
                 ],
               ),
             ],
           ),
-          pw.Divider(color: PdfColor.fromInt(0xFF1565C0), thickness: 1),
+          pw.SizedBox(height: 4),
+          pw.Divider(color: _primary, thickness: 1.1),
           sectionTitle('1. Ringkasan Nilai Terakhir'),
-          simpleTable(
-            ['Parameter', 'Nilai Terakhir', 'Status', 'Tanggal'],
-            summaryRows,
+          _buildStyledTable(
+            headers: ['Parameter', 'Nilai Terakhir', 'Status', 'Tanggal'],
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2.1),
+              1: pw.FlexColumnWidth(3.0),
+              2: pw.FlexColumnWidth(1.6),
+              3: pw.FlexColumnWidth(1.4),
+            },
+            rows: summaryRows,
           ),
           if (meds.isNotEmpty) ...[
             sectionTitle('2. Jadwal Obat Aktif'),
-            simpleTable(
-              ['Nama Obat', 'Dosis', 'Jam Minum', 'Catatan'],
-              meds
-                  .map((m) => [
-                        m.name,
-                        m.dosage,
-                        m.times.join(', '),
-                        m.notes ?? '-',
-                      ])
-                  .toList(),
+            _buildStyledTable(
+              headers: ['Nama Obat', 'Dosis & Aturan', 'Jam Minum', 'Stok / Catatan'],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(2.2),
+                1: pw.FlexColumnWidth(2.2),
+                2: pw.FlexColumnWidth(1.6),
+                3: pw.FlexColumnWidth(2.2),
+              },
+              rows: meds.map((m) {
+                final stockStr = m.stockCount != null
+                    ? 'Sisa ${m.stockCount} ${m.form.toLowerCase()}'
+                    : null;
+                final noteStr = m.notes?.trim().isNotEmpty == true ? m.notes!.trim() : null;
+                final combined = [
+                  ?stockStr,
+                  ?noteStr,
+                ].join(' | ');
+                return [
+                  _PdfCellSpec.text(m.name),
+                  _PdfCellSpec.text('${m.dosage} (${m.form}) | ${m.rule}'),
+                  _PdfCellSpec.text(m.times.join(', ')),
+                  _PdfCellSpec.text(combined.isEmpty ? '-' : combined),
+                ];
+              }).toList(),
             ),
           ],
           if (bp.isNotEmpty) ...[
             sectionTitle('Riwayat Tekanan Darah (${profile.bpStandard.label})'),
-            simpleTable(
-              ['Tanggal', 'Sistolik/Diastolik', 'Nadi', 'Status', 'Catatan'],
-              bp
-                  .take(15)
-                  .map((r) => [
-                        dateFmt.format(r.recordedAt),
-                        '${r.systolic}/${r.diastolic} mmHg',
-                        r.heartRate != null ? '${r.heartRate} bpm' : '-',
-                        HealthClassifier.classifyBloodPressure(
-                          r.systolic,
-                          r.diastolic,
-                          profile.bpStandard,
-                        ).label,
-                        r.notes ?? '-',
-                      ])
-                  .toList(),
+            _buildStyledTable(
+              headers: [
+                'Tanggal',
+                'Sistolik/Diastolik',
+                'Nadi',
+                'Status',
+                'Alasan / Rentang Nilai',
+              ],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.8),
+                1: pw.FlexColumnWidth(1.6),
+                2: pw.FlexColumnWidth(1.0),
+                3: pw.FlexColumnWidth(1.5),
+                4: pw.FlexColumnWidth(3.0),
+              },
+              rows: bp.take(20).map((r) {
+                final st = HealthClassifier.classifyBloodPressure(
+                  r.systolic,
+                  r.diastolic,
+                  profile.bpStandard,
+                );
+                return [
+                  _PdfCellSpec.text(dateFmt.format(r.recordedAt)),
+                  _PdfCellSpec.text('${r.systolic}/${r.diastolic} mmHg'),
+                  _PdfCellSpec.text(r.heartRate != null ? '${r.heartRate} bpm' : '-'),
+                  _PdfCellSpec.badge(st),
+                  _reasonCell(st, r.notes),
+                ];
+              }).toList(),
             ),
           ],
           if (bs.isNotEmpty) ...[
             sectionTitle('Riwayat Gula Darah (${profile.bloodSugarStandard.label})'),
-            simpleTable(
-              ['Tanggal', 'Jenis', 'Nilai', 'Status', 'Catatan'],
-              bs
-                  .take(15)
-                  .map((r) => [
-                        dateFmt.format(r.recordedAt),
-                        r.type.label,
-                        '${r.valueMgDl.round()} mg/dL',
-                        HealthClassifier.classifyBloodSugar(
-                          r.valueMgDl,
-                          r.type,
-                          profile.bloodSugarStandard,
-                        ).label,
-                        r.notes ?? '-',
-                      ])
-                  .toList(),
+            _buildStyledTable(
+              headers: ['Tanggal', 'Jenis', 'Nilai', 'Status', 'Alasan / Rentang Nilai'],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.8),
+                1: pw.FlexColumnWidth(1.2),
+                2: pw.FlexColumnWidth(1.3),
+                3: pw.FlexColumnWidth(1.5),
+                4: pw.FlexColumnWidth(3.1),
+              },
+              rows: bs.take(18).map((r) {
+                final st = HealthClassifier.classifyBloodSugar(
+                  r.valueMgDl,
+                  r.type,
+                  profile.bloodSugarStandard,
+                );
+                return [
+                  _PdfCellSpec.text(dateFmt.format(r.recordedAt)),
+                  _PdfCellSpec.text(r.type.label),
+                  _PdfCellSpec.text('${r.valueMgDl.round()} mg/dL'),
+                  _PdfCellSpec.badge(st),
+                  _reasonCell(st, r.notes),
+                ];
+              }).toList(),
+            ),
+          ],
+          if (bmi.isNotEmpty) ...[
+            sectionTitle('Riwayat IMT (${profile.bmiStandard.label})'),
+            _buildStyledTable(
+              headers: ['Tanggal', 'Berat / Tinggi', 'IMT', 'Status', 'Alasan / Rentang Nilai'],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.6),
+                1: pw.FlexColumnWidth(1.7),
+                2: pw.FlexColumnWidth(1.2),
+                3: pw.FlexColumnWidth(1.3),
+                4: pw.FlexColumnWidth(3.1),
+              },
+              rows: bmi.take(12).map((r) {
+                final st = HealthClassifier.classifyBmi(r.bmi, profile.bmiStandard);
+                return [
+                  _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                  _PdfCellSpec.text(
+                    '${r.weightKg.toStringAsFixed(1)} kg / ${r.heightCm.toStringAsFixed(0)} cm',
+                  ),
+                  _PdfCellSpec.text('${r.bmi.toStringAsFixed(1)} kg/m²'),
+                  _PdfCellSpec.badge(st),
+                  _reasonCell(st, r.notes),
+                ];
+              }).toList(),
             ),
           ],
           if (chol.isNotEmpty) ...[
-            sectionTitle('Riwayat Kolesterol & Profil Lipid (${profile.cholesterolStandard.label})'),
-            simpleTable(
-              ['Tanggal', 'Total', 'LDL', 'HDL', 'Trigliserida', 'Status'],
-              chol
-                  .take(12)
-                  .map((r) => [
-                        shortFmt.format(r.recordedAt),
-                        '${r.totalMgDl.round()}',
-                        r.ldlMgDl != null ? '${r.ldlMgDl!.round()}' : '-',
-                        r.hdlMgDl != null ? '${r.hdlMgDl!.round()}' : '-',
-                        r.triglyceridesMgDl != null
-                            ? '${r.triglyceridesMgDl!.round()}'
-                            : '-',
-                        HealthClassifier.classifyLipidProfile(
-                          r,
-                          profile.gender,
-                          profile.cholesterolStandard,
-                        ).label,
-                      ])
-                  .toList(),
+            sectionTitle(
+              'Riwayat Kolesterol & Profil Lipid (${profile.cholesterolStandard.label})',
+            ),
+            _buildStyledTable(
+              headers: [
+                'Tanggal',
+                'Total / LDL / HDL / TG',
+                'Status',
+                'Alasan / Rentang Nilai',
+              ],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.4),
+                1: pw.FlexColumnWidth(2.6),
+                2: pw.FlexColumnWidth(1.4),
+                3: pw.FlexColumnWidth(3.4),
+              },
+              rows: chol.take(12).map((r) {
+                final st = HealthClassifier.classifyLipidProfile(
+                  r,
+                  profile.gender,
+                  profile.cholesterolStandard,
+                );
+                final val =
+                    'Total ${r.totalMgDl.round()}${r.ldlMgDl != null ? ' | LDL ${r.ldlMgDl!.round()}' : ''}${r.hdlMgDl != null ? ' | HDL ${r.hdlMgDl!.round()}' : ''}${r.triglyceridesMgDl != null ? ' | TG ${r.triglyceridesMgDl!.round()}' : ''} mg/dL';
+                return [
+                  _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                  _PdfCellSpec.text(val),
+                  _PdfCellSpec.badge(st),
+                  _reasonCell(st, r.notes),
+                ];
+              }).toList(),
             ),
           ],
           if (uric.isNotEmpty || liver.isNotEmpty || kidney.isNotEmpty) ...[
             sectionTitle('Riwayat Lab Lainnya (Asam Urat, Hati & Ginjal)'),
-            simpleTable(
-              ['Tanggal', 'Pemeriksaan', 'Hasil', 'Status'],
-              [
-                ...uric.take(8).map((r) => [
-                      shortFmt.format(r.recordedAt),
-                      'Asam Urat',
-                      '${r.valueMgDl.toStringAsFixed(1)} mg/dL',
-                      HealthClassifier.classifyUricAcid(
-                        r.valueMgDl,
-                        profile.gender,
-                        profile.uricAcidStandard,
-                      ).label,
-                    ]),
-                ...liver.take(8).map((r) => [
-                      shortFmt.format(r.recordedAt),
-                      'SGOT / SGPT',
+            _buildStyledTable(
+              headers: [
+                'Tanggal',
+                'Pemeriksaan',
+                'Hasil',
+                'Status',
+                'Alasan / Rentang Nilai',
+              ],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.4),
+                1: pw.FlexColumnWidth(1.5),
+                2: pw.FlexColumnWidth(1.6),
+                3: pw.FlexColumnWidth(1.4),
+                4: pw.FlexColumnWidth(3.0),
+              },
+              rows: [
+                ...uric.take(8).map((r) {
+                  final st = HealthClassifier.classifyUricAcid(
+                    r.valueMgDl,
+                    profile.gender,
+                    profile.uricAcidStandard,
+                  );
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('Asam Urat'),
+                    _PdfCellSpec.text('${r.valueMgDl.toStringAsFixed(1)} mg/dL'),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+                ...liver.take(8).map((r) {
+                  final st = HealthClassifier.classifyLiver(
+                    r.sgot,
+                    r.sgpt,
+                    profile.gender,
+                    profile.liverStandard,
+                  );
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('SGOT / SGPT'),
+                    _PdfCellSpec.text(
                       '${r.sgot != null ? '${r.sgot!.round()}' : '-'} / ${r.sgpt != null ? '${r.sgpt!.round()}' : '-'} U/L',
-                      HealthClassifier.classifyLiver(
-                        r.sgot,
-                        r.sgpt,
-                        profile.gender,
-                        profile.liverStandard,
-                      ).label,
-                    ]),
-                ...kidney.take(8).map((r) => [
-                      shortFmt.format(r.recordedAt),
-                      'Ureum / Kreatinin',
+                    ),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+                ...kidney.take(8).map((r) {
+                  final st = HealthClassifier.classifyKidney(
+                    r.ureum,
+                    r.creatinine,
+                    profile.gender,
+                    profile.kidneyStandard,
+                  );
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('Ureum / Kreatinin'),
+                    _PdfCellSpec.text(
                       '${r.ureum != null ? '${r.ureum!.round()}' : '-'} / ${r.creatinine != null ? r.creatinine!.toStringAsFixed(2) : '-'} mg/dL',
-                      HealthClassifier.classifyKidney(
-                        r.ureum,
-                        r.creatinine,
-                        profile.gender,
-                        profile.kidneyStandard,
-                      ).label,
-                    ]),
+                    ),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
               ],
             ),
           ],

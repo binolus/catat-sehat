@@ -76,12 +76,20 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final points = _filteredPoints;
     final activeIdx = points.isEmpty
         ? null
         : (_selectedIndex != null && _selectedIndex! < points.length
             ? _selectedIndex!
             : points.length - 1);
+
+    final primaryCol = widget.primaryColor == AppColors.primary
+        ? cs.primary
+        : cs.statusFg(widget.primaryColor);
+    final secondaryCol = widget.secondaryColor != null
+        ? cs.statusFg(widget.secondaryColor!)
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,10 +100,10 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                _LegendDot(color: widget.primaryColor, label: widget.primaryLabel),
+                _LegendDot(color: primaryCol, label: widget.primaryLabel),
                 const SizedBox(width: 14),
                 _LegendDot(
-                  color: widget.secondaryColor ?? AppColors.teal,
+                  color: secondaryCol ?? AppColors.teal,
                   label: widget.secondaryLabel!,
                 ),
               ],
@@ -107,29 +115,29 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F7FC),
+                color: cs.surfaceAlt,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.circle, size: 8, color: widget.primaryColor),
+                  Icon(Icons.circle, size: 8, color: primaryCol),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       points[activeIdx].tooltipText,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: cs.textPrimary,
                       ),
                     ),
                   ),
                   Text(
                     DateFormat('d MMM yyyy, HH:mm').format(points[activeIdx].date),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.textSecondary,
+                      color: cs.textSecondary,
                     ),
                   ),
                 ],
@@ -146,14 +154,14 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                       Icon(
                         Icons.show_chart_rounded,
                         size: 38,
-                        color: AppColors.textMuted.withValues(alpha: 0.6),
+                        color: cs.textMuted.withValues(alpha: 0.6),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Belum ada data pada rentang ${widget.range.label.toLowerCase()}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          color: cs.textSecondary,
                         ),
                       ),
                     ],
@@ -182,9 +190,10 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                           normalMax: widget.normalMax,
                           minYFloor: widget.minYFloor,
                           maxYCeil: widget.maxYCeil,
-                          primaryColor: widget.primaryColor,
-                          secondaryColor: widget.secondaryColor,
+                          primaryColor: primaryCol,
+                          secondaryColor: secondaryCol,
                           range: widget.range,
+                          palette: cs,
                         ),
                       ),
                     );
@@ -196,7 +205,7 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF3F9),
+            color: cs.segmentTrack,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
@@ -209,9 +218,9 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                     duration: const Duration(milliseconds: 160),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
-                      color: selected ? Colors.white : Colors.transparent,
+                      color: selected ? cs.cardBg : Colors.transparent,
                       borderRadius: BorderRadius.circular(20),
-                      boxShadow: selected
+                      boxShadow: selected && !cs.isDark
                           ? [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.06),
@@ -227,7 +236,7 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? AppColors.primary : AppColors.textSecondary,
+                        color: selected ? cs.primary : cs.textSecondary,
                       ),
                     ),
                   ),
@@ -268,6 +277,7 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -279,7 +289,7 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: cs.textSecondary),
         ),
       ],
     );
@@ -296,6 +306,7 @@ class _TrendChartPainter extends CustomPainter {
   final Color primaryColor;
   final Color? secondaryColor;
   final ChartRange range;
+  final AppPalette palette;
 
   _TrendChartPainter({
     required this.points,
@@ -307,6 +318,7 @@ class _TrendChartPainter extends CustomPainter {
     required this.primaryColor,
     required this.secondaryColor,
     required this.range,
+    required this.palette,
   });
 
   @override
@@ -323,7 +335,6 @@ class _TrendChartPainter extends CustomPainter {
       math.max(1.0, size.height - topPad - bottomPad),
     );
 
-    // Compute dynamic Y bounds
     double dataMin = minYFloor;
     double dataMax = maxYCeil;
     for (final p in points) {
@@ -359,14 +370,17 @@ class _TrendChartPainter extends CustomPainter {
       final bandBottom = yFor(normalMin!);
       canvas.drawRect(
         Rect.fromLTRB(plotRect.left, bandTop, plotRect.right, bandBottom),
-        Paint()..color = AppColors.normalZoneBand.withValues(alpha: 0.72),
+        Paint()
+          ..color = palette.isDark
+              ? AppColors.normalGreenBar.withValues(alpha: 0.16)
+              : AppColors.normalZoneBand.withValues(alpha: 0.72),
       );
     }
 
     // Horizontal grid lines + Y axis ticks
     const tickCount = 5;
     final axisPaint = Paint()
-      ..color = const Color(0xFFE5ECF4)
+      ..color = palette.border
       ..strokeWidth = 1;
 
     for (var i = 0; i <= tickCount; i++) {
@@ -375,11 +389,12 @@ class _TrendChartPainter extends CustomPainter {
       final y = plotRect.bottom - frac * plotRect.height;
       canvas.drawLine(Offset(plotRect.left, y), Offset(plotRect.right, y), axisPaint);
 
-      final label = (maxY - minY) <= 20 ? val.toStringAsFixed(1) : val.round().toString();
+      final label =
+          (maxY - minY) <= 20 ? val.toStringAsFixed(1) : val.round().toString();
       final tp = TextPainter(
         text: TextSpan(
           text: label,
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 11, color: palette.textSecondary),
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: leftPad - 6);
@@ -388,8 +403,8 @@ class _TrendChartPainter extends CustomPainter {
 
     // Axes lines
     final borderAxis = Paint()
-      ..color = const Color(0xFFD5DFEA)
-      ..strokeWidth = 1.1;
+      ..color = palette.border
+      ..strokeWidth = 1.2;
     canvas.drawLine(
       Offset(plotRect.left, plotRect.top),
       Offset(plotRect.left, plotRect.bottom),
@@ -404,7 +419,7 @@ class _TrendChartPainter extends CustomPainter {
     // Dashed vertical cursor at selected point
     final selX = xFor(selectedIndex);
     final dashPaint = Paint()
-      ..color = const Color(0xFF94A3B8)
+      ..color = palette.textMuted
       ..strokeWidth = 1.2;
     for (double y = plotRect.top; y < plotRect.bottom; y += 7) {
       canvas.drawLine(
@@ -414,7 +429,6 @@ class _TrendChartPainter extends CustomPainter {
       );
     }
 
-    // Draw secondary line first (e.g., diastolic)
     final hasSecondary = points.any((p) => p.secondaryValue != null);
     if (hasSecondary && secondaryColor != null) {
       _drawSeries(
@@ -428,7 +442,6 @@ class _TrendChartPainter extends CustomPainter {
       );
     }
 
-    // Draw primary line
     _drawSeries(
       canvas,
       points,
@@ -439,7 +452,6 @@ class _TrendChartPainter extends CustomPainter {
       selectedIndex,
     );
 
-    // X-axis labels (up to 6 evenly spaced)
     final step = math.max(1, (points.length / 5).ceil());
     final fmt = switch (range) {
       ChartRange.day => DateFormat('HH:mm'),
@@ -455,12 +467,13 @@ class _TrendChartPainter extends CustomPainter {
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w400,
-            color: i == selectedIndex ? AppColors.textPrimary : AppColors.textSecondary,
+            color: i == selectedIndex ? palette.textPrimary : palette.textSecondary,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final clampedX = (x - tp.width / 2).clamp(plotRect.left, plotRect.right - tp.width);
+      final clampedX =
+          (x - tp.width / 2).clamp(plotRect.left, plotRect.right - tp.width);
       tp.paint(canvas, Offset(clampedX, plotRect.bottom + 8));
     }
   }
@@ -494,7 +507,7 @@ class _TrendChartPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = color.withValues(alpha: 0.45)
+          ..color = color.withValues(alpha: palette.isDark ? 0.72 : 0.45)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.4
           ..strokeCap = StrokeCap.round,
@@ -504,14 +517,14 @@ class _TrendChartPainter extends CustomPainter {
     for (final (idx, pos) in offsets) {
       final isSel = idx == selectedIndex;
       if (isSel) {
-        canvas.drawCircle(pos, 9, Paint()..color = color.withValues(alpha: 0.2));
+        canvas.drawCircle(pos, 9, Paint()..color = color.withValues(alpha: 0.24));
       }
       canvas.drawCircle(pos, isSel ? 5.5 : 4.2, Paint()..color = color);
       canvas.drawCircle(
         pos,
         isSel ? 5.5 : 4.2,
         Paint()
-          ..color = Colors.white
+          ..color = palette.cardBg
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.6,
       );

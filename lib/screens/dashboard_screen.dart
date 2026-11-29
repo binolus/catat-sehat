@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
+import '../data/notification_service.dart';
 import '../data/update_service.dart';
 import '../domain/health_classifier.dart';
 import '../models/health_models.dart';
@@ -85,9 +86,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final uricList = results[6] as List<UricAcidRecord>;
     final liverList = results[7] as List<LiverRecord>;
     final kidneyList = results[8] as List<KidneyRecord>;
+    final loadedProfile = results[0] as UserProfile;
+    AppSettingsController.instance.applyProfile(loadedProfile);
 
     setState(() {
-      _profile = results[0] as UserProfile;
+      _profile = loadedProfile;
       _cardSettings = results[1] as List<CardSetting>;
       _latestBmi = bmiList.isNotEmpty ? bmiList.first : null;
       _latestBp = bpList.isNotEmpty ? bpList.first : null;
@@ -113,6 +116,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildHomeTab(List<CardSetting> visibleCards) {
+    final cs = context.cs;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final cardAspect = textScale > 1.15 ? 0.65 : 0.72;
+
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
@@ -142,18 +149,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         'Halo, ${_profile.name}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: cs.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Catat Sehat • ${_profile.gender.label}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                          color: cs.textSecondary,
                         ),
                       ),
                     ],
@@ -172,33 +179,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF3FF),
+                  color: cs.infoBannerBg,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.35),
+                    color: cs.primary.withValues(alpha: 0.4),
+                    width: cs.borderWidth,
                   ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.system_update_rounded,
-                      color: AppColors.primary,
+                      color: cs.primary,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Pembaruan v${_availableUpdate!.latestVersion} tersedia. Ketuk untuk unduh.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: cs.primary,
                         ),
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: AppColors.primary,
+                      color: cs.primary,
                       size: 20,
                     ),
                   ],
@@ -208,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 14),
           ],
 
-          // Tindak Lanjut Kesehatan (Pengingat Minum Obat)
+          // Tindak Lanjut Kesehatan (Pengingat Minum Obat + Stok Alert)
           _buildMedicationSummaryCard(),
           const SizedBox(height: 22),
 
@@ -216,13 +224,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Status Kesehatan Anda',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.2,
+              Expanded(
+                child: Text(
+                  'Status Kesehatan Anda',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
               TextButton.icon(
@@ -252,15 +262,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cs.cardBg,
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: AppTheme.cardShadow,
+                border: Border.all(color: cs.border, width: cs.borderWidth),
+                boxShadow: cs.cardShadow,
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
                   'Semua kartu disembunyikan. Tekan "Atur" untuk menampilkan.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: cs.textSecondary),
                 ),
               ),
             )
@@ -269,11 +280,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: visibleCards.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 0.72,
+                childAspectRatio: cardAspect,
               ),
               itemBuilder: (ctx, i) => _buildMetricCard(visibleCards[i].type),
             ),
@@ -283,6 +294,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildBottomNav() {
+    final cs = context.cs;
     Widget navItem({
       required int index,
       required String label,
@@ -305,14 +317,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                   decoration: BoxDecoration(
                     color: active
-                        ? AppColors.primary.withValues(alpha: 0.12)
+                        ? cs.primary.withValues(alpha: 0.14)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Icon(
                     active ? activeIcon : icon,
                     size: 23,
-                    color: active ? AppColors.primary : AppColors.textMuted,
+                    color: active ? cs.primary : cs.textMuted,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -321,7 +333,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? AppColors.primary : AppColors.textSecondary,
+                    color: active ? cs.primary : cs.textSecondary,
                   ),
                 ),
               ],
@@ -332,16 +344,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0A0F2848),
-            blurRadius: 12,
-            offset: Offset(0, -3),
-          ),
-        ],
+      decoration: BoxDecoration(
+        color: cs.cardBg,
+        border: Border(top: BorderSide(color: cs.border, width: cs.borderWidth)),
+        boxShadow: cs.isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F2848),
+                  blurRadius: 12,
+                  offset: Offset(0, -3),
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
@@ -370,16 +384,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final visibleCards = _cardSettings.where((c) => c.visible).toList();
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.bgTop, AppColors.bgBottom, AppColors.bgBottom],
-            stops: [0.0, 0.28, 1.0],
+            colors: [cs.bgTop, cs.bgBottom, cs.bgBottom],
+            stops: const [0.0, 0.28, 1.0],
           ),
         ),
         child: SafeArea(
@@ -408,7 +423,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMedicationSummaryCard() {
+    final cs = context.cs;
+    final greenFg = cs.statusFg(AppColors.normalGreen);
+    final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
     final activeSchedules = _medSchedules.where((s) => s.active).toList();
+    final lowStockMeds = activeSchedules.where((s) => s.isLowStock).toList();
     int totalSlots = 0;
     int takenSlots = 0;
     (MedicationSchedule, String)? nextDue;
@@ -437,9 +456,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.cardBg,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: AppTheme.cardShadow,
+        border: Border.all(color: cs.border, width: cs.borderWidth),
+        boxShadow: cs.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,23 +467,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Tindak Lanjut Kesehatan',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                  color: cs.textPrimary,
                 ),
               ),
               InkWell(
                 onTap: () => _openAndRefresh(const MedicationScreen()),
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
                   child: Icon(
                     Icons.arrow_forward_rounded,
                     size: 19,
-                    color: AppColors.primary,
+                    color: cs.primary,
                   ),
                 ),
               ),
@@ -477,23 +497,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Container(
                   width: 48,
                   height: 48,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF1F5FA),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceAlt,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.medication_outlined,
                     size: 26,
-                    color: AppColors.textSecondary,
+                    color: cs.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Belum ada pengingat minum obat yang aktif',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.textSecondary,
+                    color: cs.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -514,20 +534,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.normalGreenBg,
+                  color: greenBg,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.check_circle_rounded,
-                        color: AppColors.normalGreen, size: 26),
+                    Icon(Icons.check_circle_rounded, color: greenFg, size: 26),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Semua obat hari ini sudah diminum ($takenSlots/$totalSlots)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.normalGreen,
+                          color: greenFg,
                           fontSize: 13.5,
                         ),
                       ),
@@ -540,9 +559,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF4F8FD),
+                color: cs.surfaceAlt,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
               ),
               child: Row(
                 children: [
@@ -550,13 +569,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: cs.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       nextDue.$2,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: cs.isDark ? const Color(0xFF061526) : Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
@@ -571,18 +590,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           nextDue.$1.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
+                            color: cs.textPrimary,
                           ),
                         ),
                         Text(
                           '${nextDue.$1.dosage} • ${nextDue.$1.rule} ($takenSlots/$totalSlots)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: cs.textSecondary,
                           ),
                         ),
                       ],
@@ -590,11 +610,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   FilledButton.tonal(
                     onPressed: () async {
-                      await DatabaseHelper.instance.toggleMedicationTaken(
-                        schedule: nextDue!.$1,
+                      final med = nextDue!.$1;
+                      final res =
+                          await DatabaseHelper.instance.toggleMedicationTaken(
+                        schedule: med,
                         scheduledTime: nextDue.$2,
                         dateKey: todayKey,
                       );
+                      if (res.taken &&
+                          res.isLowStock &&
+                          res.remainingStock != null) {
+                        await NotificationService.instance
+                            .showLowStockNotification(med, res.remainingStock!);
+                        if (mounted) {
+                          final unit = med.form.toLowerCase();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                res.remainingStock! <= 0
+                                    ? 'Stok ${med.name} habis (0 $unit)!'
+                                    : 'Stok ${med.name} menipis: sisa ${res.remainingStock} $unit.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
                       _loadAll();
                     },
                     style: FilledButton.styleFrom(
@@ -606,6 +646,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
+          if (lowStockMeds.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Builder(
+              builder: (_) {
+                final hasEmpty = lowStockMeds.any((m) => m.isOutOfStock);
+                final base = hasEmpty ? AppColors.highRed : AppColors.riskOrange;
+                final fg = cs.statusFg(base);
+                final bg = cs.statusBg(
+                  fg,
+                  hasEmpty ? AppColors.highRedBg : AppColors.riskOrangeBg,
+                );
+                return InkWell(
+                  onTap: () => _openAndRefresh(const MedicationScreen()),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined, size: 16, color: fg),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Stok menipis: ${lowStockMeds.map((m) => '${m.name} (${m.stockCount})').join(', ')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 16, color: fg),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -628,15 +713,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required VoidCallback onTap,
     required Widget child,
   }) {
+    final cs = context.cs;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cs.cardBg,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: AppTheme.cardShadow,
+          border: Border.all(color: cs.border, width: cs.borderWidth),
+          boxShadow: cs.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -649,19 +736,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: cs.textPrimary,
                       height: 1.2,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
                   size: 18,
-                  color: AppColors.primary,
+                  color: cs.primary,
                 ),
               ],
             ),
@@ -674,6 +761,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _emptyCardBody(String desc) {
+    final cs = context.cs;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -684,24 +772,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
           textAlign: TextAlign.center,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
-            color: AppColors.textSecondary,
+            color: cs.textSecondary,
             height: 1.35,
           ),
         ),
         const Spacer(),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_rounded, size: 17, color: AppColors.primary),
-            SizedBox(width: 4),
-            Text(
-              'Catat Sekarang',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+            Icon(Icons.add_rounded, size: 17, color: cs.primary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Catat Sekarang',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: cs.primary,
+                ),
               ),
             ),
           ],
@@ -711,6 +803,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildBmiCard() {
+    final cs = context.cs;
     final rec = _latestBmi;
     return _cardFrame(
       title: 'Tinggi dan Berat Badan',
@@ -723,13 +816,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               builder: (_) {
                 final st =
                     HealthClassifier.classifyBmi(rec.bmi, _profile.bmiStandard);
+                final valColor = cs.statusFg(st.color);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
                     FittedBox(
@@ -744,23 +837,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
-                              color: st.color,
+                              color: valColor,
                             ),
                           ),
-                          const Text(' kg  ',
+                          Text(' kg  ',
                               style: TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary)),
+                                  fontSize: 11, color: cs.textSecondary)),
                           Text(
                             rec.heightCm.toStringAsFixed(1),
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
-                              color: st.color,
+                              color: valColor,
                             ),
                           ),
-                          const Text(' cm',
+                          Text(' cm',
                               style: TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary)),
+                                  fontSize: 11, color: cs.textSecondary)),
                         ],
                       ),
                     ),
@@ -776,6 +869,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildBpCard() {
+    final cs = context.cs;
     final rec = _latestBp;
     return _cardFrame(
       title: 'Tekanan Darah',
@@ -791,13 +885,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   rec.diastolic,
                   _profile.bpStandard,
                 );
+                final valColor = cs.statusFg(st.color);
+                final heartCol = cs.statusFg(AppColors.heartRed);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
                     FittedBox(
@@ -812,14 +907,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w800,
-                              color: st.color,
+                              color: valColor,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             'mmHg',
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary),
+                            style:
+                                TextStyle(fontSize: 11, color: cs.textSecondary),
                           ),
                         ],
                       ),
@@ -828,18 +923,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.favorite_rounded,
                             size: 13,
-                            color: AppColors.heartRed,
+                            color: heartCol,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '${rec.heartRate} bpm',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.heartRed,
+                              color: heartCol,
                             ),
                           ),
                         ],
@@ -857,6 +952,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildBsCard() {
+    final cs = context.cs;
     final rec = _latestBs;
     return _cardFrame(
       title: 'Gula Darah',
@@ -872,6 +968,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   rec.type,
                   _profile.bloodSugarStandard,
                 );
+                final valColor = cs.statusFg(st.color);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -879,29 +976,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       '${formatShortDate(rec.recordedAt)} • ${rec.type.label}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          '${rec.valueMgDl.round()}',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: st.color,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${rec.valueMgDl.round()}',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: valColor,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'mg/dL',
-                          style: TextStyle(
-                              fontSize: 11.5, color: AppColors.textSecondary),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            'mg/dL',
+                            style: TextStyle(
+                                fontSize: 11.5, color: cs.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
                     const Spacer(),
                     StatusRangeBar.fourZones(position: st.position),
@@ -915,6 +1015,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildCholesterolCard() {
+    final cs = context.cs;
     final rec = _latestChol;
     return _cardFrame(
       title: 'Kolesterol & Lipid',
@@ -933,6 +1034,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _profile.gender,
                   _profile.cholesterolStandard,
                 );
+                final valColor = cs.statusFg(st.color);
                 final subParts = <String>[
                   if (rec.ldlMgDl != null) 'LDL ${rec.ldlMgDl!.round()}',
                   if (rec.hdlMgDl != null) 'HDL ${rec.hdlMgDl!.round()}',
@@ -944,29 +1046,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          '${rec.totalMgDl.round()}',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: st.color,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${rec.totalMgDl.round()}',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: valColor,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'mg/dL',
-                          style: TextStyle(
-                              fontSize: 11.5, color: AppColors.textSecondary),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            'mg/dL',
+                            style: TextStyle(
+                                fontSize: 11.5, color: cs.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
                     if (subParts.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -974,10 +1079,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         subParts.join(' • '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.8,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: cs.textSecondary,
                         ),
                       ),
                     ],
@@ -993,6 +1098,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildUricAcidCard() {
+    final cs = context.cs;
     final rec = _latestUric;
     return _cardFrame(
       title: 'Asam Urat',
@@ -1011,34 +1117,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _profile.gender,
                   _profile.uricAcidStandard,
                 );
+                final valColor = cs.statusFg(st.color);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          rec.valueMgDl.toStringAsFixed(1),
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: st.color,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            rec.valueMgDl.toStringAsFixed(1),
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: valColor,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'mg/dL',
-                          style: TextStyle(
-                              fontSize: 11.5, color: AppColors.textSecondary),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            'mg/dL',
+                            style: TextStyle(
+                                fontSize: 11.5, color: cs.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
                     const Spacer(),
                     StatusRangeBar.uricAcid(position: st.position),
@@ -1058,6 +1168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildLiverCard() {
+    final cs = context.cs;
     final rec = _latestLiver;
     return _cardFrame(
       title: 'SGOT & SGPT',
@@ -1077,13 +1188,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _profile.gender,
                   _profile.liverStandard,
                 );
+                final valColor = cs.statusFg(st.color);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
                     FittedBox(
@@ -1098,24 +1209,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w800,
-                              color: st.color,
+                              color: valColor,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             'U/L',
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.textSecondary),
+                            style:
+                                TextStyle(fontSize: 11, color: cs.textSecondary),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    Text(
                       'SGOT / SGPT',
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: cs.textSecondary,
                       ),
                     ),
                     const Spacer(),
@@ -1130,6 +1241,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildKidneyCard() {
+    final cs = context.cs;
     final rec = _latestKidney;
     return _cardFrame(
       title: 'Ureum & Kreatinin',
@@ -1149,13 +1261,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _profile.gender,
                   _profile.kidneyStandard,
                 );
+                final valColor = cs.statusFg(st.color);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       formatShortDate(rec.recordedAt),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: cs.textMuted),
                     ),
                     const SizedBox(height: 6),
                     FittedBox(
@@ -1170,24 +1282,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: st.color,
+                              color: valColor,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             'mg/dL',
                             style: TextStyle(
-                                fontSize: 10.5, color: AppColors.textSecondary),
+                                fontSize: 10.5, color: cs.textSecondary),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    Text(
                       'Ureum / Kreatinin',
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: cs.textSecondary,
                       ),
                     ),
                     const Spacer(),

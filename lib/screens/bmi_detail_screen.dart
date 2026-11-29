@@ -23,6 +23,9 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
   List<BmiRecord> _records = [];
   late BmiStandard _standard;
   ChartRange _range = ChartRange.year;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  HistoryStatusFilter _statusFilter = HistoryStatusFilter.all;
   bool _loading = true;
 
   @override
@@ -30,6 +33,12 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
     super.initState();
     _standard = widget.initialStandard;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -102,142 +111,219 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
     );
   }
 
-  Future<void> _openAddForm() async {
+  Future<bool> _openForm({BmiRecord? editing}) async {
     final weightCtrl = TextEditingController(
-      text: _records.isNotEmpty ? _records.first.weightKg.toString() : '',
+      text: editing != null
+          ? editing.weightKg.toString()
+          : (_records.isNotEmpty ? _records.first.weightKg.toString() : ''),
     );
     final heightCtrl = TextEditingController(
-      text: _records.isNotEmpty ? _records.first.heightCm.toString() : '',
+      text: editing != null
+          ? editing.heightCm.toString()
+          : (_records.isNotEmpty ? _records.first.heightCm.toString() : ''),
     );
-    final notesCtrl = TextEditingController();
+    final notesCtrl = TextEditingController(text: editing?.notes ?? '');
     final formKey = GlobalKey<FormState>();
-    DateTime selected = DateTime.now();
+    DateTime selected = editing?.recordedAt ?? DateTime.now();
+    final cs = context.cs;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: cs.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6DEE8),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Tambah Tinggi & Berat Badan',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: weightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Berat Badan',
-                            suffixText: 'kg',
-                            hintText: '65.0',
-                          ),
-                          validator: (v) {
-                            final d = double.tryParse((v ?? '').replaceAll(',', '.'));
-                            if (d == null || d < 10 || d > 350) return '10 – 350 kg';
-                            return null;
-                          },
+        builder: (ctx, setModalState) {
+          final pcs = ctx.cs;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: pcs.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: heightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Tinggi Badan',
-                            suffixText: 'cm',
-                            hintText: '165.0',
-                          ),
-                          validator: (v) {
-                            final d = double.tryParse((v ?? '').replaceAll(',', '.'));
-                            if (d == null || d < 50 || d > 250) return '50 – 250 cm';
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  DateTimePickerRow(
-                    selected: selected,
-                    onChanged: (dt) => setModalState(() => selected = dt),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      hintText: 'Mis. Timbang pagi sebelum sarapan',
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      final w = double.parse(weightCtrl.text.replaceAll(',', '.'));
-                      final h = double.parse(heightCtrl.text.replaceAll(',', '.'));
-                      await DatabaseHelper.instance.insertBmi(
-                        BmiRecord(
+                    const SizedBox(height: 16),
+                    Text(
+                      editing == null
+                          ? 'Tambah Tinggi & Berat Badan'
+                          : 'Edit Tinggi & Berat Badan',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: pcs.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: weightCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Berat Badan',
+                              suffixText: 'kg',
+                              hintText: '65.0',
+                            ),
+                            validator: (v) {
+                              final d =
+                                  double.tryParse((v ?? '').replaceAll(',', '.'));
+                              if (d == null || d < 10 || d > 350) {
+                                return '10 – 350 kg';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: heightCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'Tinggi Badan',
+                              suffixText: 'cm',
+                              hintText: '165.0',
+                            ),
+                            validator: (v) {
+                              final d =
+                                  double.tryParse((v ?? '').replaceAll(',', '.'));
+                              if (d == null || d < 50 || d > 250) {
+                                return '50 – 250 cm';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    DateTimePickerRow(
+                      selected: selected,
+                      onChanged: (dt) => setModalState(() => selected = dt),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        hintText: 'Mis. Timbang pagi sebelum sarapan',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    QuickNoteChips(
+                      controller: notesCtrl,
+                      tags: QuickNoteChips.bmiTags,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final w = double.parse(weightCtrl.text.replaceAll(',', '.'));
+                        final h = double.parse(heightCtrl.text.replaceAll(',', '.'));
+                        final rec = BmiRecord(
+                          id: editing?.id,
                           weightKg: w,
                           heightCm: h,
                           recordedAt: selected,
-                          notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx, true);
-                    },
-                    child: const Text('Simpan Data'),
-                  ),
-                ],
+                          notes: notesCtrl.text.trim().isEmpty
+                              ? null
+                              : notesCtrl.text.trim(),
+                        );
+                        if (editing == null) {
+                          await DatabaseHelper.instance.insertBmi(rec);
+                        } else {
+                          await DatabaseHelper.instance.updateBmi(rec);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: Text(
+                        editing == null ? 'Simpan Data' : 'Simpan Perubahan',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
-    if (saved == true) _load();
+    if (saved == true) {
+      await _load();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _openDetail(BmiRecord r) async {
+    final st = HealthClassifier.classifyBmi(r.bmi, _standard);
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordDetailScreen(
+          metricTitle: 'Tinggi dan Berat Badan (IMT)',
+          recordedAt: r.recordedAt,
+          fields: [
+            RecordDetailField(
+              label: 'Berat Badan',
+              value: r.weightKg.toStringAsFixed(1),
+              unit: 'kg',
+            ),
+            RecordDetailField(
+              label: 'Tinggi Badan',
+              value: r.heightCm.toStringAsFixed(1),
+              unit: 'cm',
+            ),
+            RecordDetailField(
+              label: 'Indeks Massa Tubuh (IMT)',
+              value: r.bmi.toStringAsFixed(1),
+              unit: 'kg/m²',
+              valueColor: st.color,
+            ),
+          ],
+          status: st,
+          standardLabel: _standard.label,
+          notes: r.notes,
+          onEdit: () => _openForm(editing: r),
+          onDelete: () => _delete(r),
+        ),
+      ),
+    );
+    if (changed == true) _load();
   }
 
   Future<void> _delete(BmiRecord rec) async {
     if (rec.id == null) return;
     await DatabaseHelper.instance.deleteBmi(rec.id!);
-    _load();
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final latest = _records.isNotEmpty ? _records.first : null;
     final status =
         latest != null ? HealthClassifier.classifyBmi(latest.bmi, _standard) : null;
@@ -254,20 +340,33 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
         )
         .toList();
 
+    final filteredRecords = _records.where((r) {
+      final st = HealthClassifier.classifyBmi(r.bmi, _standard);
+      return matchesHistoryFilter(
+        query: _searchQuery,
+        statusFilter: _statusFilter,
+        status: st,
+        recordedAt: r.recordedAt,
+        notes: r.notes,
+        extraSearchText:
+            '${r.weightKg.toStringAsFixed(1)} ${r.heightCm.toStringAsFixed(1)} ${r.bmi.toStringAsFixed(1)}',
+      );
+    }).toList();
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: cs.pageBg,
       appBar: AppBar(
         title: const Text('Tinggi dan Berat Badan'),
         actions: [
           IconButton(
             tooltip: 'Tambah Pencatatan',
-            onPressed: _openAddForm,
-            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
+            onPressed: () => _openForm(),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
           ),
         ],
       ),
@@ -286,19 +385,19 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cs.cardBg,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppTheme.cardShadow,
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
+                      boxShadow: cs.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           formatMonthYear(latest.recordedAt),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: cs.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -309,41 +408,48 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                                    textBaseline: TextBaseline.alphabetic,
-                                    children: [
-                                      Text(
-                                        latest.weightKg.toStringAsFixed(1),
-                                        style: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w800,
-                                          color: status.color,
-                                        ),
-                                      ),
-                                      const Text(' kg   ',
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Text(
+                                          latest.weightKg.toStringAsFixed(1),
                                           style: TextStyle(
-                                              fontSize: 13, color: AppColors.textSecondary)),
-                                      Text(
-                                        latest.heightCm.toStringAsFixed(1),
-                                        style: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w800,
-                                          color: status.color,
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w800,
+                                            color: cs.statusFg(status.color),
+                                          ),
                                         ),
-                                      ),
-                                      const Text(' cm',
+                                        Text(' kg   ',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: cs.textSecondary)),
+                                        Text(
+                                          latest.heightCm.toStringAsFixed(1),
                                           style: TextStyle(
-                                              fontSize: 13, color: AppColors.textSecondary)),
-                                    ],
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w800,
+                                            color: cs.statusFg(status.color),
+                                          ),
+                                        ),
+                                        Text(' cm',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: cs.textSecondary)),
+                                      ],
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'IMT ${latest.bmi.toStringAsFixed(1)} kg/m²',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                      color: cs.textPrimary,
                                     ),
                                   ),
                                 ],
@@ -365,28 +471,32 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6F9FD),
+                      color: cs.surfaceAlt,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.monitor_weight_outlined,
-                            size: 40, color: AppColors.primary),
+                        Icon(Icons.monitor_weight_outlined,
+                            size: 40, color: cs.primary),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Belum ada catatan tinggi & berat badan',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: cs.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Catat berat dan tinggi badan untuk memantau IMT.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: cs.textSecondary),
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
-                          onPressed: _openAddForm,
+                          onPressed: () => _openForm(),
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('Tambah Pencatatan'),
                         ),
@@ -394,9 +504,13 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                     ),
                   ),
                 const SizedBox(height: 22),
-                const Text(
+                Text(
                   'Tren IMT',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 HealthTrendChart(
@@ -411,78 +525,113 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                   unit: 'kg/m²',
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Riwayat Pencatatan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_records.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada riwayat.',
-                    style: TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: cs.textMuted),
                   )
-                else
-                  ..._records.map((r) {
-                    final st = HealthClassifier.classifyBmi(r.bmi, _standard);
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FBFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                else ...[
+                  HistorySearchBar(
+                    controller: _searchCtrl,
+                    statusFilter: _statusFilter,
+                    onQueryChanged: (q) => setState(() => _searchQuery = q),
+                    onFilterChanged: (f) => setState(() => _statusFilter = f),
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredRecords.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'Tidak ada catatan yang cocok dengan pencarian/filter.',
+                        style: TextStyle(color: cs.textMuted, fontSize: 13),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                    )
+                  else
+                    ...filteredRecords.map((r) {
+                      final st = HealthClassifier.classifyBmi(r.bmi, _standard);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () => _openDetail(r),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceAlt,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: cs.border,
+                                width: cs.borderWidth,
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  '${r.weightKg.toStringAsFixed(1)} kg • ${r.heightCm.toStringAsFixed(1)} cm  (IMT ${r.bmi.toStringAsFixed(1)})',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${r.weightKg.toStringAsFixed(1)} kg • ${r.heightCm.toStringAsFixed(1)} cm  (IMT ${r.bmi.toStringAsFixed(1)})',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                          color: cs.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        formatDateTime(r.recordedAt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cs.textSecondary,
+                                        ),
+                                      ),
+                                      if (r.notes != null &&
+                                          r.notes!.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          r.notes!,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: cs.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatDateTime(r.recordedAt),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (r.notes != null && r.notes!.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    r.notes!,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+                                const SizedBox(width: 8),
+                                StatusPill(status: st, fontSize: 11.5),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: cs.textMuted),
                               ],
                             ),
                           ),
-                          StatusPill(status: st, fontSize: 11.5),
-                          IconButton(
-                            onPressed: () => _delete(r),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                        ),
+                      );
+                    }),
+                ],
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
-            onPressed: _openAddForm,
+            onPressed: () => _openForm(),
             child: const Text('Tambah Data Baru'),
           ),
         ),

@@ -264,11 +264,48 @@ enum ChartRange {
   const ChartRange(this.label, this.days);
 }
 
+enum AppThemeMode {
+  system('system', 'Ikuti HP'),
+  light('light', 'Terang'),
+  dark('dark', 'Gelap');
+
+  final String key;
+  final String label;
+  const AppThemeMode(this.key, this.label);
+
+  static AppThemeMode fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return AppThemeMode.system;
+  }
+}
+
+enum RestoreMode {
+  merge,
+  overwrite,
+}
+
+class RestoreResult {
+  final int addedRecords;
+  final int skippedDuplicates;
+  final RestoreMode mode;
+
+  const RestoreResult({
+    required this.addedRecords,
+    required this.skippedDuplicates,
+    required this.mode,
+  });
+}
+
 class UserProfile {
   final String name;
   final Gender gender;
   final String? photoPath;
   final bool appLockEnabled;
+  final AppThemeMode themeMode;
+  final bool largeTextEnabled;
+  final bool highContrastEnabled;
   final BmiStandard bmiStandard;
   final BpStandard bpStandard;
   final BloodSugarStandard bloodSugarStandard;
@@ -282,6 +319,9 @@ class UserProfile {
     required this.gender,
     this.photoPath,
     this.appLockEnabled = false,
+    this.themeMode = AppThemeMode.system,
+    this.largeTextEnabled = false,
+    this.highContrastEnabled = false,
     this.bmiStandard = BmiStandard.kemenkes,
     this.bpStandard = BpStandard.kemenkesEsc,
     this.bloodSugarStandard = BloodSugarStandard.perkeniAda,
@@ -297,6 +337,9 @@ class UserProfile {
     String? photoPath,
     bool clearPhoto = false,
     bool? appLockEnabled,
+    AppThemeMode? themeMode,
+    bool? largeTextEnabled,
+    bool? highContrastEnabled,
     BmiStandard? bmiStandard,
     BpStandard? bpStandard,
     BloodSugarStandard? bloodSugarStandard,
@@ -310,6 +353,9 @@ class UserProfile {
         gender: gender ?? this.gender,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+        themeMode: themeMode ?? this.themeMode,
+        largeTextEnabled: largeTextEnabled ?? this.largeTextEnabled,
+        highContrastEnabled: highContrastEnabled ?? this.highContrastEnabled,
         bmiStandard: bmiStandard ?? this.bmiStandard,
         bpStandard: bpStandard ?? this.bpStandard,
         bloodSugarStandard: bloodSugarStandard ?? this.bloodSugarStandard,
@@ -325,6 +371,9 @@ class UserProfile {
         'gender': gender.name,
         'photo_path': photoPath,
         'app_lock_enabled': appLockEnabled ? 1 : 0,
+        'theme_mode': themeMode.key,
+        'large_text_enabled': largeTextEnabled ? 1 : 0,
+        'high_contrast_enabled': highContrastEnabled ? 1 : 0,
         'bmi_standard': bmiStandard.key,
         'bp_standard': bpStandard.key,
         'bs_standard': bloodSugarStandard.key,
@@ -343,6 +392,9 @@ class UserProfile {
             ? map['photo_path'] as String
             : null,
         appLockEnabled: (map['app_lock_enabled'] as int? ?? 0) == 1,
+        themeMode: AppThemeMode.fromKey(map['theme_mode'] as String?),
+        largeTextEnabled: (map['large_text_enabled'] as int? ?? 0) == 1,
+        highContrastEnabled: (map['high_contrast_enabled'] as int? ?? 0) == 1,
         bmiStandard: BmiStandard.fromKey(map['bmi_standard'] as String?),
         bpStandard: BpStandard.fromKey(map['bp_standard'] as String?),
         bloodSugarStandard:
@@ -655,6 +707,9 @@ class MedicationSchedule {
   final List<String> times; // ["07:00", "19:00"]
   final bool active;
   final String? notes;
+  final int? stockCount; // Sisa stok (opsional)
+  final int dosePerIntake; // Jumlah yang berkurang tiap kali minum (default 1)
+  final int lowStockThreshold; // Ingatkan jika stok <= ambang (default 5)
   final DateTime createdAt;
 
   const MedicationSchedule({
@@ -666,8 +721,46 @@ class MedicationSchedule {
     required this.times,
     this.active = true,
     this.notes,
+    this.stockCount,
+    this.dosePerIntake = 1,
+    this.lowStockThreshold = 5,
     required this.createdAt,
   });
+
+  bool get tracksStock => stockCount != null;
+  bool get isOutOfStock => stockCount != null && stockCount! <= 0;
+  bool get isLowStock => stockCount != null && stockCount! <= lowStockThreshold;
+
+  MedicationSchedule copyWith({
+    int? id,
+    String? name,
+    String? dosage,
+    String? form,
+    String? rule,
+    List<String>? times,
+    bool? active,
+    String? notes,
+    bool clearNotes = false,
+    int? stockCount,
+    bool clearStock = false,
+    int? dosePerIntake,
+    int? lowStockThreshold,
+    DateTime? createdAt,
+  }) =>
+      MedicationSchedule(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        dosage: dosage ?? this.dosage,
+        form: form ?? this.form,
+        rule: rule ?? this.rule,
+        times: times ?? this.times,
+        active: active ?? this.active,
+        notes: clearNotes ? null : (notes ?? this.notes),
+        stockCount: clearStock ? null : (stockCount ?? this.stockCount),
+        dosePerIntake: dosePerIntake ?? this.dosePerIntake,
+        lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
+        createdAt: createdAt ?? this.createdAt,
+      );
 
   Map<String, dynamic> toMap() => {
         if (id != null) 'id': id,
@@ -678,6 +771,9 @@ class MedicationSchedule {
         'times_csv': times.join(','),
         'active': active ? 1 : 0,
         'notes': notes,
+        'stock_count': stockCount,
+        'dose_per_intake': dosePerIntake,
+        'low_stock_threshold': lowStockThreshold,
         'created_at': createdAt.millisecondsSinceEpoch,
       };
 
@@ -695,6 +791,9 @@ class MedicationSchedule {
       times: parsed,
       active: (map['active'] as int? ?? 1) == 1,
       notes: map['notes'] as String?,
+      stockCount: (map['stock_count'] as num?)?.toInt(),
+      dosePerIntake: (map['dose_per_intake'] as num?)?.toInt() ?? 1,
+      lowStockThreshold: (map['low_stock_threshold'] as num?)?.toInt() ?? 5,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     );
   }

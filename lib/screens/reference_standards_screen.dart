@@ -40,12 +40,13 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
     required String activeRange,
     required VoidCallback onTap,
   }) {
+    final cs = context.cs;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: cs.border, width: cs.borderWidth),
       ),
       child: InkWell(
         onTap: onTap,
@@ -58,10 +59,10 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: cs.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 20, color: AppColors.primary),
+                child: Icon(icon, size: 20, color: cs.primary),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -70,33 +71,33 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
                   children: [
                     Text(
                       metric,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: cs.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       activeLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.2,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: cs.primary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       activeRange,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.textSecondary,
+                        color: cs.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+              Icon(Icons.chevron_right_rounded, color: cs.textMuted),
             ],
           ),
         ),
@@ -106,6 +107,7 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final g = _profile.gender;
     final (_, bmiMax) = HealthClassifier.bmiNormalBand(_profile.bmiStandard);
     final (_, bsFastMax) = HealthClassifier.bloodSugarNormalBand(
@@ -127,7 +129,7 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
         if (!didPop) Navigator.pop(context, _profile);
       },
       child: Scaffold(
-        backgroundColor: AppColors.bgBottom,
+        backgroundColor: cs.bgBottom,
         appBar: AppBar(
           title: const Text('Standar Rujukan Medis'),
           leading: IconButton(
@@ -141,14 +143,15 @@ class _ReferenceStandardsScreenState extends State<ReferenceStandardsScreen> {
             Container(
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF3FF),
+                color: cs.infoBannerBg,
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
               ),
               child: Text(
                 'Atur pedoman klinis & metode lab untuk ke-7 metrik sekaligus. Nilai berbasis gender mengikuti profil (${g.label}).',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.2,
-                  color: AppColors.textPrimary,
+                  color: cs.textPrimary,
                 ),
               ),
             ),

@@ -259,16 +259,19 @@ Future<void> showUpdateDialogSheet(
   String? statusText;
   String? errorText;
 
+  final cs = context.cs;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     isDismissible: true,
-    backgroundColor: Colors.white,
+    backgroundColor: cs.sheetBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setModalState) => SafeArea(
+      builder: (ctx, setModalState) {
+        final pcs = ctx.cs;
+        return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
           child: Column(
@@ -280,7 +283,7 @@ Future<void> showUpdateDialogSheet(
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD6DEE8),
+                    color: pcs.dragHandle,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -292,12 +295,12 @@ Future<void> showUpdateDialogSheet(
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: pcs.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.system_update_rounded,
-                      color: AppColors.primary,
+                      color: pcs.primary,
                       size: 24,
                     ),
                   ),
@@ -306,20 +309,21 @@ Future<void> showUpdateDialogSheet(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Pembaruan Tersedia',
                           style: TextStyle(
                             fontSize: 17.5,
                             fontWeight: FontWeight.w800,
+                            color: pcs.textPrimary,
                           ),
                         ),
                         Text(
                           'v${info.currentVersion} → v${info.latestVersion}'
                           '${info.apkSizeBytes != null ? ' • ${UpdateService.formatBytes(info.apkSizeBytes)}' : ''}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                            color: pcs.primary,
                           ),
                         ),
                       ],
@@ -333,17 +337,17 @@ Future<void> showUpdateDialogSheet(
                   constraints: const BoxConstraints(maxHeight: 190),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF6F9FD),
+                    color: pcs.surfaceAlt,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: pcs.border, width: pcs.borderWidth),
                   ),
                   child: SingleChildScrollView(
                     child: Text(
                       info.releaseNotes,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         height: 1.45,
-                        color: AppColors.textPrimary,
+                        color: pcs.textPrimary,
                       ),
                     ),
                   ),
@@ -362,9 +366,9 @@ Future<void> showUpdateDialogSheet(
                   statusText ??
                       'Mengunduh APK... ${(progress * 100).round()}%',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: pcs.textSecondary,
                   ),
                 ),
               ],
@@ -372,9 +376,9 @@ Future<void> showUpdateDialogSheet(
                 const SizedBox(height: 10),
                 Text(
                   errorText!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.2,
-                    color: AppColors.highRed,
+                    color: pcs.statusFg(AppColors.highRed),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -425,9 +429,9 @@ Future<void> showUpdateDialogSheet(
               else
                 Text(
                   'File APK belum dilampirkan pada rilis ini. Cek ${info.htmlUrl}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.2,
-                    color: AppColors.textSecondary,
+                    color: pcs.textSecondary,
                   ),
                 ),
               const SizedBox(height: 8),
@@ -438,7 +442,8 @@ Future<void> showUpdateDialogSheet(
             ],
           ),
         ),
-      ),
+      );
+      },
     ),
   );
 }

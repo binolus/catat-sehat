@@ -22,16 +22,27 @@ class LiverDetailScreen extends StatefulWidget {
 
 class _LiverDetailScreenState extends State<LiverDetailScreen> {
   List<LiverRecord> _records = [];
+  late Gender _gender;
   late LiverStandard _standard;
   ChartRange _range = ChartRange.year;
   int _chartTab = 0; // 0 = Gabungan, 1 = SGOT, 2 = SGPT
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  HistoryStatusFilter _statusFilter = HistoryStatusFilter.all;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    _gender = widget.gender;
     _standard = widget.initialStandard;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -40,6 +51,7 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
     if (!mounted) return;
     setState(() {
       _records = rows;
+      _gender = profile.gender;
       _standard = profile.liverStandard;
       _loading = false;
     });
@@ -54,130 +66,38 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
     setState(() => _standard = next);
   }
 
+  String _summaryFor(LiverStandard std) {
+    final sgotM = HealthClassifier.sgotNormalMax(_gender, std).round();
+    final sgptM = HealthClassifier.sgptNormalMax(_gender, std).round();
+    return std == LiverStandard.kemenkes2011
+        ? 'SGOT 5–$sgotM U/L • SGPT 5–$sgptM U/L (umum)'
+        : 'SGOT ≤ $sgotM U/L • SGPT ≤ $sgptM U/L';
+  }
+
   Future<void> _openStandardPicker() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD6DEE8),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Pilih Standar Rujukan SGOT & SGPT',
-                style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Sesuaikan dengan lembar hasil lab tempat Anda periksa (${widget.gender.label}).',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              ...LiverStandard.values.map((std) {
-                final selected = std == _standard;
-                final sgotM = HealthClassifier.sgotNormalMax(widget.gender, std).round();
-                final sgptM = HealthClassifier.sgptNormalMax(widget.gender, std).round();
-                final rangeLabel = std == LiverStandard.kemenkes2011
-                    ? 'SGOT 5–$sgotM U/L • SGPT 5–$sgptM U/L (umum)'
-                    : 'SGOT ≤ $sgotM U/L • SGPT ≤ $sgptM U/L';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    onTap: () async {
-                      await _changeStandard(std);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.08)
-                            : const Color(0xFFF8FAFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected ? AppColors.primary : AppColors.border,
-                          width: selected ? 1.6 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
-                            color: selected ? AppColors.primary : AppColors.textMuted,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  std.label,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  rangeLabel,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.normalGreen,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
+    await showStandardPickerSheet<LiverStandard>(
+      context,
+      title: 'Pilih Standar Rujukan SGOT & SGPT',
+      subtitle:
+          'Sesuaikan dengan lembar hasil lab tempat Anda periksa (${_gender.label}).',
+      options: LiverStandard.values,
+      selected: _standard,
+      labelOf: (s) => s.label,
+      summaryOf: _summaryFor,
+      onSelected: _changeStandard,
     );
   }
 
   void _showInfo() {
-    final maxSgot = HealthClassifier.sgotNormalMax(widget.gender, _standard).round();
-    final maxSgpt = HealthClassifier.sgptNormalMax(widget.gender, _standard).round();
-    final normalSgotText = _standard == LiverStandard.kemenkes2011
-        ? '5 – $maxSgot U/L'
-        : '≤ $maxSgot U/L';
-    final normalSgptText = _standard == LiverStandard.kemenkes2011
-        ? '5 – $maxSgpt U/L'
-        : '≤ $maxSgpt U/L';
+    final maxSgot = HealthClassifier.sgotNormalMax(_gender, _standard).round();
+    final maxSgpt = HealthClassifier.sgptNormalMax(_gender, _standard).round();
+    final normalSgotText =
+        _standard == LiverStandard.kemenkes2011 ? '5 – $maxSgot U/L' : '≤ $maxSgot U/L';
+    final normalSgptText =
+        _standard == LiverStandard.kemenkes2011 ? '5 – $maxSgpt U/L' : '≤ $maxSgpt U/L';
     showThresholdInfoSheet(
       context,
-      title: 'Klasifikasi SGOT & SGPT (${widget.gender.label})',
+      title: 'Klasifikasi SGOT & SGPT (${_gender.label})',
       source: _standard.citation,
       rows: [
         ('SGOT (AST) Normal', normalSgotText, AppColors.normalGreen),
@@ -192,131 +112,154 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
     );
   }
 
-  Future<void> _openAddForm() async {
-    final sgotCtrl = TextEditingController();
-    final sgptCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
+  Future<bool> _openForm({LiverRecord? editing}) async {
+    final sgotCtrl = TextEditingController(
+      text: editing?.sgot != null ? _fmtVal(editing!.sgot) : '',
+    );
+    final sgptCtrl = TextEditingController(
+      text: editing?.sgpt != null ? _fmtVal(editing!.sgpt) : '',
+    );
+    final notesCtrl = TextEditingController(text: editing?.notes ?? '');
     final formKey = GlobalKey<FormState>();
-    DateTime selected = DateTime.now();
+    DateTime selected = editing?.recordedAt ?? DateTime.now();
     String? pairError;
+    final cs = context.cs;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: cs.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6DEE8),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Tambah SGOT & SGPT',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: sgotCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'SGOT (AST)',
-                            suffixText: 'U/L',
-                            hintText: '24',
-                          ),
-                          validator: (v) {
-                            final t = (v ?? '').trim();
-                            if (t.isEmpty) return null;
-                            final d = double.tryParse(t.replaceAll(',', '.'));
-                            if (d == null || d < 1 || d > 5000) return '1 – 5000';
-                            return null;
-                          },
+        builder: (ctx, setModalState) {
+          final pcs = ctx.cs;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: pcs.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: sgptCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'SGPT (ALT)',
-                            suffixText: 'U/L',
-                            hintText: '28',
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      editing == null
+                          ? 'Tambah SGOT & SGPT'
+                          : 'Edit SGOT & SGPT',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: pcs.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: sgotCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'SGOT (AST)',
+                              suffixText: 'U/L',
+                              hintText: '24',
+                            ),
+                            validator: (v) {
+                              final t = (v ?? '').trim();
+                              if (t.isEmpty) return null;
+                              final d = double.tryParse(t.replaceAll(',', '.'));
+                              if (d == null || d < 1 || d > 5000) {
+                                return '1 – 5000';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: (v) {
-                            final t = (v ?? '').trim();
-                            if (t.isEmpty) return null;
-                            final d = double.tryParse(t.replaceAll(',', '.'));
-                            if (d == null || d < 1 || d > 5000) return '1 – 5000';
-                            return null;
-                          },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: sgptCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'SGPT (ALT)',
+                              suffixText: 'U/L',
+                              hintText: '28',
+                            ),
+                            validator: (v) {
+                              final t = (v ?? '').trim();
+                              if (t.isEmpty) return null;
+                              final d = double.tryParse(t.replaceAll(',', '.'));
+                              if (d == null || d < 1 || d > 5000) {
+                                return '1 – 5000';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (pairError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        pairError!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: pcs.statusFg(AppColors.highRed),
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
-                  ),
-                  if (pairError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      pairError!,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.highRed,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(height: 14),
+                    DateTimePickerRow(
+                      selected: selected,
+                      onChanged: (dt) => setModalState(() => selected = dt),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        hintText: 'Mis. Hasil lab medical check-up',
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 14),
-                  DateTimePickerRow(
-                    selected: selected,
-                    onChanged: (dt) => setModalState(() => selected = dt),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      hintText: 'Mis. Hasil lab medical check-up',
+                    const SizedBox(height: 10),
+                    QuickNoteChips(
+                      controller: notesCtrl,
+                      tags: QuickNoteChips.labTags,
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      final sgotTxt = sgotCtrl.text.trim();
-                      final sgptTxt = sgptCtrl.text.trim();
-                      if (sgotTxt.isEmpty && sgptTxt.isEmpty) {
-                        setModalState(() => pairError = 'Isi minimal SGOT atau SGPT.');
-                        return;
-                      }
-                      await DatabaseHelper.instance.insertLiver(
-                        LiverRecord(
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final sgotTxt = sgotCtrl.text.trim();
+                        final sgptTxt = sgptCtrl.text.trim();
+                        if (sgotTxt.isEmpty && sgptTxt.isEmpty) {
+                          setModalState(
+                              () => pairError = 'Isi minimal SGOT atau SGPT.');
+                          return;
+                        }
+                        final rec = LiverRecord(
+                          id: editing?.id,
                           sgot: sgotTxt.isEmpty
                               ? null
                               : double.parse(sgotTxt.replaceAll(',', '.')),
@@ -327,27 +270,80 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
                           notes: notesCtrl.text.trim().isEmpty
                               ? null
                               : notesCtrl.text.trim(),
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx, true);
-                    },
-                    child: const Text('Simpan Data'),
-                  ),
-                ],
+                        );
+                        if (editing == null) {
+                          await DatabaseHelper.instance.insertLiver(rec);
+                        } else {
+                          await DatabaseHelper.instance.updateLiver(rec);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: Text(
+                        editing == null ? 'Simpan Data' : 'Simpan Perubahan',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
-    if (saved == true) _load();
+    if (saved == true) {
+      await _load();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _openDetail(LiverRecord r) async {
+    final st = HealthClassifier.classifyLiver(r.sgot, r.sgpt, _gender, _standard);
+    final sgotSt = r.sgot != null
+        ? HealthClassifier.classifySgot(r.sgot!, _gender, _standard)
+        : null;
+    final sgptSt = r.sgpt != null
+        ? HealthClassifier.classifySgpt(r.sgpt!, _gender, _standard)
+        : null;
+
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordDetailScreen(
+          metricTitle: 'Fungsi Hati (SGOT & SGPT)',
+          recordedAt: r.recordedAt,
+          fields: [
+            if (r.sgot != null)
+              RecordDetailField(
+                label: 'SGOT / AST (${sgotSt?.label ?? ''})',
+                value: _fmtVal(r.sgot),
+                unit: 'U/L',
+                valueColor: sgotSt?.color,
+              ),
+            if (r.sgpt != null)
+              RecordDetailField(
+                label: 'SGPT / ALT (${sgptSt?.label ?? ''})',
+                value: _fmtVal(r.sgpt),
+                unit: 'U/L',
+                valueColor: sgptSt?.color,
+              ),
+          ],
+          status: st,
+          standardLabel: _standard.label,
+          notes: r.notes,
+          onEdit: () => _openForm(editing: r),
+          onDelete: () => _delete(r),
+        ),
+      ),
+    );
+    if (changed == true) _load();
   }
 
   Future<void> _delete(LiverRecord rec) async {
     if (rec.id == null) return;
     await DatabaseHelper.instance.deleteLiver(rec.id!);
-    _load();
+    await _load();
   }
 
   String _fmtVal(double? v) {
@@ -357,13 +353,14 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final latest = _records.isNotEmpty ? _records.first : null;
     final status = latest != null
         ? HealthClassifier.classifyLiver(
-            latest.sgot, latest.sgpt, widget.gender, _standard)
+            latest.sgot, latest.sgpt, _gender, _standard)
         : null;
-    final maxSgot = HealthClassifier.sgotNormalMax(widget.gender, _standard);
-    final maxSgpt = HealthClassifier.sgptNormalMax(widget.gender, _standard);
+    final maxSgot = HealthClassifier.sgotNormalMax(_gender, _standard);
+    final maxSgpt = HealthClassifier.sgptNormalMax(_gender, _standard);
 
     final combinedPoints = _records
         .where((r) => r.sgot != null || r.sgpt != null)
@@ -399,20 +396,33 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
         )
         .toList();
 
+    final filteredRecords = _records.where((r) {
+      final st =
+          HealthClassifier.classifyLiver(r.sgot, r.sgpt, _gender, _standard);
+      return matchesHistoryFilter(
+        query: _searchQuery,
+        statusFilter: _statusFilter,
+        status: st,
+        recordedAt: r.recordedAt,
+        notes: r.notes,
+        extraSearchText: 'sgot ${_fmtVal(r.sgot)} sgpt ${_fmtVal(r.sgpt)}',
+      );
+    }).toList();
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: cs.pageBg,
       appBar: AppBar(
         title: const Text('SGOT & SGPT'),
         actions: [
           IconButton(
             tooltip: 'Tambah Pencatatan',
-            onPressed: _openAddForm,
-            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
+            onPressed: () => _openForm(),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
           ),
         ],
       ),
@@ -421,80 +431,29 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
               children: [
-                // Switchable Lab Standard Bar
-                InkWell(
+                StandardSelectorBar(
+                  label: 'Standar Rujukan Lab',
+                  value: _standard.label,
                   onTap: _openStandardPicker,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF2F7FD),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.tune_rounded,
-                            size: 18, color: AppColors.primary),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Standar Rujukan Lab',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Text(
-                                _standard.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Text(
-                          'Ganti',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 18, color: AppColors.primary),
-                      ],
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 if (latest != null && status != null)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cs.cardBg,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppTheme.cardShadow,
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
+                      boxShadow: cs.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           formatMonthYear(latest.recordedAt),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: cs.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -507,7 +466,7 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
                                 unit: 'U/L',
                                 status: latest.sgot != null
                                     ? HealthClassifier.classifySgot(
-                                        latest.sgot!, widget.gender, _standard)
+                                        latest.sgot!, _gender, _standard)
                                     : null,
                               ),
                             ),
@@ -519,7 +478,7 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
                                 unit: 'U/L',
                                 status: latest.sgpt != null
                                     ? HealthClassifier.classifySgpt(
-                                        latest.sgpt!, widget.gender, _standard)
+                                        latest.sgpt!, _gender, _standard)
                                     : null,
                               ),
                             ),
@@ -538,28 +497,32 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6F9FD),
+                      color: cs.surfaceAlt,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.medical_information_outlined,
-                            size: 38, color: AppColors.primary),
+                        Icon(Icons.medical_information_outlined,
+                            size: 38, color: cs.primary),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Belum ada catatan SGOT & SGPT',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: cs.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Catat hasil lab enzim hati (SGOT/AST & SGPT/ALT).',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: cs.textSecondary),
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
-                          onPressed: _openAddForm,
+                          onPressed: () => _openForm(),
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('Tambah Pencatatan'),
                         ),
@@ -629,80 +592,114 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
                     unit: 'U/L',
                   ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Riwayat Pencatatan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_records.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada riwayat.',
-                    style: TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: cs.textMuted),
                   )
-                else
-                  ..._records.map((r) {
-                    final st = HealthClassifier.classifyLiver(
-                        r.sgot, r.sgpt, widget.gender, _standard);
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FBFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                else ...[
+                  HistorySearchBar(
+                    controller: _searchCtrl,
+                    statusFilter: _statusFilter,
+                    onQueryChanged: (q) => setState(() => _searchQuery = q),
+                    onFilterChanged: (f) => setState(() => _statusFilter = f),
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredRecords.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'Tidak ada catatan yang cocok dengan pencarian/filter.',
+                        style: TextStyle(color: cs.textMuted, fontSize: 13),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                    )
+                  else
+                    ...filteredRecords.map((r) {
+                      final st = HealthClassifier.classifyLiver(
+                          r.sgot, r.sgpt, _gender, _standard);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () => _openDetail(r),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceAlt,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: cs.border,
+                                width: cs.borderWidth,
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  'SGOT ${_fmtVal(r.sgot)}  •  SGPT ${_fmtVal(r.sgpt)} U/L',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'SGOT ${_fmtVal(r.sgot)}  •  SGPT ${_fmtVal(r.sgpt)} U/L',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                          color: cs.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        formatDateTime(r.recordedAt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cs.textSecondary,
+                                        ),
+                                      ),
+                                      if (r.notes != null &&
+                                          r.notes!.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          r.notes!,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: cs.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatDateTime(r.recordedAt),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (r.notes != null && r.notes!.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    r.notes!,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+                                const SizedBox(width: 8),
+                                StatusPill(status: st, fontSize: 11.5),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: cs.textMuted),
                               ],
                             ),
                           ),
-                          StatusPill(status: st, fontSize: 11.5),
-                          IconButton(
-                            onPressed: () => _delete(r),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                        ),
+                      );
+                    }),
+                ],
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
-            onPressed: _openAddForm,
+            onPressed: () => _openForm(),
             child: const Text('Tambah Data Baru'),
           ),
         ),
@@ -726,22 +723,23 @@ class _ValueBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F9FD),
+        color: cs.surfaceAlt,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: cs.border, width: cs.borderWidth),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: cs.textSecondary,
             ),
           ),
           const SizedBox(height: 4),
@@ -754,15 +752,15 @@ class _ValueBox extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: status?.color ?? AppColors.textPrimary,
+                  color: status != null ? cs.statusFg(status!.color) : cs.textPrimary,
                 ),
               ),
               const SizedBox(width: 4),
               Text(
                 unit,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: cs.textSecondary,
                 ),
               ),
             ],
@@ -786,6 +784,7 @@ class _SubTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -794,7 +793,7 @@ class _SubTab extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: active ? AppColors.primary : AppColors.border,
+                color: active ? cs.primary : cs.border,
                 width: active ? 2.5 : 1,
               ),
             ),
@@ -805,7 +804,7 @@ class _SubTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? AppColors.primary : AppColors.textSecondary,
+              color: active ? cs.primary : cs.textSecondary,
             ),
           ),
         ),

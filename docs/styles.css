@@ -816,6 +816,19 @@ code {
 }
 
 .roadmap-state-next {
+  background: var(--brand-soft, #e8f1fb);
+  color: var(--brand);
+}
+
+.roadmap-item-done {
+  border-color: #b7e4c7;
+}
+
+.roadmap-item-done .roadmap-ver {
+  background: #1b7f4b;
+}
+
+.roadmap-state-done {
   background: var(--ok-bg);
   color: var(--ok-text);
 }

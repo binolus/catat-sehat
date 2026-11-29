@@ -71,4 +71,36 @@ class NotificationService {
       }
     }
   }
+
+  Future<void> showLowStockNotification(
+    MedicationSchedule schedule,
+    int remainingStock,
+  ) async {
+    if (!Platform.isAndroid) return;
+    await init();
+
+    const androidDetails = AndroidNotificationDetails(
+      'catat_sehat_stock',
+      'Peringatan Stok Obat',
+      channelDescription: 'Notifikasi saat sisa stok obat mulai menipis atau habis',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+    const details = NotificationDetails(android: androidDetails);
+    final notifId = 50000 + (schedule.id ?? 0);
+    final unit = schedule.form.toLowerCase();
+    final title = remainingStock <= 0
+        ? 'Stok Obat Habis: ${schedule.name}'
+        : 'Stok Obat Menipis: ${schedule.name}';
+    final body = remainingStock <= 0
+        ? 'Sisa stok 0 $unit. Segera siapkan atau isi ulang obat Anda.'
+        : 'Tersisa $remainingStock $unit lagi. Jangan lupa isi ulang sebelum habis.';
+
+    await _plugin.show(
+      id: notifId,
+      title: title,
+      body: body,
+      notificationDetails: details,
+    );
+  }
 }

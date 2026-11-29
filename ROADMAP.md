@@ -14,21 +14,21 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ---
 
-## v1.1.2 — Lebih Nyaman Dipakai Sehari-hari *(Rilis gabungan langsung v1.1.0 + v1.1.1 + v1.1.2)*
+## v1.1.2 — Lebih Nyaman Dipakai Sehari-hari *(Dirilis — paket gabungan v1.1.0 + v1.1.1 + v1.1.2)*
 Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
 
 ### v1.1.0 *(Not Released — digabung ke v1.1.2)*
-- [ ] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
-- [ ] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
-- [ ] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
-- [ ] **Peringatan Stok Obat** — hitung sisa tablet/kapsul otomatis tiap obat dicentang dan beri pengingat sebelum obat habis
+- [x] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
+- [x] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
+- [x] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
+- [x] **Peringatan Stok Obat** — hitung sisa tablet/kapsul otomatis tiap obat dicentang dan beri pengingat sebelum obat habis
 
 ### v1.1.1 *(Not Released — digabung ke v1.1.2)*
-- [ ] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
-- [ ] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
+- [x] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
+- [x] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
 
-### v1.1.2 *(Rilis berikutnya)*
-- [ ] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
+### v1.1.2 *(Dirilis)*
+- [x] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
 
 ---
 

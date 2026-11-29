@@ -10,6 +10,20 @@ class DatabaseHelper {
   DatabaseHelper._();
 
   Database? _db;
+  String? _customDbPath;
+
+  Future<void> useCustomDbPathForTest(String path) async {
+    await closeForTest();
+    _customDbPath = path;
+  }
+
+  Future<void> closeForTest() async {
+    if (_db != null) {
+      await _db!.close();
+      _db = null;
+    }
+    _customDbPath = null;
+  }
 
   Future<Database> get database async {
     if (_db != null) return _db!;
@@ -23,13 +37,13 @@ class DatabaseHelper {
       databaseFactory = databaseFactoryFfi;
     }
 
-    final dir = await getApplicationDocumentsDirectory();
-    final dbPath = p.join(dir.path, 'catat_sehat.db');
+    final dbPath = _customDbPath ??
+        p.join((await getApplicationDocumentsDirectory()).path, 'catat_sehat.db');
 
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 7,
+        version: 8,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
       ),
@@ -92,6 +106,26 @@ class DatabaseHelper {
         'ALTER TABLE user_profile ADD COLUMN app_lock_enabled INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (oldVersion < 8) {
+      await db.execute(
+        "ALTER TABLE user_profile ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system'",
+      );
+      await db.execute(
+        'ALTER TABLE user_profile ADD COLUMN large_text_enabled INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE user_profile ADD COLUMN high_contrast_enabled INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE medication_schedules ADD COLUMN stock_count INTEGER',
+      );
+      await db.execute(
+        'ALTER TABLE medication_schedules ADD COLUMN dose_per_intake INTEGER NOT NULL DEFAULT 1',
+      );
+      await db.execute(
+        'ALTER TABLE medication_schedules ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 5',
+      );
+    }
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -124,6 +158,9 @@ class DatabaseHelper {
         gender TEXT NOT NULL,
         photo_path TEXT,
         app_lock_enabled INTEGER NOT NULL DEFAULT 0,
+        theme_mode TEXT NOT NULL DEFAULT 'system',
+        large_text_enabled INTEGER NOT NULL DEFAULT 0,
+        high_contrast_enabled INTEGER NOT NULL DEFAULT 0,
         bmi_standard TEXT NOT NULL DEFAULT 'kemenkes',
         bp_standard TEXT NOT NULL DEFAULT 'kemenkes_esc',
         bs_standard TEXT NOT NULL DEFAULT 'perkeni_ada',
@@ -204,6 +241,9 @@ class DatabaseHelper {
         times_csv TEXT NOT NULL,
         active INTEGER NOT NULL DEFAULT 1,
         notes TEXT,
+        stock_count INTEGER,
+        dose_per_intake INTEGER NOT NULL DEFAULT 1,
+        low_stock_threshold INTEGER NOT NULL DEFAULT 5,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -225,6 +265,9 @@ class DatabaseHelper {
       'id': 1,
       'name': 'Pengguna',
       'gender': Gender.male.name,
+      'theme_mode': AppThemeMode.system.key,
+      'large_text_enabled': 0,
+      'high_contrast_enabled': 0,
       'bmi_standard': BmiStandard.kemenkes.key,
       'bp_standard': BpStandard.kemenkesEsc.key,
       'bs_standard': BloodSugarStandard.perkeniAda.key,
@@ -301,6 +344,17 @@ class DatabaseHelper {
     return db.insert('bmi_records', record.toMap());
   }
 
+  Future<void> updateBmi(BmiRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'bmi_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
   Future<void> deleteBmi(int id) async {
     final db = await database;
     await db.delete('bmi_records', where: 'id = ?', whereArgs: [id]);
@@ -316,6 +370,17 @@ class DatabaseHelper {
   Future<int> insertBloodPressure(BloodPressureRecord record) async {
     final db = await database;
     return db.insert('blood_pressure_records', record.toMap());
+  }
+
+  Future<void> updateBloodPressure(BloodPressureRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'blood_pressure_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
   }
 
   Future<void> deleteBloodPressure(int id) async {
@@ -340,6 +405,17 @@ class DatabaseHelper {
     return db.insert('blood_sugar_records', record.toMap());
   }
 
+  Future<void> updateBloodSugar(BloodSugarRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'blood_sugar_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
   Future<void> deleteBloodSugar(int id) async {
     final db = await database;
     await db.delete('blood_sugar_records', where: 'id = ?', whereArgs: [id]);
@@ -355,6 +431,17 @@ class DatabaseHelper {
   Future<int> insertCholesterol(CholesterolRecord record) async {
     final db = await database;
     return db.insert('cholesterol_records', record.toMap());
+  }
+
+  Future<void> updateCholesterol(CholesterolRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'cholesterol_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
   }
 
   Future<void> deleteCholesterol(int id) async {
@@ -374,6 +461,17 @@ class DatabaseHelper {
     return db.insert('uric_acid_records', record.toMap());
   }
 
+  Future<void> updateUricAcid(UricAcidRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'uric_acid_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
   Future<void> deleteUricAcid(int id) async {
     final db = await database;
     await db.delete('uric_acid_records', where: 'id = ?', whereArgs: [id]);
@@ -391,6 +489,17 @@ class DatabaseHelper {
     return db.insert('liver_records', record.toMap());
   }
 
+  Future<void> updateLiver(LiverRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'liver_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
   Future<void> deleteLiver(int id) async {
     final db = await database;
     await db.delete('liver_records', where: 'id = ?', whereArgs: [id]);
@@ -406,6 +515,17 @@ class DatabaseHelper {
   Future<int> insertKidney(KidneyRecord record) async {
     final db = await database;
     return db.insert('kidney_records', record.toMap());
+  }
+
+  Future<void> updateKidney(KidneyRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'kidney_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
   }
 
   Future<void> deleteKidney(int id) async {
@@ -435,6 +555,24 @@ class DatabaseHelper {
     );
   }
 
+  Future<void> refillMedicationStock(int id, int addAmount) async {
+    if (addAmount <= 0) return;
+    final db = await database;
+    final rows = await db.query(
+      'medication_schedules',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (rows.isEmpty) return;
+    final current = (rows.first['stock_count'] as num?)?.toInt() ?? 0;
+    await db.update(
+      'medication_schedules',
+      {'stock_count': current + addAmount},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> deleteMedicationSchedule(int id) async {
     final db = await database;
     await db.delete('medication_schedules', where: 'id = ?', whereArgs: [id]);
@@ -452,35 +590,86 @@ class DatabaseHelper {
     return rows.map(MedicationLog.fromMap).toList();
   }
 
-  Future<void> toggleMedicationTaken({
+  Future<({bool taken, int? remainingStock, bool isLowStock})>
+      toggleMedicationTaken({
     required MedicationSchedule schedule,
     required String scheduledTime,
     required String dateKey,
   }) async {
     final db = await database;
-    final existing = await db.query(
-      'medication_logs',
-      where: 'schedule_id = ? AND scheduled_time = ? AND date_key = ?',
-      whereArgs: [schedule.id, scheduledTime, dateKey],
-    );
-    if (existing.isNotEmpty) {
-      await db.delete(
+    late bool nowTaken;
+    int? remainingStock;
+    bool isLowStock = false;
+
+    await db.transaction((txn) async {
+      final existing = await txn.query(
         'medication_logs',
+        where: 'schedule_id = ? AND scheduled_time = ? AND date_key = ?',
+        whereArgs: [schedule.id, scheduledTime, dateKey],
+      );
+      final schedRows = await txn.query(
+        'medication_schedules',
         where: 'id = ?',
-        whereArgs: [existing.first['id']],
+        whereArgs: [schedule.id],
       );
-    } else {
-      await db.insert(
-        'medication_logs',
-        MedicationLog(
-          scheduleId: schedule.id!,
-          medicationName: schedule.name,
-          scheduledTime: scheduledTime,
-          dateKey: dateKey,
-          takenAt: DateTime.now(),
-        ).toMap(),
-      );
-    }
+      final currentStock = schedRows.isNotEmpty
+          ? (schedRows.first['stock_count'] as num?)?.toInt()
+          : schedule.stockCount;
+      final dose = schedRows.isNotEmpty
+          ? ((schedRows.first['dose_per_intake'] as num?)?.toInt() ?? 1)
+          : schedule.dosePerIntake;
+      final threshold = schedRows.isNotEmpty
+          ? ((schedRows.first['low_stock_threshold'] as num?)?.toInt() ?? 5)
+          : schedule.lowStockThreshold;
+
+      if (existing.isNotEmpty) {
+        await txn.delete(
+          'medication_logs',
+          where: 'id = ?',
+          whereArgs: [existing.first['id']],
+        );
+        nowTaken = false;
+        if (currentStock != null) {
+          remainingStock = currentStock + dose;
+          await txn.update(
+            'medication_schedules',
+            {'stock_count': remainingStock},
+            where: 'id = ?',
+            whereArgs: [schedule.id],
+          );
+          isLowStock = remainingStock! <= threshold;
+        }
+      } else {
+        await txn.insert(
+          'medication_logs',
+          MedicationLog(
+            scheduleId: schedule.id!,
+            medicationName: schedule.name,
+            scheduledTime: scheduledTime,
+            dateKey: dateKey,
+            takenAt: DateTime.now(),
+          ).toMap(),
+        );
+        nowTaken = true;
+        if (currentStock != null) {
+          final next = currentStock - dose;
+          remainingStock = next < 0 ? 0 : next;
+          await txn.update(
+            'medication_schedules',
+            {'stock_count': remainingStock},
+            where: 'id = ?',
+            whereArgs: [schedule.id],
+          );
+          isLowStock = remainingStock! <= threshold;
+        }
+      }
+    });
+
+    return (
+      taken: nowTaken,
+      remainingStock: remainingStock,
+      isLowStock: isLowStock,
+    );
   }
 
   // --- Profile Stats ---
@@ -531,7 +720,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 7,
+      'schema_version': 8,
       'exported_at': DateTime.now().toIso8601String(),
       'user_profile': await db.query('user_profile'),
       'card_settings': await db.query('card_settings'),
@@ -552,14 +741,43 @@ class DatabaseHelper {
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
-  Future<int> importBackupMap(Map<String, dynamic> data) async {
+  String _numKey(Object? v) {
+    if (v == null) return '-';
+    if (v is num) return v.toDouble().toStringAsFixed(2);
+    return v.toString();
+  }
+
+  String _metricDedupKey(String table, Map<String, dynamic> r) {
+    final ts = r['recorded_at']?.toString() ?? '0';
+    return switch (table) {
+      'bmi_records' =>
+        '$ts|${_numKey(r['weight_kg'])}|${_numKey(r['height_cm'])}',
+      'blood_pressure_records' =>
+        '$ts|${r['systolic']}|${r['diastolic']}|${r['heart_rate'] ?? '-'}',
+      'blood_sugar_records' =>
+        '$ts|${_numKey(r['value_mg_dl'])}|${r['sugar_type'] ?? 'sewaktu'}',
+      'cholesterol_records' =>
+        '$ts|${_numKey(r['total_mg_dl'])}|${_numKey(r['ldl_mg_dl'])}|${_numKey(r['hdl_mg_dl'])}|${_numKey(r['triglycerides_mg_dl'])}',
+      'uric_acid_records' => '$ts|${_numKey(r['value_mg_dl'])}',
+      'liver_records' => '$ts|${_numKey(r['sgot'])}|${_numKey(r['sgpt'])}',
+      'kidney_records' =>
+        '$ts|${_numKey(r['ureum'])}|${_numKey(r['creatinine'])}',
+      _ => '$ts|${jsonEncode(r)}',
+    };
+  }
+
+  Future<RestoreResult> importBackupMap(
+    Map<String, dynamic> data, {
+    RestoreMode mode = RestoreMode.overwrite,
+  }) async {
     if (data['app'] != 'Catat Sehat') {
       throw const FormatException('File bukan cadangan resmi Catat Sehat.');
     }
 
     final db = await database;
     final currentProfile = await getProfile();
-    int restoredRecords = 0;
+    int addedRecords = 0;
+    int skippedDuplicates = 0;
 
     List<Map<String, dynamic>> rowsOf(String key) {
       final raw = data[key];
@@ -571,80 +789,116 @@ class DatabaseHelper {
     }
 
     await db.transaction((txn) async {
-      // Restore user_profile safely via model normalization
       final profileRows = rowsOf('user_profile');
-      if (profileRows.isNotEmpty) {
-        var imported = UserProfile.fromMap(profileRows.first);
-        // Preserve local photo if imported photo path does not exist on this device
-        final importedPhoto = imported.photoPath;
-        final hasImportedPhoto =
-            importedPhoto != null && File(importedPhoto).existsSync();
-        if (!hasImportedPhoto) {
-          imported = imported.copyWith(
-            photoPath: currentProfile.photoPath,
-            clearPhoto: currentProfile.photoPath == null,
+      if (mode == RestoreMode.overwrite) {
+        if (profileRows.isNotEmpty) {
+          var imported = UserProfile.fromMap(profileRows.first);
+          final importedPhoto = imported.photoPath;
+          final hasImportedPhoto =
+              importedPhoto != null && File(importedPhoto).existsSync();
+          if (!hasImportedPhoto) {
+            imported = imported.copyWith(
+              photoPath: currentProfile.photoPath,
+              clearPhoto: currentProfile.photoPath == null,
+            );
+          }
+          await txn.insert(
+            'user_profile',
+            imported.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
-        await txn.insert(
-          'user_profile',
-          imported.toMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
 
-      // Restore card settings if present
-      final cardRows = rowsOf('card_settings');
-      if (cardRows.isNotEmpty) {
-        await txn.delete('card_settings');
-        for (final row in cardRows) {
-          final key = row['card_key'] as String?;
-          if (key != null && MetricCardType.fromKey(key) != null) {
-            await txn.insert('card_settings', {
-              'card_key': key,
-              'visible': row['visible'] ?? 1,
-              'sort_order': row['sort_order'] ?? 0,
-            });
+        final cardRows = rowsOf('card_settings');
+        if (cardRows.isNotEmpty) {
+          await txn.delete('card_settings');
+          for (final row in cardRows) {
+            final key = row['card_key'] as String?;
+            if (key != null && MetricCardType.fromKey(key) != null) {
+              await txn.insert('card_settings', {
+                'card_key': key,
+                'visible': row['visible'] ?? 1,
+                'sort_order': row['sort_order'] ?? 0,
+              });
+            }
+          }
+        }
+      } else {
+        // Merge mode: preserve local profile & settings; adopt imported name only if still default
+        if (profileRows.isNotEmpty &&
+            currentProfile.name.trim().toLowerCase() == 'pengguna') {
+          final imported = UserProfile.fromMap(profileRows.first);
+          if (imported.name.trim().toLowerCase() != 'pengguna') {
+            await txn.insert(
+              'user_profile',
+              currentProfile.copyWith(name: imported.name).toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
           }
         }
       }
 
-      Future<void> replaceTable(
+      Future<void> importMetricTable(
         String table,
-        List<String> allowedColumns, {
-        bool countAsMetric = false,
-      }) async {
+        List<String> allowedColumns,
+      ) async {
         final rows = rowsOf(table);
-        await txn.delete(table);
+        if (mode == RestoreMode.overwrite) {
+          await txn.delete(table);
+          for (final row in rows) {
+            final sanitized = <String, dynamic>{};
+            for (final col in allowedColumns) {
+              if (row.containsKey(col)) {
+                sanitized[col] = row[col];
+              }
+            }
+            if (sanitized.isNotEmpty) {
+              await txn.insert(table, sanitized);
+              addedRecords++;
+            }
+          }
+          return;
+        }
+
+        // Merge mode with deterministic deduplication
+        final existingRows = await txn.query(table);
+        final seenKeys = existingRows
+            .map((r) => _metricDedupKey(table, r))
+            .toSet();
+
         for (final row in rows) {
           final sanitized = <String, dynamic>{};
           for (final col in allowedColumns) {
+            if (col == 'id') continue; // let SQLite assign fresh ID on merge
             if (row.containsKey(col)) {
               sanitized[col] = row[col];
             }
           }
-          if (sanitized.isNotEmpty) {
-            await txn.insert(table, sanitized);
-            if (countAsMetric) restoredRecords++;
+          if (sanitized.isEmpty) continue;
+          final key = _metricDedupKey(table, sanitized);
+          if (seenKeys.contains(key)) {
+            skippedDuplicates++;
+            continue;
           }
+          seenKeys.add(key);
+          await txn.insert(table, sanitized);
+          addedRecords++;
         }
       }
 
-      await replaceTable(
+      await importMetricTable(
         'bmi_records',
         ['id', 'height_cm', 'weight_kg', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'blood_pressure_records',
         ['id', 'systolic', 'diastolic', 'heart_rate', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'blood_sugar_records',
         ['id', 'value_mg_dl', 'sugar_type', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'cholesterol_records',
         [
           'id',
@@ -655,51 +909,127 @@ class DatabaseHelper {
           'recorded_at',
           'notes',
         ],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'uric_acid_records',
         ['id', 'value_mg_dl', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'liver_records',
         ['id', 'sgot', 'sgpt', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
+      await importMetricTable(
         'kidney_records',
         ['id', 'ureum', 'creatinine', 'recorded_at', 'notes'],
-        countAsMetric: true,
       );
-      await replaceTable(
-        'medication_schedules',
-        [
-          'id',
-          'name',
-          'dosage',
-          'form',
-          'rule',
-          'times_csv',
-          'notes',
-          'active',
-          'created_at',
-        ],
-      );
-      await replaceTable(
-        'medication_logs',
-        [
-          'id',
-          'schedule_id',
-          'medication_name',
-          'scheduled_time',
-          'date_key',
-          'taken_at',
-        ],
-      );
+
+      const medScheduleCols = [
+        'id',
+        'name',
+        'dosage',
+        'form',
+        'rule',
+        'times_csv',
+        'notes',
+        'active',
+        'stock_count',
+        'dose_per_intake',
+        'low_stock_threshold',
+        'created_at',
+      ];
+      const medLogCols = [
+        'id',
+        'schedule_id',
+        'medication_name',
+        'scheduled_time',
+        'date_key',
+        'taken_at',
+      ];
+
+      final medRows = rowsOf('medication_schedules');
+      final logRows = rowsOf('medication_logs');
+
+      if (mode == RestoreMode.overwrite) {
+        await txn.delete('medication_schedules');
+        for (final row in medRows) {
+          final sanitized = <String, dynamic>{};
+          for (final col in medScheduleCols) {
+            if (row.containsKey(col)) sanitized[col] = row[col];
+          }
+          if (sanitized.isNotEmpty) {
+            await txn.insert('medication_schedules', sanitized);
+          }
+        }
+        await txn.delete('medication_logs');
+        for (final row in logRows) {
+          final sanitized = <String, dynamic>{};
+          for (final col in medLogCols) {
+            if (row.containsKey(col)) sanitized[col] = row[col];
+          }
+          if (sanitized.isNotEmpty) {
+            await txn.insert('medication_logs', sanitized);
+          }
+        }
+      } else {
+        // Merge medication schedules & remap schedule_id for logs
+        final existingMeds = await txn.query('medication_schedules');
+        String schedKey(Map<String, dynamic> r) =>
+            '${(r['name'] ?? '').toString().trim().toLowerCase()}|${(r['dosage'] ?? '').toString().trim().toLowerCase()}|${(r['times_csv'] ?? '').toString().trim()}';
+
+        final keyToLocalId = <String, int>{};
+        for (final m in existingMeds) {
+          final id = m['id'] as int?;
+          if (id != null) keyToLocalId[schedKey(m)] = id;
+        }
+
+        final oldToNewSchedId = <int, int>{};
+        for (final row in medRows) {
+          final oldId = (row['id'] as num?)?.toInt();
+          final k = schedKey(row);
+          if (keyToLocalId.containsKey(k)) {
+            if (oldId != null) oldToNewSchedId[oldId] = keyToLocalId[k]!;
+            continue;
+          }
+          final sanitized = <String, dynamic>{};
+          for (final col in medScheduleCols) {
+            if (col == 'id') continue;
+            if (row.containsKey(col)) sanitized[col] = row[col];
+          }
+          if (sanitized.isEmpty) continue;
+          final newId = await txn.insert('medication_schedules', sanitized);
+          keyToLocalId[k] = newId;
+          if (oldId != null) oldToNewSchedId[oldId] = newId;
+        }
+
+        final existingLogs = await txn.query('medication_logs');
+        final seenLogs = existingLogs
+            .map((l) =>
+                '${l['schedule_id']}|${l['scheduled_time']}|${l['date_key']}')
+            .toSet();
+        for (final row in logRows) {
+          final oldSchedId = (row['schedule_id'] as num?)?.toInt();
+          if (oldSchedId == null) continue;
+          final mappedId = oldToNewSchedId[oldSchedId];
+          if (mappedId == null) continue;
+          final lk = '$mappedId|${row['scheduled_time']}|${row['date_key']}';
+          if (seenLogs.contains(lk)) continue;
+          seenLogs.add(lk);
+          await txn.insert('medication_logs', {
+            'schedule_id': mappedId,
+            'medication_name': row['medication_name'] ?? '',
+            'scheduled_time': row['scheduled_time'] ?? '',
+            'date_key': row['date_key'] ?? '',
+            'taken_at': row['taken_at'] ?? DateTime.now().millisecondsSinceEpoch,
+          });
+        }
+      }
     });
 
-    return restoredRecords;
+    return RestoreResult(
+      addedRecords: addedRecords,
+      skippedDuplicates: skippedDuplicates,
+      mode: mode,
+    );
   }
 
   Future<String> saveBackupFile() async {

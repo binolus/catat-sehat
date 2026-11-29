@@ -38,19 +38,20 @@ class _CustomizeCardsScreenState extends State<CustomizeCardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Scaffold(
-      backgroundColor: AppColors.bgBottom,
+      backgroundColor: cs.bgBottom,
       appBar: AppBar(
         title: const Text('Atur Status Kesehatan'),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 14, 18, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
             child: Text(
               'Aktifkan kartu yang ingin tampil di beranda dan tahan ikon garis untuk mengubah urutan.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, color: cs.textSecondary),
             ),
           ),
           Expanded(
@@ -69,21 +70,22 @@ class _CustomizeCardsScreenState extends State<CustomizeCardsScreen> {
                   key: ValueKey(item.type.key),
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: cs.cardBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: cs.border, width: cs.borderWidth),
                   ),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                      backgroundColor: cs.primary.withValues(alpha: 0.14),
                       child: Icon(_iconFor(item.type),
-                          color: AppColors.primary, size: 20),
+                          color: cs.primary, size: 20),
                     ),
                     title: Text(
                       item.type.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14.5,
+                        color: cs.textPrimary,
                       ),
                     ),
                     trailing: Row(
@@ -99,10 +101,10 @@ class _CustomizeCardsScreenState extends State<CustomizeCardsScreen> {
                         ),
                         ReorderableDragStartListener(
                           index: i,
-                          child: const Padding(
-                            padding: EdgeInsets.only(left: 4),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 4),
                             child: Icon(Icons.drag_handle_rounded,
-                                color: AppColors.textMuted),
+                                color: cs.textMuted),
                           ),
                         ),
                       ],

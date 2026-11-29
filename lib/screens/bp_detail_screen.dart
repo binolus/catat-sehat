@@ -23,6 +23,9 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
   late BpStandard _standard;
   ChartRange _range = ChartRange.year;
   int _chartTab = 0; // 0 = Tekanan Darah, 1 = Detak Jantung
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  HistoryStatusFilter _statusFilter = HistoryStatusFilter.all;
   bool _loading = true;
 
   @override
@@ -30,6 +33,12 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
     super.initState();
     _standard = widget.initialStandard;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -107,161 +116,239 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
     );
   }
 
-  Future<void> _openAddForm() async {
-    final sysCtrl = TextEditingController();
-    final diaCtrl = TextEditingController();
-    final hrCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
+  Future<bool> _openForm({BloodPressureRecord? editing}) async {
+    final sysCtrl = TextEditingController(
+      text: editing != null ? '${editing.systolic}' : '',
+    );
+    final diaCtrl = TextEditingController(
+      text: editing != null ? '${editing.diastolic}' : '',
+    );
+    final hrCtrl = TextEditingController(
+      text: editing?.heartRate != null ? '${editing!.heartRate}' : '',
+    );
+    final notesCtrl = TextEditingController(text: editing?.notes ?? '');
     final formKey = GlobalKey<FormState>();
-    DateTime selected = DateTime.now();
+    DateTime selected = editing?.recordedAt ?? DateTime.now();
+    final cs = context.cs;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: cs.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6DEE8),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Tambah Tekanan Darah & Detak Jantung',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: sysCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Sistolik (Atas)',
-                            suffixText: 'mmHg',
-                            hintText: '120',
-                          ),
-                          validator: (v) {
-                            final n = int.tryParse((v ?? '').trim());
-                            if (n == null || n < 50 || n > 280) return '50 – 280';
-                            return null;
-                          },
+        builder: (ctx, setModalState) {
+          final pcs = ctx.cs;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: pcs.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: diaCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Diastolik (Bawah)',
-                            suffixText: 'mmHg',
-                            hintText: '80',
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      editing == null
+                          ? 'Tambah Tekanan Darah & Detak Jantung'
+                          : 'Edit Tekanan Darah & Detak Jantung',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: pcs.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: sysCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Sistolik (Atas)',
+                              suffixText: 'mmHg',
+                              hintText: '120',
+                            ),
+                            validator: (v) {
+                              final n = int.tryParse((v ?? '').trim());
+                              if (n == null || n < 50 || n > 280) {
+                                return '50 – 280';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: (v) {
-                            final n = int.tryParse((v ?? '').trim());
-                            if (n == null || n < 30 || n > 180) return '30 – 180';
-                            return null;
-                          },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: diaCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Diastolik (Bawah)',
+                              suffixText: 'mmHg',
+                              hintText: '80',
+                            ),
+                            validator: (v) {
+                              final n = int.tryParse((v ?? '').trim());
+                              if (n == null || n < 30 || n > 180) {
+                                return '30 – 180';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: hrCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Detak Jantung / Nadi',
+                        suffixText: 'bpm',
+                        hintText: '72',
+                        prefixIcon: Icon(
+                          Icons.favorite_rounded,
+                          color: pcs.statusFg(AppColors.heartRed),
+                          size: 20,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: hrCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Detak Jantung / Nadi',
-                      suffixText: 'bpm',
-                      hintText: '72',
-                      prefixIcon: Icon(
-                        Icons.favorite_rounded,
-                        color: AppColors.heartRed,
-                        size: 20,
+                      validator: (v) {
+                        final trimmed = (v ?? '').trim();
+                        if (trimmed.isEmpty) return null;
+                        final n = int.tryParse(trimmed);
+                        if (n == null || n < 30 || n > 230) {
+                          return '30 – 230 bpm';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    DateTimePickerRow(
+                      selected: selected,
+                      onChanged: (dt) => setModalState(() => selected = dt),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        hintText: 'Mis. Lengan kiri, duduk tenang 5 menit',
                       ),
                     ),
-                    validator: (v) {
-                      final trimmed = (v ?? '').trim();
-                      if (trimmed.isEmpty) return null; // boleh dikosongkan
-                      final n = int.tryParse(trimmed);
-                      if (n == null || n < 30 || n > 230) return '30 – 230 bpm';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  DateTimePickerRow(
-                    selected: selected,
-                    onChanged: (dt) => setModalState(() => selected = dt),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      hintText: 'Mis. Lengan kiri, duduk tenang 5 menit',
+                    const SizedBox(height: 10),
+                    QuickNoteChips(
+                      controller: notesCtrl,
+                      tags: QuickNoteChips.bpTags,
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      final hrText = hrCtrl.text.trim();
-                      await DatabaseHelper.instance.insertBloodPressure(
-                        BloodPressureRecord(
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final hrText = hrCtrl.text.trim();
+                        final rec = BloodPressureRecord(
+                          id: editing?.id,
                           systolic: int.parse(sysCtrl.text.trim()),
                           diastolic: int.parse(diaCtrl.text.trim()),
                           heartRate: hrText.isEmpty ? null : int.parse(hrText),
                           recordedAt: selected,
-                          notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx, true);
-                    },
-                    child: const Text('Simpan Data'),
-                  ),
-                ],
+                          notes: notesCtrl.text.trim().isEmpty
+                              ? null
+                              : notesCtrl.text.trim(),
+                        );
+                        if (editing == null) {
+                          await DatabaseHelper.instance.insertBloodPressure(rec);
+                        } else {
+                          await DatabaseHelper.instance.updateBloodPressure(rec);
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: Text(
+                        editing == null ? 'Simpan Data' : 'Simpan Perubahan',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
-    if (saved == true) _load();
+    if (saved == true) {
+      await _load();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _openDetail(BloodPressureRecord r) async {
+    final st = HealthClassifier.classifyBloodPressure(
+        r.systolic, r.diastolic, _standard);
+    final hrSt = r.heartRate != null
+        ? HealthClassifier.classifyHeartRate(r.heartRate!)
+        : null;
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordDetailScreen(
+          metricTitle: 'Tekanan Darah & Detak Jantung',
+          recordedAt: r.recordedAt,
+          fields: [
+            RecordDetailField(
+              label: 'Tekanan Darah (Sistolik / Diastolik)',
+              value: '${r.systolic} / ${r.diastolic}',
+              unit: 'mmHg',
+              valueColor: st.color,
+            ),
+            if (r.heartRate != null)
+              RecordDetailField(
+                label: 'Detak Jantung (${hrSt?.label ?? ''})',
+                value: '${r.heartRate}',
+                unit: 'bpm',
+                valueColor: AppColors.heartRed,
+              ),
+          ],
+          status: st,
+          standardLabel: _standard.label,
+          notes: r.notes,
+          onEdit: () => _openForm(editing: r),
+          onDelete: () => _delete(r),
+        ),
+      ),
+    );
+    if (changed == true) _load();
   }
 
   Future<void> _delete(BloodPressureRecord rec) async {
     if (rec.id == null) return;
     await DatabaseHelper.instance.deleteBloodPressure(rec.id!);
-    _load();
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     final latest = _records.isNotEmpty ? _records.first : null;
     final status = latest != null
         ? HealthClassifier.classifyBloodPressure(
@@ -271,6 +358,7 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
         ? HealthClassifier.classifyHeartRate(latest!.heartRate!)
         : null;
     final bpNormMax = HealthClassifier.bpNormalMaxSystolic(_standard);
+    final heartCol = cs.statusFg(AppColors.heartRed);
 
     final bpPoints = _records
         .map(
@@ -296,20 +384,33 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
         )
         .toList();
 
+    final filteredRecords = _records.where((r) {
+      final st = HealthClassifier.classifyBloodPressure(
+          r.systolic, r.diastolic, _standard);
+      return matchesHistoryFilter(
+        query: _searchQuery,
+        statusFilter: _statusFilter,
+        status: st,
+        recordedAt: r.recordedAt,
+        notes: r.notes,
+        extraSearchText: '${r.systolic}/${r.diastolic} ${r.heartRate ?? ''}',
+      );
+    }).toList();
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: cs.pageBg,
       appBar: AppBar(
         title: const Text('Tekanan Darah'),
         actions: [
           IconButton(
             tooltip: 'Tambah Pencatatan',
-            onPressed: _openAddForm,
-            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
+            onPressed: () => _openForm(),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
           ),
         ],
       ),
@@ -328,10 +429,10 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cs.cardBg,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppTheme.cardShadow,
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
+                      boxShadow: cs.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,9 +442,9 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                           children: [
                             Text(
                               formatMonthYear(latest.recordedAt),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.textSecondary,
+                                color: cs.textSecondary,
                               ),
                             ),
                             if (latest.heartRate != null && hrStatus != null)
@@ -351,24 +452,25 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF1F2),
+                                  color: cs.statusBg(
+                                      heartCol, const Color(0xFFFFF1F2)),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.favorite_rounded,
                                       size: 14,
-                                      color: AppColors.heartRed,
+                                      color: heartCol,
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
                                       '${latest.heartRate} bpm',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.heartRed,
+                                        color: heartCol,
                                       ),
                                     ),
                                   ],
@@ -383,18 +485,18 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                           children: [
                             Text(
                               '${latest.systolic} / ${latest.diastolic}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                color: cs.textPrimary,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Text(
+                            Text(
                               'mmHg',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: AppColors.textSecondary,
+                                color: cs.textSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -407,7 +509,7 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: hrStatus.color,
+                              color: cs.statusFg(hrStatus.color),
                             ),
                           ),
                         ],
@@ -424,28 +526,32 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6F9FD),
+                      color: cs.surfaceAlt,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.favorite_border_rounded,
-                            size: 40, color: AppColors.primary),
+                        Icon(Icons.favorite_border_rounded,
+                            size: 40, color: cs.primary),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Belum ada catatan tekanan darah',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: cs.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Catat sistolik, diastolik, dan detak jantung (bpm).',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: cs.textSecondary),
                         ),
                         const SizedBox(height: 14),
                         FilledButton.icon(
-                          onPressed: _openAddForm,
+                          onPressed: () => _openForm(),
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('Tambah Pencatatan'),
                         ),
@@ -453,7 +559,6 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                     ),
                   ),
                 const SizedBox(height: 18),
-                // Sub-tabs: Tekanan Darah | Detak Jantung
                 Row(
                   children: [
                     _SubTab(
@@ -498,100 +603,141 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                     unit: 'bpm',
                   ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Riwayat Pencatatan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_records.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada riwayat.',
-                    style: TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: cs.textMuted),
                   )
-                else
-                  ..._records.map((r) {
-                    final st = HealthClassifier.classifyBloodPressure(
-                        r.systolic, r.diastolic, _standard);
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FBFD),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                else ...[
+                  HistorySearchBar(
+                    controller: _searchCtrl,
+                    statusFilter: _statusFilter,
+                    onQueryChanged: (q) => setState(() => _searchQuery = q),
+                    onFilterChanged: (f) => setState(() => _statusFilter = f),
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredRecords.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'Tidak ada catatan yang cocok dengan pencarian/filter.',
+                        style: TextStyle(color: cs.textMuted, fontSize: 13),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                    )
+                  else
+                    ...filteredRecords.map((r) {
+                      final st = HealthClassifier.classifyBloodPressure(
+                          r.systolic, r.diastolic, _standard);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          onTap: () => _openDetail(r),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceAlt,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: cs.border,
+                                width: cs.borderWidth,
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${r.systolic}/${r.diastolic} mmHg',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 10,
+                                        children: [
+                                          Text(
+                                            '${r.systolic}/${r.diastolic} mmHg',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 15,
+                                              color: cs.textPrimary,
+                                            ),
+                                          ),
+                                          if (r.heartRate != null)
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.favorite_rounded,
+                                                  size: 13,
+                                                  color: heartCol,
+                                                ),
+                                                const SizedBox(width: 3),
+                                                Text(
+                                                  '${r.heartRate} bpm',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13,
+                                                    color: heartCol,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                        ],
                                       ),
-                                    ),
-                                    if (r.heartRate != null) ...[
-                                      const SizedBox(width: 10),
-                                      const Icon(
-                                        Icons.favorite_rounded,
-                                        size: 13,
-                                        color: AppColors.heartRed,
-                                      ),
-                                      const SizedBox(width: 3),
+                                      const SizedBox(height: 3),
                                       Text(
-                                        '${r.heartRate} bpm',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                          color: AppColors.heartRed,
+                                        formatDateTime(r.recordedAt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cs.textSecondary,
                                         ),
                                       ),
+                                      if (r.notes != null &&
+                                          r.notes!.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          r.notes!,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: cs.textMuted,
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatDateTime(r.recordedAt),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
                                   ),
                                 ),
-                                if (r.notes != null && r.notes!.isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    r.notes!,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+                                const SizedBox(width: 8),
+                                StatusPill(status: st, fontSize: 11.5),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: cs.textMuted),
                               ],
                             ),
                           ),
-                          StatusPill(status: st, fontSize: 11.5),
-                          IconButton(
-                            onPressed: () => _delete(r),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                        ),
+                      );
+                    }),
+                ],
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
-            onPressed: _openAddForm,
+            onPressed: () => _openForm(),
             child: const Text('Tambah Data Baru'),
           ),
         ),
@@ -613,6 +759,7 @@ class _SubTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -621,7 +768,7 @@ class _SubTab extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: active ? AppColors.primary : AppColors.border,
+                color: active ? cs.primary : cs.border,
                 width: active ? 2.5 : 1,
               ),
             ),
@@ -632,7 +779,7 @@ class _SubTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? AppColors.primary : AppColors.textSecondary,
+              color: active ? cs.primary : cs.textSecondary,
             ),
           ),
         ),

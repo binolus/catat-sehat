@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
   await DatabaseHelper.instance.database;
   await NotificationService.instance.init();
   final profile = await DatabaseHelper.instance.getProfile();
+  AppSettingsController.instance.applyProfile(profile);
   runApp(CatatSehatApp(initialLocked: profile.appLockEnabled));
 }
 
@@ -24,14 +26,34 @@ class CatatSehatApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Catat Sehat',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: AppLockGate(
-        initialLocked: initialLocked,
-        child: const DashboardScreen(),
-      ),
+    final settings = AppSettingsController.instance;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Catat Sehat',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(highContrast: settings.highContrastEnabled),
+          darkTheme: AppTheme.dark(highContrast: settings.highContrastEnabled),
+          themeMode: settings.flutterThemeMode,
+          builder: (context, child) {
+            if (!settings.largeTextEnabled || child == null) {
+              return child ?? const SizedBox.shrink();
+            }
+            final mq = MediaQuery.of(context);
+            final current = mq.textScaler.scale(1.0);
+            final boosted = math.max(current, 1.22).clamp(1.0, 1.42);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(boosted)),
+              child: child,
+            );
+          },
+          home: AppLockGate(
+            initialLocked: initialLocked,
+            child: const DashboardScreen(),
+          ),
+        );
+      },
     );
   }
 }
@@ -116,9 +138,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!_locked) return widget.child;
+    final cs = context.cs;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBottom,
+      backgroundColor: cs.bgBottom,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -130,31 +153,31 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   width: 78,
                   height: 78,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: cs.primary.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lock_outline_rounded,
                     size: 38,
-                    color: AppColors.primary,
+                    color: cs.primary,
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'Catat Sehat Terkunci',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: cs.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Gunakan sidik jari, wajah, atau PIN perangkat untuk membuka catatan kesehatan Anda.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.textSecondary,
+                    color: cs.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 22),

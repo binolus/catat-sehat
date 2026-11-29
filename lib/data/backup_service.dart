@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
+import '../models/health_models.dart';
+import '../theme/app_theme.dart';
 import 'database_helper.dart';
 import 'notification_service.dart';
 
@@ -213,19 +215,25 @@ class BackupService {
     return (fileName: picked.name, bytes: bytes);
   }
 
-  /// Decodes backup bytes and restores SQLite + medication notifications.
-  static Future<int> restoreFromBytes(
+  /// Decodes backup bytes and restores SQLite (merge or overwrite) + medication notifications.
+  static Future<RestoreResult> restoreFromBytes(
     Uint8List bytes, {
     String? password,
+    RestoreMode mode = RestoreMode.merge,
   }) async {
     final decoded = await CatatSehatBackupCodec.decode(
       bytes,
       password: password,
     );
-    final count = await DatabaseHelper.instance.importBackupMap(decoded);
+    final result = await DatabaseHelper.instance.importBackupMap(
+      decoded,
+      mode: mode,
+    );
+    final profile = await DatabaseHelper.instance.getProfile();
+    AppSettingsController.instance.applyProfile(profile);
     // Re-sync local notifications for restored medication schedules
     final schedules = await DatabaseHelper.instance.getMedicationSchedules();
     await NotificationService.instance.syncMedicationNotifications(schedules);
-    return count;
+    return result;
   }
 }

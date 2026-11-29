@@ -15,11 +15,17 @@ class BmiGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return SizedBox(
       width: size,
       height: size * 0.62,
       child: CustomPaint(
-        painter: _BmiGaugePainter(position: position.clamp(0.02, 0.98)),
+        painter: _BmiGaugePainter(
+          position: position.clamp(0.02, 0.98),
+          needleColor: cs.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF4B5563),
+          hubColor: cs.isDark ? const Color(0xFFF8FAFC) : const Color(0xFF374151),
+          centerBgColor: cs.surfaceAlt,
+        ),
       ),
     );
   }
@@ -27,8 +33,16 @@ class BmiGauge extends StatelessWidget {
 
 class _BmiGaugePainter extends CustomPainter {
   final double position;
+  final Color needleColor;
+  final Color hubColor;
+  final Color centerBgColor;
 
-  _BmiGaugePainter({required this.position});
+  _BmiGaugePainter({
+    required this.position,
+    required this.needleColor,
+    required this.hubColor,
+    required this.centerBgColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -58,7 +72,6 @@ class _BmiGaugePainter extends CustomPainter {
       canvas.drawArc(rect, startAngle, segSweep, false, paint);
     }
 
-    // Subtle soft scale icon backdrop in center
     final iconBg = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: Offset(center.dx, center.dy - radius * 0.36),
@@ -69,10 +82,9 @@ class _BmiGaugePainter extends CustomPainter {
     );
     canvas.drawRRect(
       iconBg,
-      Paint()..color = const Color(0xFFEAF2FA),
+      Paint()..color = centerBgColor,
     );
 
-    // Needle pointing from center toward arc
     final needleAngle = math.pi + position * math.pi;
     final needleLen = radius * 0.78;
     final tip = Offset(
@@ -100,18 +112,19 @@ class _BmiGaugePainter extends CustomPainter {
     canvas.drawPath(
       needlePath,
       Paint()
-        ..color = const Color(0xFF4B5563)
+        ..color = needleColor
         ..style = PaintingStyle.fill,
     );
 
     canvas.drawCircle(
       center,
       baseHalf * 1.25,
-      Paint()..color = const Color(0xFF374151),
+      Paint()..color = hubColor,
     );
   }
 
   @override
   bool shouldRepaint(covariant _BmiGaugePainter oldDelegate) =>
-      oldDelegate.position != position;
+      oldDelegate.position != position ||
+      oldDelegate.needleColor != needleColor;
 }

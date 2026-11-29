@@ -43,6 +43,7 @@ class StatusRangeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.cs;
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -50,6 +51,7 @@ class StatusRangeBar extends StatelessWidget {
         painter: _RangeBarPainter(
           segmentColors: segmentColors,
           position: position.clamp(0.03, 0.97),
+          caretColor: cs.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF4B5563),
         ),
       ),
     );
@@ -59,10 +61,12 @@ class StatusRangeBar extends StatelessWidget {
 class _RangeBarPainter extends CustomPainter {
   final List<Color> segmentColors;
   final double position;
+  final Color caretColor;
 
   _RangeBarPainter({
     required this.segmentColors,
     required this.position,
+    required this.caretColor,
   });
 
   @override
@@ -87,7 +91,6 @@ class _RangeBarPainter extends CustomPainter {
       canvas.drawRRect(rrect, Paint()..color = segmentColors[i]);
     }
 
-    // Downward caret triangle pointer
     final markerX = position * size.width;
     const caretW = 10.0;
     const caretH = 6.5;
@@ -102,12 +105,14 @@ class _RangeBarPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = const Color(0xFF4B5563)
+        ..color = caretColor
         ..style = PaintingStyle.fill,
     );
   }
 
   @override
   bool shouldRepaint(covariant _RangeBarPainter oldDelegate) =>
-      oldDelegate.position != position || oldDelegate.segmentColors != segmentColors;
+      oldDelegate.position != position ||
+      oldDelegate.segmentColors != segmentColors ||
+      oldDelegate.caretColor != caretColor;
 }
