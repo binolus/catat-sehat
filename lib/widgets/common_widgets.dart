@@ -749,9 +749,10 @@ class RecordDetailScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: 6,
+                        runSpacing: 2,
                         children: [
                           Text(
                             f.value,
@@ -763,17 +764,18 @@ class RecordDetailScreen extends StatelessWidget {
                                   : cs.textPrimary,
                             ),
                           ),
-                          if (f.unit != null && f.unit!.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              f.unit!,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: cs.textSecondary,
+                          if (f.unit != null && f.unit!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                f.unit!,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.textSecondary,
+                                ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                     ],
@@ -800,15 +802,17 @@ class RecordDetailScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Status Kesehatan',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: statusFg.withValues(alpha: 0.9),
+                    Expanded(
+                      child: Text(
+                        'Status Kesehatan',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: statusFg.withValues(alpha: 0.9),
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     StatusPill(status: status, fontSize: 12.5),
                   ],
                 ),
@@ -878,33 +882,64 @@ class RecordDetailScreen extends StatelessWidget {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
           child: Row(
             children: [
               Expanded(
+                flex: 4,
                 child: OutlinedButton.icon(
                   onPressed: () => _handleDelete(context),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size.fromHeight(50),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     foregroundColor: cs.statusFg(AppColors.highRed),
+                    backgroundColor: cs.statusBg(
+                      cs.statusFg(AppColors.highRed),
+                      const Color(0xFFFFF5F5),
+                    ),
                     side: BorderSide(
-                      color: cs.statusFg(AppColors.highRed).withValues(alpha: 0.5),
+                      color: cs
+                          .statusFg(AppColors.highRed)
+                          .withValues(alpha: cs.isHighContrast ? 0.9 : 0.45),
+                      width: cs.borderWidth,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                  label: const Text('Hapus'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Hapus',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                flex: 2,
+                flex: 6,
                 child: FilledButton.icon(
                   onPressed: () => _handleEdit(context),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   icon: const Icon(Icons.edit_outlined, size: 19),
-                  label: const Text('Edit Catatan'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Edit Catatan',
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
                 ),
               ),
             ],

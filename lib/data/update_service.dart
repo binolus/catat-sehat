@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/release_notes_view.dart';
 
 class UpdateException implements Exception {
   final String message;
@@ -43,10 +44,24 @@ class UpdateInfo {
   });
 }
 
+class _ActiveAndroidDownload {
+  final int downloadId;
+  final String version;
+  final String filePath;
+
+  const _ActiveAndroidDownload({
+    required this.downloadId,
+    required this.version,
+    required this.filePath,
+  });
+}
+
 class UpdateService {
   static const String githubRepo = 'binolus/catat-sehat';
   static const String _channelName = 'id.catatsehat/updater';
   static const MethodChannel _channel = MethodChannel(_channelName);
+
+  static _ActiveAndroidDownload? _activeDownload;
 
   /// Parses semantic version strings like "v1.2.3", "1.2.3+4", "1.2.3-beta.1".
   static List<int> _parseVersionParts(String raw) {
@@ -74,7 +89,7 @@ class UpdateService {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '1.0.0';
+      return '1.1.3';
     }
   }
 
@@ -172,10 +187,11 @@ class UpdateService {
     }
   }
 
-  /// Downloads the APK to temp cache directory with progress (0.0 .. 1.0).
+  /// Downloads APK using Android system DownloadManager (survives background/Home)
+  /// or HttpClient fallback on desktop.
   static Future<String> downloadApk(
     UpdateInfo info, {
-    void Function(double progress)? onProgress,
+    void Function(double progress, String statusText)? onProgress,
   }) async {
     final url = info.apkDownloadUrl;
     if (url == null || url.isEmpty) {
@@ -184,6 +200,139 @@ class UpdateService {
       );
     }
 
+    if (Platform.isAndroid) {
+      return _downloadViaAndroidManager(info, onProgress: onProgress);
+    }
+    return _downloadViaHttpClient(info, onProgress: onProgress);
+  }
+
+  static Future<String> _downloadViaAndroidManager(
+    UpdateInfo info, {
+    void Function(double progress, String statusText)? onProgress,
+  }) async {
+    final safeVer = info.latestVersion.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
+    final fileName = 'catat_sehat_$safeVer.apk';
+
+    // Reuse an already-running or already-finished download for the same version
+    _ActiveAndroidDownload? current = _activeDownload;
+    if (current != null && current.version == info.latestVersion) {
+      try {
+        final st = await _channel.invokeMapMethod<String, dynamic>(
+          'getDownloadStatus',
+          {'downloadId': current.downloadId},
+        );
+        final state = st?['status'] as String? ?? 'unknown';
+        if (state == 'successful' && File(current.filePath).existsSync()) {
+          onProgress?.call(1.0, 'Unduhan selesai. Membuka installer...');
+          return current.filePath;
+        }
+        if (state != 'pending' && state != 'running' && state != 'paused') {
+          _activeDownload = null;
+          current = null;
+        }
+      } catch (_) {
+        _activeDownload = null;
+        current = null;
+      }
+    }
+
+    if (current == null) {
+      try {
+        final started = await _channel.invokeMapMethod<String, dynamic>(
+          'startDownload',
+          {
+            'url': info.apkDownloadUrl,
+            'fileName': fileName,
+            'title': 'Catat Sehat v${info.latestVersion}',
+            'description': 'Mengunduh pembaruan aplikasi...',
+          },
+        );
+        final dlId = (started?['downloadId'] as num?)?.toInt();
+        final dlPath = started?['filePath'] as String?;
+        if (dlId == null || dlId <= 0 || dlPath == null || dlPath.isEmpty) {
+          throw const UpdateException('Gagal memulai layanan unduhan Android.');
+        }
+        current = _ActiveAndroidDownload(
+          downloadId: dlId,
+          version: info.latestVersion,
+          filePath: dlPath,
+        );
+        _activeDownload = current;
+      } on PlatformException catch (e) {
+        throw UpdateException(
+          e.message ?? 'Gagal memulai unduhan di latar belakang.',
+        );
+      }
+    }
+
+    final expectedTotal = info.apkSizeBytes ?? 0;
+
+    while (true) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      Map<String, dynamic>? st;
+      try {
+        st = await _channel.invokeMapMethod<String, dynamic>(
+          'getDownloadStatus',
+          {'downloadId': current.downloadId},
+        );
+      } on PlatformException catch (e) {
+        throw UpdateException(e.message ?? 'Gagal memeriksa status unduhan.');
+      }
+
+      final status = st?['status'] as String? ?? 'unknown';
+      final downloaded = (st?['downloadedBytes'] as num?)?.toInt() ?? 0;
+      final reportedTotal = (st?['totalBytes'] as num?)?.toInt() ?? 0;
+      final total = reportedTotal > 0 ? reportedTotal : expectedTotal;
+      final ratio = total > 0 ? (downloaded / total).clamp(0.0, 1.0) : 0.0;
+
+      if (status == 'successful') {
+        onProgress?.call(1.0, 'Unduhan selesai. Membuka installer...');
+        if (!File(current.filePath).existsSync()) {
+          _activeDownload = null;
+          throw const UpdateException(
+            'File APK selesai diunduh tetapi tidak ditemukan. Coba unduh ulang.',
+          );
+        }
+        return current.filePath;
+      }
+
+      if (status == 'failed') {
+        _activeDownload = null;
+        throw const UpdateException(
+          'Unduhan APK gagal. Periksa koneksi internet lalu coba lagi.',
+        );
+      }
+
+      if (status == 'unknown') {
+        _activeDownload = null;
+        throw const UpdateException('Unduhan dibatalkan oleh sistem.');
+      }
+
+      if (status == 'paused') {
+        onProgress?.call(
+          ratio,
+          'Unduhan dijeda — menunggu koneksi stabil... ${(ratio * 100).round()}%',
+        );
+      } else if (status == 'pending') {
+        onProgress?.call(0.0, 'Menyiapkan unduhan di latar belakang...');
+      } else {
+        final pct = (ratio * 100).round();
+        final dlStr = formatBytes(downloaded);
+        final totStr = total > 0 ? ' / ${formatBytes(total)}' : '';
+        onProgress?.call(
+          ratio,
+          total > 0
+              ? 'Mengunduh APK... $pct% ($dlStr$totStr)'
+              : 'Mengunduh APK... $dlStr',
+        );
+      }
+    }
+  }
+
+  static Future<String> _downloadViaHttpClient(
+    UpdateInfo info, {
+    void Function(double progress, String statusText)? onProgress,
+  }) async {
     final cacheDir = await getTemporaryDirectory();
     final safeVer = info.latestVersion.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
     final targetPath = p.join(cacheDir.path, 'catat_sehat_$safeVer.apk');
@@ -194,7 +343,7 @@ class UpdateService {
 
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
-      final req = await client.getUrl(Uri.parse(url));
+      final req = await client.getUrl(Uri.parse(info.apkDownloadUrl!));
       req.headers.set('User-Agent', 'CatatSehat/${info.currentVersion}');
       final res = await req.close();
       if (res.statusCode != 200) {
@@ -211,7 +360,8 @@ class UpdateService {
         sink.add(chunk);
         received += chunk.length;
         if (total > 0 && onProgress != null) {
-          onProgress((received / total).clamp(0.0, 1.0));
+          final ratio = (received / total).clamp(0.0, 1.0);
+          onProgress(ratio, 'Mengunduh APK... ${(ratio * 100).round()}%');
         }
       }
       await sink.flush();
@@ -226,6 +376,10 @@ class UpdateService {
     } finally {
       client.close(force: true);
     }
+  }
+
+  static bool hasOngoingDownloadFor(String version) {
+    return _activeDownload != null && _activeDownload!.version == version;
   }
 
   /// Launches the Android system package installer via FileProvider.
@@ -249,7 +403,8 @@ class UpdateService {
   }
 }
 
-/// Interactive modal bottom sheet for reviewing changelog, downloading APK, and triggering install.
+/// Interactive modal bottom sheet for reviewing formatted release notes,
+/// downloading APK via Android DownloadManager, and triggering install.
 Future<void> showUpdateDialogSheet(
   BuildContext context,
   UpdateInfo info,
@@ -258,6 +413,7 @@ Future<void> showUpdateDialogSheet(
   bool downloading = false;
   String? statusText;
   String? errorText;
+  bool autoResumeTriggered = false;
 
   final cs = context.cs;
   await showModalBottomSheet<void>(
@@ -271,178 +427,211 @@ Future<void> showUpdateDialogSheet(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModalState) {
         final pcs = ctx.cs;
+
+        Future<void> startOrResumeDownload() async {
+          if (downloading) return;
+          setModalState(() {
+            downloading = true;
+            progress = 0;
+            errorText = null;
+            statusText = 'Menyiapkan unduhan...';
+          });
+          try {
+            final path = await UpdateService.downloadApk(
+              info,
+              onProgress: (p, msg) {
+                if (!ctx.mounted) return;
+                setModalState(() {
+                  progress = p;
+                  statusText = msg;
+                });
+              },
+            );
+            if (!ctx.mounted) return;
+            setModalState(() {
+              statusText = 'Membuka installer Android...';
+            });
+            await UpdateService.installApk(path);
+            if (ctx.mounted) Navigator.pop(ctx);
+          } on UpdateException catch (e) {
+            if (!ctx.mounted) return;
+            setModalState(() {
+              downloading = false;
+              errorText = e.message;
+            });
+          }
+        }
+
+        // If user closed & reopened sheet while DownloadManager is still running, attach automatically
+        if (!autoResumeTriggered &&
+            UpdateService.hasOngoingDownloadFor(info.latestVersion)) {
+          autoResumeTriggered = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (ctx.mounted) startOrResumeDownload();
+          });
+        }
+
         return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: pcs.dragHandle,
-                    borderRadius: BorderRadius.circular(2),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: pcs.dragHandle,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: pcs.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        Icons.system_update_rounded,
+                        color: pcs.primary,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pembaruan Tersedia',
+                            style: TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w800,
+                              color: pcs.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'v${info.currentVersion} → v${info.latestVersion}'
+                            '${info.apkSizeBytes != null ? ' • ${UpdateService.formatBytes(info.apkSizeBytes)}' : ''}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: pcs.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (info.releaseNotes.isNotEmpty)
                   Container(
-                    width: 44,
-                    height: 44,
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: pcs.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(13),
+                      color: pcs.surfaceAlt,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: pcs.border,
+                        width: pcs.borderWidth,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.system_update_rounded,
-                      color: pcs.primary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Pembaruan Tersedia',
-                          style: TextStyle(
-                            fontSize: 17.5,
-                            fontWeight: FontWeight.w800,
-                            color: pcs.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          'v${info.currentVersion} → v${info.latestVersion}'
-                          '${info.apkSizeBytes != null ? ' • ${UpdateService.formatBytes(info.apkSizeBytes)}' : ''}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: pcs.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (info.releaseNotes.isNotEmpty)
-                Container(
-                  constraints: const BoxConstraints(maxHeight: 190),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: pcs.surfaceAlt,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: pcs.border, width: pcs.borderWidth),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      info.releaseNotes,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: pcs.textPrimary,
+                    child: SingleChildScrollView(
+                      child: ReleaseNotesView(
+                        markdown: info.releaseNotes,
+                        hideTechnicalSection: true,
                       ),
                     ),
                   ),
-                ),
-              if (downloading) ...[
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: progress > 0 ? progress : null,
-                    minHeight: 8,
+                if (downloading) ...[
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: progress > 0 ? progress : null,
+                      minHeight: 8,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  statusText ??
-                      'Mengunduh APK... ${(progress * 100).round()}%',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: pcs.textSecondary,
+                  const SizedBox(height: 6),
+                  Text(
+                    statusText ??
+                        'Mengunduh APK... ${(progress * 100).round()}%',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.2,
+                      fontWeight: FontWeight.w600,
+                      color: pcs.textPrimary,
+                    ),
+                  ),
+                  if (Platform.isAndroid) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Unduhan berjalan di latar belakang Android. Aman bila keluar sebentar ke beranda.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.2,
+                        color: pcs.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+                if (errorText != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: pcs.statusBg(
+                        pcs.statusFg(AppColors.highRed),
+                        const Color(0xFFFFEBEE),
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      errorText!,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        color: pcs.statusFg(AppColors.highRed),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (info.apkDownloadUrl != null)
+                  FilledButton.icon(
+                    onPressed: downloading ? null : startOrResumeDownload,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(
+                      downloading ? 'Mengunduh...' : 'Unduh & Pasang Pembaruan',
+                    ),
+                  )
+                else
+                  Text(
+                    'File APK belum dilampirkan pada rilis ini. Cek ${info.htmlUrl}',
+                    style: TextStyle(
+                      fontSize: 12.2,
+                      color: pcs.textSecondary,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    downloading ? 'Sembunyikan (Lanjut di Latar)' : 'Nanti Saja',
                   ),
                 ),
               ],
-              if (errorText != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  errorText!,
-                  style: TextStyle(
-                    fontSize: 12.2,
-                    color: pcs.statusFg(AppColors.highRed),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (info.apkDownloadUrl != null)
-                FilledButton.icon(
-                  onPressed: downloading
-                      ? null
-                      : () async {
-                          setModalState(() {
-                            downloading = true;
-                            progress = 0;
-                            errorText = null;
-                            statusText = 'Mengunduh APK...';
-                          });
-                          try {
-                            final path = await UpdateService.downloadApk(
-                              info,
-                              onProgress: (p) {
-                                if (!ctx.mounted) return;
-                                setModalState(() {
-                                  progress = p;
-                                  statusText =
-                                      'Mengunduh APK... ${(p * 100).round()}%';
-                                });
-                              },
-                            );
-                            if (!ctx.mounted) return;
-                            setModalState(() {
-                              statusText = 'Membuka installer Android...';
-                            });
-                            await UpdateService.installApk(path);
-                            if (ctx.mounted) Navigator.pop(ctx);
-                          } on UpdateException catch (e) {
-                            if (!ctx.mounted) return;
-                            setModalState(() {
-                              downloading = false;
-                              errorText = e.message;
-                            });
-                          }
-                        },
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(
-                    downloading ? 'Mengunduh...' : 'Unduh & Pasang Pembaruan',
-                  ),
-                )
-              else
-                Text(
-                  'File APK belum dilampirkan pada rilis ini. Cek ${info.htmlUrl}',
-                  style: TextStyle(
-                    fontSize: 12.2,
-                    color: pcs.textSecondary,
-                  ),
-                ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: downloading ? null : () => Navigator.pop(ctx),
-                child: const Text('Nanti Saja'),
-              ),
-            ],
+            ),
           ),
-        ),
-      );
+        );
       },
     ),
   );

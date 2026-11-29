@@ -1,0 +1,332 @@
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+
+enum ChangelogBadgeType { feature, fix, improvement }
+
+class ChangelogEntry {
+  final ChangelogBadgeType type;
+  final String title;
+  final String description;
+
+  const ChangelogEntry({
+    required this.type,
+    required this.title,
+    required this.description,
+  });
+}
+
+class ChangelogRelease {
+  final String version;
+  final String title;
+  final String subtitle;
+  final List<ChangelogEntry> items;
+
+  const ChangelogRelease({
+    required this.version,
+    required this.title,
+    required this.subtitle,
+    required this.items,
+  });
+}
+
+class AppChangelogs {
+  static const List<ChangelogRelease> releases = [
+    ChangelogRelease(
+      version: '1.1.3',
+      title: 'Pembaruan Lebih Stabil & Catatan Rilis',
+      subtitle: 'Perbaikan unduhan di latar belakang & tampilan',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Unduhan Pembaruan Tahan Latar Belakang',
+          description:
+              'Unduhan APK sekarang memakai layanan DownloadManager bawaan Android sehingga tetap berjalan lancar tanpa error meski Anda keluar sebentar ke beranda HP.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Tampilan Catatan Pembaruan Lebih Rapi',
+          description:
+              'Daftar perubahan pada dialog update kini diformat rapi dengan judul dan poin-poin tanpa simbol mentah.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Tombol Hapus di Detail Riwayat Diperbaiki',
+          description:
+              'Proporsi, tinggi, dan ruang teks tombol Hapus serta Edit Catatan kini sejajar dan tidak terjepit meski Mode Huruf Besar aktif.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Halaman Catatan Rilis (Changelog) Offline',
+          description:
+              'Lihat riwayat fitur dan perbaikan setiap versi aplikasi kapan saja langsung dari tab Profil.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
+      version: '1.1.2',
+      title: 'Lebih Nyaman Dipakai Sehari-hari',
+      subtitle: 'Rilis gabungan paket v1.1.0, v1.1.1, dan v1.1.2',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Detail Riwayat & Edit Catatan (Semua 7 Metrik)',
+          description:
+              'Ketuk kartu riwayat mana saja untuk melihat tanggal, jam, seluruh nilai parameter, status beserta rentang acuan, dan langsung Edit jika ada salah ketik tanpa perlu hapus ulang.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Mode Gelap, Huruf Besar & Kontras Tinggi',
+          description:
+              'Atur tema Terang/Gelap/Ikuti Sistem serta tombol cepat huruf besar dan kontras tinggi di Profil agar makin nyaman dibaca.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Catatan Konteks Cepat & Pencarian Riwayat',
+          description:
+              'Tambahkan tag konteks sekali ketuk (seperti puasa, habis olahraga, kurang tidur) serta cari dan filter riwayat berdasarkan status.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Peringatan Stok Obat Otomatis',
+          description:
+              'Sisa stok tablet/kapsul otomatis berkurang saat obat ditandai diminum, dilengkapi tombol isi ulang cepat dan notifikasi saat stok menipis.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan & Desain Ulang PDF Dokter',
+          description:
+              'Menggunakan font Unicode agar bebas simbol kotak silang, footer lebih bersih, serta kolom Alasan / Rentang Nilai dengan badge status berwarna.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pulihkan Backup Mode Gabung (Merge)',
+          description:
+              'Gabungkan isi file cadangan .catatsehat dengan catatan lama di HP secara aman (otomatis melewati data duplikat) atau pilih Timpa Semua Data.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
+      version: '1.0.0',
+      title: 'Rilis Perdana Catat Sehat',
+      subtitle: '100% offline, privat, tanpa akun dan tanpa iklan',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: '7 Metrik Kesehatan & Standar Rujukan Fleksibel',
+          description:
+              'Pantau IMT, Tekanan Darah + Detak Jantung, Gula Darah, Kolesterol & Profil Lipid, Asam Urat, SGOT & SGPT, serta Ureum & Kreatinin lengkap dengan pilihan standar Kemenkes RI, WHO, PERKENI, dan lab.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pengingat Minum Obat & Beranda Fleksibel',
+          description:
+              'Atur jadwal pengingat obat harian serta tampilkan/urutkan kartu metrik kesehatan sesuai kebutuhan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Cadangan Terenkripsi, Kunci Biometrik & PDF Dokter',
+          description:
+              'Simpan cadangan .catatsehat terenkripsi AES-256, aktifkan kunci sidik jari/PIN, dan ekspor ringkasan PDF untuk konsultasi dokter.',
+        ),
+      ],
+    ),
+  ];
+}
+
+class ChangelogScreen extends StatelessWidget {
+  final String currentVersion;
+
+  const ChangelogScreen({
+    super.key,
+    required this.currentVersion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final cleanCurrent = currentVersion.split('+').first.trim();
+
+    return Scaffold(
+      backgroundColor: cs.bgBottom,
+      appBar: AppBar(
+        title: const Text('Catatan Rilis'),
+      ),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        itemCount: AppChangelogs.releases.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 14),
+        itemBuilder: (context, index) {
+          final rel = AppChangelogs.releases[index];
+          final isCurrent = rel.version == cleanCurrent;
+
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cs.cardBg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isCurrent
+                    ? cs.primary.withValues(alpha: cs.isHighContrast ? 0.9 : 0.45)
+                    : cs.border,
+                width: isCurrent ? 1.5 : cs.borderWidth,
+              ),
+              boxShadow: cs.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'v${rel.version}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: cs.isDark
+                              ? const Color(0xFF061526)
+                              : Colors.white,
+                        ),
+                      ),
+                    ),
+                    if (isCurrent)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.statusBg(
+                            cs.statusFg(AppColors.normalGreen),
+                            const Color(0xFFE8F7EE),
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Versi Terpasang',
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w700,
+                            color: cs.statusFg(AppColors.normalGreen),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  rel.title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  rel.subtitle,
+                  style: TextStyle(
+                    fontSize: 12.2,
+                    color: cs.textSecondary,
+                  ),
+                ),
+                Divider(height: 22, color: cs.border),
+                for (int i = 0; i < rel.items.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  _ChangelogItemRow(entry: rel.items[i]),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ChangelogItemRow extends StatelessWidget {
+  final ChangelogEntry entry;
+
+  const _ChangelogItemRow({required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final (label, rawColor, lightBg) = switch (entry.type) {
+      ChangelogBadgeType.feature => (
+          'Baru',
+          AppColors.primary,
+          const Color(0xFFEAF3FD),
+        ),
+      ChangelogBadgeType.fix => (
+          'Perbaikan',
+          AppColors.normalGreen,
+          const Color(0xFFE8F7EE),
+        ),
+      ChangelogBadgeType.improvement => (
+          'Peningkatan',
+          AppColors.riskOrange,
+          const Color(0xFFFFF4E5),
+        ),
+    };
+    final fg = cs.statusFg(rawColor);
+    final bg = cs.statusBg(fg, lightBg);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                entry.title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: cs.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          entry.description,
+          style: TextStyle(
+            fontSize: 12.6,
+            height: 1.42,
+            color: cs.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}

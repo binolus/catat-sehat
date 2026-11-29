@@ -30,6 +30,12 @@ Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi penggun
 ### v1.1.2 *(Dirilis)*
 - [x] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
 
+### v1.1.3 *(Dirilis — perbaikan & kenyamanan)*
+- [x] **Unduhan Update via Android DownloadManager** — unduhan APK tetap berjalan mulus di latar belakang meski keluar ke Home launcher (tidak gagal koneksi)
+- [x] **Tampilan Changelog Ramah Pengguna di Dialog Update** — format catatan pembaruan rapi (judul, bullet, tebal/miring) tanpa simbol Markdown mentah
+- [x] **Perbaikan Tombol Hapus di Detail Riwayat** — proporsi & tinggi tombol Hapus dan Edit Catatan sejajar, tidak terjepit termasuk saat Mode Huruf Besar aktif
+- [x] **Tombol Catatan Rilis (Changelog) di Profil** — lihat riwayat fitur & perbaikan tiap versi langsung dari aplikasi secara offline
+
 ---
 
 ## v1.2.0 — Multi-Profil Keluarga

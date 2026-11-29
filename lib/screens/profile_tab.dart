@@ -11,6 +11,7 @@ import '../data/update_service.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import 'changelog_screen.dart';
 import 'reference_standards_screen.dart';
 
 class ProfileTab extends StatefulWidget {
@@ -1356,6 +1357,41 @@ class _ProfileTabState extends State<ProfileTab> {
                     ),
                   ),
                 ),
+              ),
+              Divider(height: 1, indent: 16, endIndent: 16, color: cs.border),
+              ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangelogScreen(currentVersion: _appVersion),
+                  ),
+                ),
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.history_edu_rounded,
+                    size: 20,
+                    color: cs.primary,
+                  ),
+                ),
+                title: Text(
+                  'Catatan Rilis (Changelog)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Lihat daftar fitur baru & perbaikan tiap versi (offline)',
+                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: cs.textMuted),
               ),
             ],
           ),

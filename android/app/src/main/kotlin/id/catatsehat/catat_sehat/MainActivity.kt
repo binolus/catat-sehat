@@ -1,7 +1,10 @@
 package id.catatsehat.catat_sehat
 
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.net.Uri
+import android.os.Environment
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,39 +18,176 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "installApk") {
-                    val path = call.argument<String>("path")
-                    if (path.isNullOrEmpty()) {
-                        result.error("INVALID_PATH", "Path APK kosong.", null)
-                        return@setMethodCallHandler
-                    }
-                    try {
-                        val file = File(path)
-                        if (!file.exists()) {
-                            result.error("NOT_FOUND", "File APK tidak ditemukan.", null)
-                            return@setMethodCallHandler
-                        }
-                        val uri = FileProvider.getUriForFile(
-                            this,
-                            "${applicationContext.packageName}.fileprovider",
-                            file
-                        )
-                        val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        }
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("INSTALL_ERROR", e.message, null)
-                    }
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "startDownload" -> handleStartDownload(call.arguments, result)
+                    "getDownloadStatus" -> handleGetDownloadStatus(call.arguments, result)
+                    "cancelDownload" -> handleCancelDownload(call.arguments, result)
+                    "installApk" -> handleInstallApk(call.arguments, result)
+                    else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun handleStartDownload(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val url = args?.get("url") as? String
+        val fileName = args?.get("fileName") as? String
+        val title = (args?.get("title") as? String) ?: "Memperbarui Catat Sehat"
+        val description = (args?.get("description") as? String) ?: "Mengunduh pembaruan aplikasi..."
+
+        if (url.isNullOrBlank() || fileName.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "URL atau nama file APK kosong.", null)
+            return
+        }
+
+        try {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            if (dir == null) {
+                result.error("STORAGE_UNAVAILABLE", "Direktori unduhan tidak tersedia.", null)
+                return
+            }
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+            val targetFile = File(dir, fileName)
+            if (targetFile.exists()) {
+                targetFile.delete()
+            }
+
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(title)
+                setDescription(description)
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                setDestinationInExternalFilesDir(
+                    this@MainActivity,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    fileName
+                )
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+            }
+
+            val downloadId = dm.enqueue(request)
+            result.success(
+                mapOf(
+                    "downloadId" to downloadId,
+                    "filePath" to targetFile.absolutePath
+                )
+            )
+        } catch (e: Exception) {
+            result.error("DOWNLOAD_START_ERROR", e.message ?: "Gagal memulai unduhan.", null)
+        }
+    }
+
+    private fun handleGetDownloadStatus(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val rawId = args?.get("downloadId")
+        val downloadId = when (rawId) {
+            is Number -> rawId.toLong()
+            else -> -1L
+        }
+        if (downloadId <= 0L) {
+            result.error("INVALID_ID", "ID unduhan tidak valid.", null)
+            return
+        }
+
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val query = DownloadManager.Query().setFilterById(downloadId)
+            val cursor = dm.query(query)
+            cursor.use { c ->
+                if (c == null || !c.moveToFirst()) {
+                    result.success(
+                        mapOf(
+                            "status" to "unknown",
+                            "downloadedBytes" to 0L,
+                            "totalBytes" to 0L,
+                            "reason" to 0
+                        )
+                    )
+                    return
+                }
+                val statusInt = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val downloaded = c.getLong(
+                    c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                )
+                val total = c.getLong(
+                    c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                )
+                val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                val statusStr = when (statusInt) {
+                    DownloadManager.STATUS_PENDING -> "pending"
+                    DownloadManager.STATUS_RUNNING -> "running"
+                    DownloadManager.STATUS_PAUSED -> "paused"
+                    DownloadManager.STATUS_SUCCESSFUL -> "successful"
+                    DownloadManager.STATUS_FAILED -> "failed"
+                    else -> "unknown"
+                }
+                result.success(
+                    mapOf(
+                        "status" to statusStr,
+                        "downloadedBytes" to downloaded,
+                        "totalBytes" to total,
+                        "reason" to reason
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            result.error("DOWNLOAD_STATUS_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleCancelDownload(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val rawId = args?.get("downloadId")
+        val downloadId = when (rawId) {
+            is Number -> rawId.toLong()
+            else -> -1L
+        }
+        if (downloadId <= 0L) {
+            result.success(false)
+            return
+        }
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.remove(downloadId)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("CANCEL_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleInstallApk(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val path = args?.get("path") as? String
+        if (path.isNullOrEmpty()) {
+            result.error("INVALID_PATH", "Path APK kosong.", null)
+            return
+        }
+        try {
+            val file = File(path)
+            if (!file.exists()) {
+                result.error("NOT_FOUND", "File APK tidak ditemukan.", null)
+                return
+            }
+            val uri = FileProvider.getUriForFile(
+                this,
+                "${applicationContext.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("INSTALL_ERROR", e.message, null)
+        }
     }
 }
