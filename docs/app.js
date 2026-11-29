@@ -102,12 +102,16 @@
       const data = await response.json();
       const tag = typeof data.tag_name === "string" ? data.tag_name : "";
       const assets = Array.isArray(data.assets) ? data.assets : [];
-      const apk = assets.find(
+      const apkAssets = assets.filter(
         (a) =>
           typeof a.name === "string" &&
           a.name.toLowerCase().endsWith(".apk") &&
           typeof a.browser_download_url === "string"
       );
+      const apk =
+        apkAssets.find((a) => a.name.toLowerCase().includes("arm64")) ||
+        apkAssets.find((a) => a.name.toLowerCase().includes("universal")) ||
+        apkAssets[0];
 
       if (apk) {
         document.querySelectorAll(".js-apk-link").forEach((el) => {

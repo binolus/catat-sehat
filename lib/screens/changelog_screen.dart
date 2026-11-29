@@ -28,6 +28,17 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.1.6',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Unduhan Pembaruan Lebih Ringan (Split APK)',
+          description:
+              'Rilis menyediakan APK khusus arm64-v8a (~25 MB) dan cadangan universal. Aplikasi otomatis memilih paket yang cocok dengan CPU HP sehingga unduhan update jauh lebih hemat kuota.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.5',
       items: [
         ChangelogEntry(

@@ -89,8 +89,71 @@ class UpdateService {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '1.1.5';
+      return '1.1.6';
     }
+  }
+
+  static Future<List<String>> getSupportedAbis() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final raw = await _channel.invokeListMethod<String>('getSupportedAbis');
+      return raw ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static bool _matchesAbi(String lowerName, String abi) {
+    final a = abi.toLowerCase();
+    if (a == 'arm64-v8a' || a == 'arm64') {
+      return lowerName.contains('arm64');
+    }
+    if (a == 'armeabi-v7a') {
+      return lowerName.contains('armeabi-v7a') || lowerName.contains('armv7');
+    }
+    if (a == 'x86_64') {
+      return lowerName.contains('x86_64');
+    }
+    if (a == 'x86') {
+      return lowerName.contains('x86') && !lowerName.contains('x86_64');
+    }
+    return lowerName.contains(a);
+  }
+
+  static bool _isUniversalApkName(String lowerName) {
+    if (lowerName.contains('universal')) return true;
+    return !lowerName.contains('arm64') &&
+        !lowerName.contains('armeabi') &&
+        !lowerName.contains('armv7') &&
+        !lowerName.contains('x86');
+  }
+
+  /// Selects the smallest compatible `.apk` asset for [supportedAbis],
+  /// preferring exact ABI match (e.g. `arm64-v8a`), then `universal`, then fallback.
+  static Map<String, dynamic>? selectBestApkAsset(
+    List<Map<String, dynamic>> assets,
+    List<String> supportedAbis,
+  ) {
+    final apks = assets.where((asset) {
+      final name = (asset['name'] as String? ?? '').toLowerCase();
+      final url = asset['browser_download_url'] as String?;
+      return name.endsWith('.apk') && url != null && url.isNotEmpty;
+    }).toList();
+    if (apks.isEmpty) return null;
+
+    for (final abi in supportedAbis) {
+      for (final asset in apks) {
+        final lower = (asset['name'] as String).toLowerCase();
+        if (_matchesAbi(lower, abi)) return asset;
+      }
+    }
+
+    for (final asset in apks) {
+      final lower = (asset['name'] as String).toLowerCase();
+      if (_isUniversalApkName(lower)) return asset;
+    }
+
+    return apks.first;
   }
 
   /// Checks GitHub Releases (`releases/latest`) for a newer APK version.
@@ -139,25 +202,17 @@ class UpdateService {
       final htmlUrl = (json['html_url'] as String?) ??
           'https://github.com/$githubRepo/releases';
 
-      // Pick best .apk asset (prefer arm64 or universal, fallback to any .apk)
-      String? apkUrl;
-      String? apkName;
-      int? apkSize;
-      final assets = (json['assets'] as List?)?.whereType<Map>() ?? const [];
-      for (final asset in assets) {
-        final aName = (asset['name'] as String? ?? '');
-        if (!aName.toLowerCase().endsWith('.apk')) continue;
-        final url = asset['browser_download_url'] as String?;
-        if (url == null) continue;
-        final lower = aName.toLowerCase();
-        final isPreferred = !lower.contains('armeabi') && !lower.contains('x86');
-        if (apkUrl == null || isPreferred) {
-          apkUrl = url;
-          apkName = aName;
-          apkSize = (asset['size'] as num?)?.toInt();
-          if (isPreferred) break;
-        }
-      }
+      // Pick best compatible .apk asset based on Android CPU ABI (arm64-v8a -> universal fallback)
+      final supportedAbis = await getSupportedAbis();
+      final assets = (json['assets'] as List?)
+              ?.whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList() ??
+          const <Map<String, dynamic>>[];
+      final bestAsset = selectBestApkAsset(assets, supportedAbis);
+      final apkUrl = bestAsset?['browser_download_url'] as String?;
+      final apkName = bestAsset?['name'] as String?;
+      final apkSize = (bestAsset?['size'] as num?)?.toInt();
 
       final hasUpdate = latestVersion.isNotEmpty &&
           compareVersions(currentVersion, latestVersion) > 0;

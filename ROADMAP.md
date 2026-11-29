@@ -41,6 +41,9 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 - [x] **Perbaikan Posisi Isi Kartu Pengingat Minum Obat di Beranda** — ikon, teks, dan tombol saat belum ada jadwal obat kini rata tengah di semua ukuran layar HP
 - [x] **Perbaikan Label Pengingat Minum Obat** — ganti judul "Tindak Lanjut Kesehatan" menjadi "Pengingat Minum Obat" dan lengkapi teks tombol menjadi "Buat Pengingat Minum Obat"
 
+## v1.1.6 *(Dirilis)*
+- [x] **Unduhan Pembaruan Lebih Ringan (Split APK arm64-v8a + Universal)** — pilih APK otomatis sesuai arsitektur CPU HP (`Build.SUPPORTED_ABIS`) agar ukuran unduhan update di HP Android modern turun dari ~68 MB menjadi ~25 MB, dengan fallback APK universal untuk perangkat lama/emulator
+
 ---
 
 ## v1.2.0 *(Berikutnya)*

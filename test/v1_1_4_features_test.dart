@@ -155,6 +155,7 @@ void main() {
         ),
       );
 
+      await tester.scrollUntilVisible(find.text('v1.1.4'), 300);
       expect(find.text('v1.1.4'), findsOneWidget);
       expect(find.text('Versi Terpasang'), findsOneWidget);
       expect(find.textContaining('Pembaruan Lebih Stabil'), findsNothing);
