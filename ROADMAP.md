@@ -59,6 +59,7 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 - [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi
+- [ ] **Dukungan Layar Refresh Rate Tinggi (90/120Hz LTPO Native)** — minta mode refresh rate layar tertinggi di Android (`preferredDisplayModeId` / `preferredRefreshRate`) agar animasi dan gulir halaman lebih halus di HP 90Hz/120Hz (termasuk layar LTPO seperti Realme UI / ColorOS) tanpa menahan penurunan Hz saat layar diam
 
 ---
 
