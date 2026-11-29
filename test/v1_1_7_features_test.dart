@@ -343,6 +343,7 @@ void main() {
         ),
       );
 
+      await tester.scrollUntilVisible(find.text('v1.1.7'), 300);
       expect(find.text('v1.1.7'), findsOneWidget);
       expect(find.text('Versi Terpasang'), findsOneWidget);
     });

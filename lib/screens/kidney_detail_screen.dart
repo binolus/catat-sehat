@@ -581,6 +581,7 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                     primaryColor: AppColors.primary,
                     primaryLabel: 'Ureum',
                     unit: 'mg/dL',
+                    valueDecimals: 1,
                   )
                 else
                   HealthTrendChart(
@@ -594,6 +595,7 @@ class _KidneyDetailScreenState extends State<KidneyDetailScreen> {
                     primaryColor: AppColors.teal,
                     primaryLabel: 'Kreatinin',
                     unit: 'mg/dL',
+                    valueDecimals: 2,
                   ),
                 const SizedBox(height: 24),
                 Text(

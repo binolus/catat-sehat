@@ -28,6 +28,17 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.1.8',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Rata-rata Otomatis Titik Grafik Tren (Minggu, Bulan & 1 Tahun)',
+          description:
+              'Di semua 7 metrik kesehatan, beberapa catatan pada tanggal yang sama di grafik Minggu dan Bulan kini digabung menjadi 1 titik rata-rata harian (tidak lagi memunculkan tanggal ganda). Di grafik 1 Tahun, catatan pada bulan yang sama digabung menjadi 1 titik rata-rata bulanan. Grafik Hari dan daftar Riwayat Pencatatan tetap menampilkan tiap catatan lengkap dengan jam aslinya.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.7',
       items: [
         ChangelogEntry(

@@ -30,7 +30,7 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.1.7';
+  String _appVersion = '1.1.8';
   NotificationStatus? _notifStatus;
 
   @override

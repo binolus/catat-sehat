@@ -366,6 +366,7 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
             date: r.recordedAt,
             primaryValue: r.systolic.toDouble(),
             secondaryValue: r.diastolic.toDouble(),
+            extraValue: r.heartRate?.toDouble(),
             tooltipText: r.heartRate != null
                 ? '${r.systolic}/${r.diastolic} mmHg  •  ♥ ${r.heartRate} bpm'
                 : '${r.systolic}/${r.diastolic} mmHg',
@@ -588,6 +589,9 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                     primaryLabel: 'Sistolik',
                     secondaryLabel: 'Diastolik',
                     unit: 'mmHg',
+                    aggregatedTooltipBuilder: (sys, dia, hr, count) => hr != null
+                        ? '${sys.round()}/${dia!.round()} mmHg  •  ♥ ${hr.round()} bpm (Rata-rata ${count}x)'
+                        : '${sys.round()}/${dia!.round()} mmHg (Rata-rata ${count}x)',
                   )
                 else
                   HealthTrendChart(
@@ -601,6 +605,8 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                     primaryColor: AppColors.heartRed,
                     primaryLabel: 'Detak Jantung',
                     unit: 'bpm',
+                    aggregatedTooltipBuilder: (hr, _, _, count) =>
+                        '♥ ${hr.round()} bpm (Rata-rata ${count}x)',
                   ),
                 const SizedBox(height: 24),
                 Text(

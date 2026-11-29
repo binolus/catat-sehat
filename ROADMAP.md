@@ -55,12 +55,12 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
-## v1.1.8 *(Berikutnya)*
-- [ ] **Rata-rata Otomatis Titik Grafik Tren (Minggu, Bulan & 1 Tahun)** — di semua 7 metrik kesehatan, catatan yang jatuh pada tanggal sama pada tampilan grafik **Minggu** dan **Bulan** digabung menjadi 1 titik rata-rata harian (tidak lagi muncul tanggal ganda), sementara tampilan **1 Tahun** digabung menjadi 1 titik rata-rata per bulan; tampilan **Hari** dan daftar **Riwayat Pencatatan** tetap menampilkan tiap catatan beserta jam aslinya
+## v1.1.8 *(Dirilis)*
+- [x] **Rata-rata Otomatis Titik Grafik Tren (Minggu, Bulan & 1 Tahun)** — di semua 7 metrik kesehatan, catatan yang jatuh pada tanggal sama pada tampilan grafik **Minggu** dan **Bulan** digabung menjadi 1 titik rata-rata harian (tidak lagi muncul tanggal ganda), sementara tampilan **1 Tahun** digabung menjadi 1 titik rata-rata per bulan; tampilan **Hari** dan daftar **Riwayat Pencatatan** tetap menampilkan tiap catatan beserta jam aslinya
 
 ---
 
-## v1.2.0 *(Direncanakan)*
+## v1.2.0 *(Berikutnya)*
 - [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi

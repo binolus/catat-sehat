@@ -438,6 +438,7 @@ class _UricAcidDetailScreenState extends State<UricAcidDetailScreen> {
                   primaryColor: AppColors.primary,
                   primaryLabel: 'Asam Urat',
                   unit: 'mg/dL',
+                  valueDecimals: 1,
                 ),
                 const SizedBox(height: 24),
                 Text(

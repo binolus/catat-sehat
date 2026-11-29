@@ -8,15 +8,30 @@ class ChartPoint {
   final DateTime date;
   final double primaryValue;
   final double? secondaryValue;
+  final double? extraValue;
   final String tooltipText;
+  final int sampleCount;
+  final bool isMonthlyAggregate;
 
   const ChartPoint({
     required this.date,
     required this.primaryValue,
     this.secondaryValue,
+    this.extraValue,
     required this.tooltipText,
+    this.sampleCount = 1,
+    this.isMonthlyAggregate = false,
   });
+
+  bool get isAggregated => sampleCount > 1;
 }
+
+typedef AggregatedTooltipBuilder = String Function(
+  double avgPrimary,
+  double? avgSecondary,
+  double? avgExtra,
+  int count,
+);
 
 class HealthTrendChart extends StatefulWidget {
   final List<ChartPoint> allPoints;
@@ -31,6 +46,8 @@ class HealthTrendChart extends StatefulWidget {
   final String primaryLabel;
   final String? secondaryLabel;
   final String unit;
+  final int valueDecimals;
+  final AggregatedTooltipBuilder? aggregatedTooltipBuilder;
 
   const HealthTrendChart({
     super.key,
@@ -46,7 +63,124 @@ class HealthTrendChart extends StatefulWidget {
     required this.primaryLabel,
     this.secondaryLabel,
     required this.unit,
+    this.valueDecimals = 0,
+    this.aggregatedTooltipBuilder,
   });
+
+  /// Filters points to [range] and aggregates:
+  /// - [ChartRange.day]: keeps individual points with exact timestamps
+  /// - [ChartRange.week] & [ChartRange.month]: averages multiple points on the same calendar day
+  /// - [ChartRange.year]: averages multiple points within the same calendar month
+  static List<ChartPoint> aggregatePoints({
+    required List<ChartPoint> allPoints,
+    required ChartRange range,
+    DateTime? now,
+    String primaryLabel = '',
+    String? secondaryLabel,
+    String unit = '',
+    int valueDecimals = 0,
+    AggregatedTooltipBuilder? aggregatedTooltipBuilder,
+  }) {
+    final refNow = now ?? DateTime.now();
+    final todayStart = DateTime(refNow.year, refNow.month, refNow.day);
+    final cutoff = switch (range) {
+      ChartRange.day => refNow.subtract(const Duration(days: 1)),
+      ChartRange.week => todayStart.subtract(const Duration(days: 6)),
+      ChartRange.month => todayStart.subtract(const Duration(days: 29)),
+      ChartRange.year => DateTime(refNow.year, refNow.month - 11, 1),
+    };
+
+    final sorted = allPoints
+        .where((p) => !p.date.isBefore(cutoff))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    if (range == ChartRange.day || sorted.isEmpty) {
+      return sorted;
+    }
+
+    final isMonthly = range == ChartRange.year;
+    final buckets = <String, List<ChartPoint>>{};
+    for (final pt in sorted) {
+      final key = isMonthly
+          ? '${pt.date.year}-${pt.date.month}'
+          : '${pt.date.year}-${pt.date.month}-${pt.date.day}';
+      buckets.putIfAbsent(key, () => []).add(pt);
+    }
+
+    String fmtNum(double v) {
+      if (valueDecimals <= 0) return v.round().toString();
+      return v.toStringAsFixed(valueDecimals);
+    }
+
+    final result = <ChartPoint>[];
+    for (final group in buckets.values) {
+      if (group.length == 1) {
+        result.add(group.first);
+        continue;
+      }
+
+      final count = group.length;
+      final avgPrimary =
+          group.fold<double>(0.0, (sum, p) => sum + p.primaryValue) / count;
+
+      final secValues = group
+          .where((p) => p.secondaryValue != null)
+          .map((p) => p.secondaryValue!)
+          .toList();
+      final avgSecondary = secValues.isEmpty
+          ? null
+          : secValues.fold<double>(0.0, (s, v) => s + v) / secValues.length;
+
+      final extraValues = group
+          .where((p) => p.extraValue != null)
+          .map((p) => p.extraValue!)
+          .toList();
+      final avgExtra = extraValues.isEmpty
+          ? null
+          : extraValues.fold<double>(0.0, (s, v) => s + v) / extraValues.length;
+
+      final firstDate = group.first.date;
+      final repDate = isMonthly
+          ? DateTime(firstDate.year, firstDate.month, 1)
+          : DateTime(firstDate.year, firstDate.month, firstDate.day, 12);
+
+      final String tooltip;
+      if (aggregatedTooltipBuilder != null) {
+        tooltip = aggregatedTooltipBuilder(
+          avgPrimary,
+          avgSecondary,
+          avgExtra,
+          count,
+        );
+      } else if (avgSecondary != null && secondaryLabel != null) {
+        if (unit == 'mmHg') {
+          tooltip =
+              '${fmtNum(avgPrimary)}/${fmtNum(avgSecondary)} $unit (Rata-rata ${count}x)';
+        } else {
+          tooltip =
+              '$primaryLabel ${fmtNum(avgPrimary)} • $secondaryLabel ${fmtNum(avgSecondary)} $unit (Rata-rata ${count}x)';
+        }
+      } else {
+        final prefix = primaryLabel.isNotEmpty ? '$primaryLabel ' : '';
+        final suffix = unit.isNotEmpty ? ' $unit' : '';
+        tooltip = '$prefix${fmtNum(avgPrimary)}$suffix (Rata-rata ${count}x)';
+      }
+
+      result.add(
+        ChartPoint(
+          date: repDate,
+          primaryValue: avgPrimary,
+          secondaryValue: avgSecondary,
+          extraValue: avgExtra,
+          tooltipText: tooltip,
+          sampleCount: count,
+          isMonthlyAggregate: isMonthly,
+        ),
+      );
+    }
+    return result;
+  }
 
   @override
   State<HealthTrendChart> createState() => _HealthTrendChartState();
@@ -56,13 +190,15 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
   int? _selectedIndex;
 
   List<ChartPoint> get _filteredPoints {
-    final now = DateTime.now();
-    final cutoff = now.subtract(Duration(days: widget.range.days));
-    final list = widget.allPoints
-        .where((p) => !p.date.isBefore(cutoff))
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
-    return list;
+    return HealthTrendChart.aggregatePoints(
+      allPoints: widget.allPoints,
+      range: widget.range,
+      primaryLabel: widget.primaryLabel,
+      secondaryLabel: widget.secondaryLabel,
+      unit: widget.unit,
+      valueDecimals: widget.valueDecimals,
+      aggregatedTooltipBuilder: widget.aggregatedTooltipBuilder,
+    );
   }
 
   @override
@@ -72,6 +208,16 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
         oldWidget.allPoints.length != widget.allPoints.length) {
       _selectedIndex = null;
     }
+  }
+
+  String _formatTooltipDate(ChartPoint pt) {
+    if (pt.isAggregated) {
+      if (pt.isMonthlyAggregate) {
+        return DateFormat('MMM yyyy').format(pt.date);
+      }
+      return DateFormat('d MMM yyyy').format(pt.date);
+    }
+    return DateFormat('d MMM yyyy, HH:mm').format(pt.date);
   }
 
   @override
@@ -133,8 +279,9 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
-                    DateFormat('d MMM yyyy, HH:mm').format(points[activeIdx].date),
+                    _formatTooltipDate(points[activeIdx]),
                     style: TextStyle(
                       fontSize: 11.5,
                       color: cs.textSecondary,

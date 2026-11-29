@@ -523,6 +523,7 @@ class _BmiDetailScreenState extends State<BmiDetailScreen> {
                   maxYCeil: 35,
                   primaryLabel: 'IMT',
                   unit: 'kg/m²',
+                  valueDecimals: 1,
                 ),
                 const SizedBox(height: 24),
                 Text(

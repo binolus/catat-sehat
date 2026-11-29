@@ -502,6 +502,8 @@ class _BsDetailScreenState extends State<BsDetailScreen> {
                   primaryColor: AppColors.primary,
                   primaryLabel: 'Gula Darah',
                   unit: 'mg/dL',
+                  aggregatedTooltipBuilder: (v, _, _, count) =>
+                      '${v.round()} mg/dL (Rata-rata ${count}x)',
                 ),
                 const SizedBox(height: 24),
                 Text(
