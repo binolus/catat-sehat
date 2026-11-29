@@ -5,7 +5,9 @@ import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'data/database_helper.dart';
 import 'data/notification_service.dart';
+import 'models/health_models.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -16,13 +18,23 @@ Future<void> main() async {
   await NotificationService.instance.init();
   final profile = await DatabaseHelper.instance.getProfile();
   AppSettingsController.instance.applyProfile(profile);
-  runApp(CatatSehatApp(initialLocked: profile.appLockEnabled));
+  runApp(
+    CatatSehatApp(
+      initialLocked: profile.appLockEnabled,
+      initialProfile: profile,
+    ),
+  );
 }
 
 class CatatSehatApp extends StatelessWidget {
   final bool initialLocked;
+  final UserProfile? initialProfile;
 
-  const CatatSehatApp({super.key, this.initialLocked = false});
+  const CatatSehatApp({
+    super.key,
+    this.initialLocked = false,
+    this.initialProfile,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +62,50 @@ class CatatSehatApp extends StatelessWidget {
           },
           home: AppLockGate(
             initialLocked: initialLocked,
-            child: const DashboardScreen(),
+            child: _AppEntry(initialProfile: initialProfile),
           ),
         );
       },
     );
+  }
+}
+
+class _AppEntry extends StatefulWidget {
+  final UserProfile? initialProfile;
+
+  const _AppEntry({this.initialProfile});
+
+  @override
+  State<_AppEntry> createState() => _AppEntryState();
+}
+
+class _AppEntryState extends State<_AppEntry> {
+  late bool _showOnboarding;
+  late UserProfile _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = widget.initialProfile ??
+        const UserProfile(name: 'Pengguna', gender: Gender.male);
+    _showOnboarding = !_profile.onboardingCompleted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showOnboarding) {
+      return OnboardingScreen(
+        initialProfile: _profile,
+        onCompleted: (saved) {
+          if (!mounted) return;
+          setState(() {
+            _profile = saved;
+            _showOnboarding = false;
+          });
+        },
+      );
+    }
+    return const DashboardScreen();
   }
 }
 

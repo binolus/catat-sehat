@@ -43,7 +43,7 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
       ),
@@ -126,6 +126,11 @@ class DatabaseHelper {
         'ALTER TABLE medication_schedules ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 5',
       );
     }
+    if (oldVersion < 9) {
+      await db.execute(
+        'ALTER TABLE user_profile ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 1',
+      );
+    }
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -158,6 +163,7 @@ class DatabaseHelper {
         gender TEXT NOT NULL,
         photo_path TEXT,
         app_lock_enabled INTEGER NOT NULL DEFAULT 0,
+        onboarding_completed INTEGER NOT NULL DEFAULT 0,
         theme_mode TEXT NOT NULL DEFAULT 'system',
         large_text_enabled INTEGER NOT NULL DEFAULT 0,
         high_contrast_enabled INTEGER NOT NULL DEFAULT 0,
@@ -265,6 +271,7 @@ class DatabaseHelper {
       'id': 1,
       'name': 'Pengguna',
       'gender': Gender.male.name,
+      'onboarding_completed': 0,
       'theme_mode': AppThemeMode.system.key,
       'large_text_enabled': 0,
       'high_contrast_enabled': 0,
@@ -720,7 +727,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 8,
+      'schema_version': 9,
       'exported_at': DateTime.now().toIso8601String(),
       'user_profile': await db.query('user_profile'),
       'card_settings': await db.query('card_settings'),
@@ -792,7 +799,9 @@ class DatabaseHelper {
       final profileRows = rowsOf('user_profile');
       if (mode == RestoreMode.overwrite) {
         if (profileRows.isNotEmpty) {
-          var imported = UserProfile.fromMap(profileRows.first);
+          var imported = UserProfile.fromMap(profileRows.first).copyWith(
+            onboardingCompleted: true,
+          );
           final importedPhoto = imported.photoPath;
           final hasImportedPhoto =
               importedPhoto != null && File(importedPhoto).existsSync();
@@ -805,6 +814,12 @@ class DatabaseHelper {
           await txn.insert(
             'user_profile',
             imported.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        } else if (!currentProfile.onboardingCompleted) {
+          await txn.insert(
+            'user_profile',
+            currentProfile.copyWith(onboardingCompleted: true).toMap(),
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
@@ -825,16 +840,22 @@ class DatabaseHelper {
         }
       } else {
         // Merge mode: preserve local profile & settings; adopt imported name only if still default
+        UserProfile updatedProfile = currentProfile;
+        bool shouldUpdateProfile = !currentProfile.onboardingCompleted;
         if (profileRows.isNotEmpty &&
             currentProfile.name.trim().toLowerCase() == 'pengguna') {
           final imported = UserProfile.fromMap(profileRows.first);
           if (imported.name.trim().toLowerCase() != 'pengguna') {
-            await txn.insert(
-              'user_profile',
-              currentProfile.copyWith(name: imported.name).toMap(),
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
+            updatedProfile = updatedProfile.copyWith(name: imported.name);
+            shouldUpdateProfile = true;
           }
+        }
+        if (shouldUpdateProfile) {
+          await txn.insert(
+            'user_profile',
+            updatedProfile.copyWith(onboardingCompleted: true).toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
         }
       }
 

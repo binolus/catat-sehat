@@ -303,6 +303,7 @@ class UserProfile {
   final Gender gender;
   final String? photoPath;
   final bool appLockEnabled;
+  final bool onboardingCompleted;
   final AppThemeMode themeMode;
   final bool largeTextEnabled;
   final bool highContrastEnabled;
@@ -319,6 +320,7 @@ class UserProfile {
     required this.gender,
     this.photoPath,
     this.appLockEnabled = false,
+    this.onboardingCompleted = true,
     this.themeMode = AppThemeMode.system,
     this.largeTextEnabled = false,
     this.highContrastEnabled = false,
@@ -337,6 +339,7 @@ class UserProfile {
     String? photoPath,
     bool clearPhoto = false,
     bool? appLockEnabled,
+    bool? onboardingCompleted,
     AppThemeMode? themeMode,
     bool? largeTextEnabled,
     bool? highContrastEnabled,
@@ -353,6 +356,7 @@ class UserProfile {
         gender: gender ?? this.gender,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+        onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
         themeMode: themeMode ?? this.themeMode,
         largeTextEnabled: largeTextEnabled ?? this.largeTextEnabled,
         highContrastEnabled: highContrastEnabled ?? this.highContrastEnabled,
@@ -371,6 +375,7 @@ class UserProfile {
         'gender': gender.name,
         'photo_path': photoPath,
         'app_lock_enabled': appLockEnabled ? 1 : 0,
+        'onboarding_completed': onboardingCompleted ? 1 : 0,
         'theme_mode': themeMode.key,
         'large_text_enabled': largeTextEnabled ? 1 : 0,
         'high_contrast_enabled': highContrastEnabled ? 1 : 0,
@@ -392,6 +397,7 @@ class UserProfile {
             ? map['photo_path'] as String
             : null,
         appLockEnabled: (map['app_lock_enabled'] as int? ?? 0) == 1,
+        onboardingCompleted: (map['onboarding_completed'] as int? ?? 1) == 1,
         themeMode: AppThemeMode.fromKey(map['theme_mode'] as String?),
         largeTextEnabled: (map['large_text_enabled'] as int? ?? 0) == 1,
         highContrastEnabled: (map['high_contrast_enabled'] as int? ?? 0) == 1,

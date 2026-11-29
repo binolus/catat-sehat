@@ -17,14 +17,10 @@ class ChangelogEntry {
 
 class ChangelogRelease {
   final String version;
-  final String title;
-  final String subtitle;
   final List<ChangelogEntry> items;
 
   const ChangelogRelease({
     required this.version,
-    required this.title,
-    required this.subtitle,
     required this.items,
   });
 }
@@ -32,27 +28,42 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.1.4',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Setup Profil Awal (First-Time Onboarding)',
+          description:
+              'Saat instalasi baru, isi foto profil (opsional), nama panggilan, dan jenis kelamin dalam satu layar. Dilengkapi tombol Lewati dan Pulihkan Backup (.catatsehat). Pengguna lama saat update otomatis melewati layar ini.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Format Catatan Rilis Lebih Ringkas',
+          description:
+              'Menghapus judul slogan pada daftar catatan rilis agar langsung menampilkan nomor versi dan poin perubahan.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.3',
-      title: 'Pembaruan Lebih Stabil & Catatan Rilis',
-      subtitle: 'Perbaikan unduhan di latar belakang & tampilan',
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
           title: 'Unduhan Pembaruan Tahan Latar Belakang',
           description:
-              'Unduhan APK sekarang memakai layanan DownloadManager bawaan Android sehingga tetap berjalan lancar tanpa error meski Anda keluar sebentar ke beranda HP.',
+              'Unduhan APK memakai layanan DownloadManager bawaan Android sehingga tetap berjalan tanpa error meski keluar sebentar ke beranda HP.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Tampilan Catatan Pembaruan Lebih Rapi',
+          title: 'Tampilan Catatan Pembaruan di Dialog Update',
           description:
-              'Daftar perubahan pada dialog update kini diformat rapi dengan judul dan poin-poin tanpa simbol mentah.',
+              'Daftar perubahan pada dialog update diformat rapi dengan judul dan poin-poin tanpa simbol Markdown mentah.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
           title: 'Tombol Hapus di Detail Riwayat Diperbaiki',
           description:
-              'Proporsi, tinggi, dan ruang teks tombol Hapus serta Edit Catatan kini sejajar dan tidak terjepit meski Mode Huruf Besar aktif.',
+              'Proporsi, tinggi, dan ruang teks tombol Hapus serta Edit Catatan sejajar dan tidak terjepit meski Mode Huruf Besar aktif.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
@@ -64,8 +75,6 @@ class AppChangelogs {
     ),
     ChangelogRelease(
       version: '1.1.2',
-      title: 'Lebih Nyaman Dipakai Sehari-hari',
-      subtitle: 'Rilis gabungan paket v1.1.0, v1.1.1, dan v1.1.2',
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
@@ -77,7 +86,7 @@ class AppChangelogs {
           type: ChangelogBadgeType.feature,
           title: 'Mode Gelap, Huruf Besar & Kontras Tinggi',
           description:
-              'Atur tema Terang/Gelap/Ikuti Sistem serta tombol cepat huruf besar dan kontras tinggi di Profil agar makin nyaman dibaca.',
+              'Atur tema Terang/Gelap/Ikuti Sistem serta tombol cepat huruf besar dan kontras tinggi di Profil.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
@@ -107,8 +116,6 @@ class AppChangelogs {
     ),
     ChangelogRelease(
       version: '1.0.0',
-      title: 'Rilis Perdana Catat Sehat',
-      subtitle: '100% offline, privat, tanpa akun dan tanpa iklan',
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
@@ -223,23 +230,6 @@ class ChangelogScreen extends StatelessWidget {
                         ),
                       ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  rel.title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: cs.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  rel.subtitle,
-                  style: TextStyle(
-                    fontSize: 12.2,
-                    color: cs.textSecondary,
-                  ),
                 ),
                 Divider(height: 22, color: cs.border),
                 for (int i = 0; i < rel.items.length; i++) ...[

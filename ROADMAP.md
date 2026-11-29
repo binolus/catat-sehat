@@ -1,12 +1,12 @@
 # Roadmap Pengembangan Catat Sehat
 
-Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.0`). Seluruh fitur tetap memegang prinsip inti aplikasi: **100% offline, ringan, gratis tanpa iklan, tanpa akun, dan privasi penuh di perangkat pengguna**.
+Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fitur tetap 100% offline, ringan, gratis tanpa iklan, tanpa akun, dan disimpan lokal di perangkat pengguna.
 
-> **Catatan:** Jadwal dan urutan fitur dapat menyesuaikan masukan pengguna maupun temuan lapangan setelah rilis berjalan.
+> **Catatan:** Urutan dan isi fitur dapat menyesuaikan masukan pengguna maupun temuan lapangan.
 
 ---
 
-## v1.0.0 — Rilis Perdana *(Tersedia)*
+## v1.0.0 *(Dirilis)*
 - Dasbor kustom (`Atur` urutan & visibilitas kartu)
 - 7 metrik kesehatan utama (IMT, Tekanan Darah + Detak Jantung, Gula Darah, Kolesterol & Profil Lipid, Asam Urat, SGOT/SGPT, Ureum/Kreatinin) lengkap dengan pilihan standar klinis/lab
 - Pengingat minum obat harian & ceklis kepatuhan
@@ -14,40 +14,39 @@ Rencana pengembangan **Catat Sehat** untuk 5 rilis ke depan (`v1.1.0` – `v1.5.
 
 ---
 
-## v1.1.2 — Lebih Nyaman Dipakai Sehari-hari *(Dirilis — paket gabungan v1.1.0 + v1.1.1 + v1.1.2)*
-Fokus membuat pemakaian rutin makin cepat, nyaman dibaca, dan ramah bagi pengguna lanjut usia.
-
-### v1.1.0 *(Not Released — digabung ke v1.1.2)*
+## v1.1.0 *(Not Released — digabung ke v1.1.2)*
 - [x] **Mode Huruf Besar & Kontras Tinggi** — opsi cepat di Profil agar angka dan tombol lebih mudah dibaca orang tua
 - [x] **Mode Gelap (Dark Mode)** — ikuti pengaturan sistem HP atau pilih manual
 - [x] **Catatan Konteks Cepat & Pencarian Riwayat** — tambah tag singkat pada setiap catatan (misal *habis olahraga*, *kurang tidur*, *puasa*) serta cari/filter riwayat
 - [x] **Peringatan Stok Obat** — hitung sisa tablet/kapsul otomatis tiap obat dicentang dan beri pengingat sebelum obat habis
 
-### v1.1.1 *(Not Released — digabung ke v1.1.2)*
+## v1.1.1 *(Not Released — digabung ke v1.1.2)*
 - [x] **Perbaikan Bug & Format Laporan PDF Dokter** — perbaiki kotak bertanda `X` (pakai font TTF Unicode + pemisah `|`), hapus label `(Offline)` di footer PDF, serta ganti kolom *Catatan* dengan kolom **Alasan / Rentang Nilai** + badge status berwarna agar langsung terbaca batas normal/optimalnya
 - [x] **Pulihkan Data Mode Gabung (Merge)** — pilih gabungkan isi file `.catatsehat` dengan catatan yang sudah ada di HP (otomatis melewati data duplikat) atau timpa seluruh data
 
-### v1.1.2 *(Dirilis)*
+## v1.1.2 *(Dirilis)*
 - [x] **Halaman Detail Riwayat & Edit Catatan (Semua 7 Metrik)** — ketuk kartu hasil pemeriksaan mana saja untuk membuka layar **Detail Riwayat** lengkap (tanggal, jam, seluruh angka parameter, status + penjelasan rentang acuan, dan catatan), disertai tombol **Edit** agar salah ketik bisa langsung diperbaiki tanpa perlu hapus-ulang, serta tombol **Hapus**
 
-### v1.1.3 *(Dirilis — perbaikan & kenyamanan)*
-- [x] **Unduhan Update via Android DownloadManager** — unduhan APK tetap berjalan mulus di latar belakang meski keluar ke Home launcher (tidak gagal koneksi)
-- [x] **Tampilan Changelog Ramah Pengguna di Dialog Update** — format catatan pembaruan rapi (judul, bullet, tebal/miring) tanpa simbol Markdown mentah
+## v1.1.3 *(Dirilis)*
+- [x] **Unduhan Update via Android DownloadManager** — unduhan APK tetap berjalan di latar belakang meski keluar ke Home launcher (tidak gagal koneksi)
+- [x] **Tampilan Changelog di Dialog Update** — format catatan pembaruan (judul, bullet, tebal/miring) tanpa simbol Markdown mentah
 - [x] **Perbaikan Tombol Hapus di Detail Riwayat** — proporsi & tinggi tombol Hapus dan Edit Catatan sejajar, tidak terjepit termasuk saat Mode Huruf Besar aktif
 - [x] **Tombol Catatan Rilis (Changelog) di Profil** — lihat riwayat fitur & perbaikan tiap versi langsung dari aplikasi secara offline
 
+## v1.1.4 *(Dirilis)*
+- [x] **Halaman Setup Profil Awal (First-Time Onboarding)** — muncul sekali saat instalasi baru (pengguna lama saat update otomatis dilewati) untuk mengisi foto profil (opsional), nama panggilan, dan jenis kelamin, dilengkapi tombol **Lewati** serta opsi **Pulihkan Backup (.catatsehat)**
+- [x] **Format Catatan Rilis & Roadmap Tanpa Slogan** — hapus judul slogan/jargon di halaman Catatan Rilis, roadmap, dan deskripsi GitHub Releases agar langsung nomor versi dan daftar perubahan
+
 ---
 
-## v1.2.0 — Multi-Profil Keluarga
-Fokus membantu satu HP mencatat kesehatan lebih dari satu anggota keluarga (misal *Saya*, *Ibu*, *Ayah*).
-- [ ] **Ganti Profil Cepat** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil
+## v1.2.0 *(Berikutnya)*
+- [ ] **Ganti Profil Cepat (Multi-Profil Keluarga)** — riwayat pemeriksaan, jenis kelamin, standar lab, jadwal obat, dan laporan PDF terpisah per profil (misal *Saya*, *Ibu*, *Ayah*)
 - [ ] **Indikator Profil Aktif di Beranda** — mencegah salah memasukkan data antar anggota keluarga
 - [ ] **Cadangan `.catatsehat` Fleksibel** — pilih cadangkan satu profil tertentu atau seluruh profil keluarga dalam satu file terenkripsi
 
 ---
 
-## v1.3.0 — Cek Lab Lebih Lengkap, Foto Lab & Pengingat Tensi (HBPM)
-Fokus mendampingi pemeriksaan berkala di rumah maupun laboratorium agar arsip tetap rapi walau kertas lab hilang.
+## v1.3.0 *(Direncanakan)*
 - [ ] **Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)** — jadwal pengingat cek tekanan darah 2x sehari (pagi & malam) selama 3–7 hari jelang kontrol dokter atau 1–3x seminggu saat tensi stabil, lengkap dengan timer jeda 1 menit untuk 2x ukur otomatis dirata-rata dan checklist singkat sebelum tensi
 - [ ] **Lampiran Foto Lembar Lab & Resep (Lokal)** — simpan foto terkompresi di penyimpanan internal aplikasi tanpa memenuhi galeri utama
 - [ ] **Metrik Opsional Tambahan** *(nonaktif secara default, bisa dinyalakan di `Atur`)*:
@@ -58,18 +57,16 @@ Fokus mendampingi pemeriksaan berkala di rumah maupun laboratorium agar arsip te
 
 ---
 
-## v1.4.0 — Ringkasan Tren & PDF Dokter Lebih Lengkap
-Fokus membantu pengguna dan dokter membaca pola kesehatan lebih cepat tanpa mengirim data ke server atau AI eksternal.
+## v1.4.0 *(Direncanakan)*
 - [ ] **Ringkasan Tren Otomatis Lokal** — perbandingan berbasis aturan klinis (misal selisih rata-rata tensi pagi vs malam dan persentase kepatuhan minum obat bulanan)
 - [ ] **Laporan PDF Dokter v2** — menyertakan grafik tren ringkas, daftar obat rutin aktif, dan ringkasan kepatuhan minum obat
 - [ ] **Ekspor CSV / Spreadsheet** — bagi pengguna yang ingin mengolah data lebih lanjut di komputer
 
 ---
 
-## v1.5.0 — Widget Layar Depan & Baca Angka dari Foto
-Fokus mengurangi hambatan pencatatan rutin.
+## v1.5.0 *(Direncanakan)*
 - [ ] **Widget Layar Utama Android** — tampilkan jadwal minum obat berikutnya (centang langsung dari layar depan) dan ringkasan tensi/gula terakhir
-- [ ] **Pengingat Cadangan Berkala** — pengingat halus berkala (misal tiap 30 hari) untuk menyimpan file `.catatsehat` ke Google Drive atau memori HP
+- [ ] **Pengingat Cadangan Berkala** — pengingat berkala (misal tiap 30 hari) untuk menyimpan file `.catatsehat` ke Google Drive atau memori HP
 - [ ] **Bantu Baca Angka dari Foto (OCR Offline di Perangkat)** — baca angka alat tensi digital atau lembar lab langsung di perangkat tanpa internet, tetap dengan konfirmasi manual sebelum disimpan
 
 ---
