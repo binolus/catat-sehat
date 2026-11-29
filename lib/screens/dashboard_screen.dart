@@ -216,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 14),
           ],
 
-          // Tindak Lanjut Kesehatan (Pengingat Minum Obat + Stok Alert)
+          // Pengingat Minum Obat + Stok Alert
           _buildMedicationSummaryCard(),
           const SizedBox(height: 22),
 
@@ -423,276 +423,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMedicationSummaryCard() {
-    final cs = context.cs;
-    final greenFg = cs.statusFg(AppColors.normalGreen);
-    final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
-    final activeSchedules = _medSchedules.where((s) => s.active).toList();
-    final lowStockMeds = activeSchedules.where((s) => s.isLowStock).toList();
-    int totalSlots = 0;
-    int takenSlots = 0;
-    (MedicationSchedule, String)? nextDue;
-
     final todayKey = formatDateKey(DateTime.now());
-    final allSlots = <(MedicationSchedule, String)>[];
-    for (final s in activeSchedules) {
-      for (final t in s.times) {
-        allSlots.add((s, t));
-      }
-    }
-    allSlots.sort((a, b) => a.$2.compareTo(b.$2));
-    totalSlots = allSlots.length;
-
-    for (final slot in allSlots) {
-      final taken = _todayMedLogs.any(
-        (l) => l.scheduleId == slot.$1.id && l.scheduledTime == slot.$2,
-      );
-      if (taken) {
-        takenSlots++;
-      } else {
-        nextDue ??= slot;
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cs.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cs.border, width: cs.borderWidth),
-        boxShadow: cs.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Tindak Lanjut Kesehatan',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: cs.textPrimary,
+    return DashboardMedicationCard(
+      medications: _medSchedules,
+      todayMedLogs: _todayMedLogs,
+      onOpenMedications: () => _openAndRefresh(const MedicationScreen()),
+      onToggleSlot: (med, scheduledTime) async {
+        final res = await DatabaseHelper.instance.toggleMedicationTaken(
+          schedule: med,
+          scheduledTime: scheduledTime,
+          dateKey: todayKey,
+        );
+        if (res.taken && res.isLowStock && res.remainingStock != null) {
+          await NotificationService.instance
+              .showLowStockNotification(med, res.remainingStock!);
+          if (mounted) {
+            final unit = med.form.toLowerCase();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  res.remainingStock! <= 0
+                      ? 'Stok ${med.name} habis (0 $unit)!'
+                      : 'Stok ${med.name} menipis: sisa ${res.remainingStock} $unit.',
                 ),
               ),
-              InkWell(
-                onTap: () => _openAndRefresh(const MedicationScreen()),
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 19,
-                    color: cs.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (totalSlots == 0)
-            Column(
-              children: [
-                const SizedBox(height: 4),
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: cs.surfaceAlt,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.medication_outlined,
-                    size: 26,
-                    color: cs.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Belum ada pengingat minum obat yang aktif',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () => _openAndRefresh(const MedicationScreen()),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text(
-                    'Buat Pengingat Minum',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            )
-          else if (nextDue == null)
-            InkWell(
-              onTap: () => _openAndRefresh(const MedicationScreen()),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: greenBg,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded, color: greenFg, size: 26),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Semua obat hari ini sudah diminum ($takenSlots/$totalSlots)',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: greenFg,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: cs.surfaceAlt,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cs.border, width: cs.borderWidth),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      nextDue.$2,
-                      style: TextStyle(
-                        color: cs.isDark ? const Color(0xFF061526) : Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          nextDue.$1.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: cs.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          '${nextDue.$1.dosage} • ${nextDue.$1.rule} ($takenSlots/$totalSlots)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () async {
-                      final med = nextDue!.$1;
-                      final res =
-                          await DatabaseHelper.instance.toggleMedicationTaken(
-                        schedule: med,
-                        scheduledTime: nextDue.$2,
-                        dateKey: todayKey,
-                      );
-                      if (res.taken &&
-                          res.isLowStock &&
-                          res.remainingStock != null) {
-                        await NotificationService.instance
-                            .showLowStockNotification(med, res.remainingStock!);
-                        if (mounted) {
-                          final unit = med.form.toLowerCase();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                res.remainingStock! <= 0
-                                    ? 'Stok ${med.name} habis (0 $unit)!'
-                                    : 'Stok ${med.name} menipis: sisa ${res.remainingStock} $unit.',
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                      _loadAll();
-                    },
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: const Text('Minum', style: TextStyle(fontSize: 12.5)),
-                  ),
-                ],
-              ),
-            ),
-          if (lowStockMeds.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Builder(
-              builder: (_) {
-                final hasEmpty = lowStockMeds.any((m) => m.isOutOfStock);
-                final base = hasEmpty ? AppColors.highRed : AppColors.riskOrange;
-                final fg = cs.statusFg(base);
-                final bg = cs.statusBg(
-                  fg,
-                  hasEmpty ? AppColors.highRedBg : AppColors.riskOrangeBg,
-                );
-                return InkWell(
-                  onTap: () => _openAndRefresh(const MedicationScreen()),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.inventory_2_outlined, size: 16, color: fg),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Stok menipis: ${lowStockMeds.map((m) => '${m.name} (${m.stockCount})').join(', ')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: fg,
-                            ),
-                          ),
-                        ),
-                        Icon(Icons.chevron_right_rounded, size: 16, color: fg),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ],
-      ),
+            );
+          }
+        }
+        _loadAll();
+      },
     );
   }
 
@@ -1310,6 +1069,273 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+class DashboardMedicationCard extends StatelessWidget {
+  final List<MedicationSchedule> medications;
+  final List<MedicationLog> todayMedLogs;
+  final VoidCallback onOpenMedications;
+  final Future<void> Function(MedicationSchedule med, String scheduledTime)
+      onToggleSlot;
+
+  const DashboardMedicationCard({
+    super.key,
+    required this.medications,
+    required this.todayMedLogs,
+    required this.onOpenMedications,
+    required this.onToggleSlot,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final greenFg = cs.statusFg(AppColors.normalGreen);
+    final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
+    final activeSchedules = medications.where((s) => s.active).toList();
+    final lowStockMeds = activeSchedules.where((s) => s.isLowStock).toList();
+    int totalSlots = 0;
+    int takenSlots = 0;
+    (MedicationSchedule, String)? nextDue;
+
+    final allSlots = <(MedicationSchedule, String)>[];
+    for (final s in activeSchedules) {
+      for (final t in s.times) {
+        allSlots.add((s, t));
+      }
+    }
+    allSlots.sort((a, b) => a.$2.compareTo(b.$2));
+    totalSlots = allSlots.length;
+
+    for (final slot in allSlots) {
+      final taken = todayMedLogs.any(
+        (l) => l.scheduleId == slot.$1.id && l.scheduledTime == slot.$2,
+      );
+      if (taken) {
+        takenSlots++;
+      } else {
+        nextDue ??= slot;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.border, width: cs.borderWidth),
+        boxShadow: cs.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Pengingat Minum Obat',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: cs.textPrimary,
+                ),
+              ),
+              InkWell(
+                onTap: onOpenMedications,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 19,
+                    color: cs.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (totalSlots == 0)
+            SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: cs.surfaceAlt,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.medication_outlined,
+                      size: 26,
+                      color: cs.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Belum ada pengingat minum obat yang aktif',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: cs.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: onOpenMedications,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text(
+                      'Buat Pengingat Minum Obat',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (nextDue == null)
+            InkWell(
+              onTap: onOpenMedications,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: greenBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: greenFg, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Semua obat hari ini sudah diminum ($takenSlots/$totalSlots)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: greenFg,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.surfaceAlt,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      nextDue.$2,
+                      style: TextStyle(
+                        color: cs.isDark ? const Color(0xFF061526) : Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nextDue.$1.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                            color: cs.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          '${nextDue.$1.dosage} • ${nextDue.$1.rule} ($takenSlots/$totalSlots)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => onToggleSlot(nextDue!.$1, nextDue.$2),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: const Text('Minum', style: TextStyle(fontSize: 12.5)),
+                  ),
+                ],
+              ),
+            ),
+          if (lowStockMeds.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Builder(
+              builder: (_) {
+                final hasEmpty = lowStockMeds.any((m) => m.isOutOfStock);
+                final base = hasEmpty ? AppColors.highRed : AppColors.riskOrange;
+                final fg = cs.statusFg(base);
+                final bg = cs.statusBg(
+                  fg,
+                  hasEmpty ? AppColors.highRedBg : AppColors.riskOrangeBg,
+                );
+                return InkWell(
+                  onTap: onOpenMedications,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined, size: 16, color: fg),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Stok menipis: ${lowStockMeds.map((m) => '${m.name} (${m.stockCount})').join(', ')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 16, color: fg),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

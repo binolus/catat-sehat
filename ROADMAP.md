@@ -37,6 +37,10 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 - [x] **Halaman Setup Profil Awal (First-Time Onboarding)** — muncul sekali saat instalasi baru (pengguna lama saat update otomatis dilewati) untuk mengisi foto profil (opsional), nama panggilan, dan jenis kelamin, dilengkapi tombol **Lewati** serta opsi **Pulihkan Backup (.catatsehat)**
 - [x] **Format Catatan Rilis & Roadmap Tanpa Slogan** — hapus judul slogan/jargon di halaman Catatan Rilis, roadmap, dan deskripsi GitHub Releases agar langsung nomor versi dan daftar perubahan
 
+## v1.1.5 *(Dirilis)*
+- [x] **Perbaikan Posisi Isi Kartu Pengingat Minum Obat di Beranda** — ikon, teks, dan tombol saat belum ada jadwal obat kini rata tengah di semua ukuran layar HP
+- [x] **Perbaikan Label Pengingat Minum Obat** — ganti judul "Tindak Lanjut Kesehatan" menjadi "Pengingat Minum Obat" dan lengkapi teks tombol menjadi "Buat Pengingat Minum Obat"
+
 ---
 
 ## v1.2.0 *(Berikutnya)*

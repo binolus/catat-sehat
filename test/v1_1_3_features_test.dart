@@ -98,6 +98,7 @@ void main() {
       );
 
       expect(find.text('Catatan Rilis'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('v1.1.3'), 300);
       expect(find.text('v1.1.3'), findsOneWidget);
       expect(find.text('Versi Terpasang'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('v1.1.2'), 300);

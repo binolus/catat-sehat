@@ -613,7 +613,7 @@ class _MedicationScreenState extends State<MedicationScreen>
         title: const Text('Pengingat Minum Obat'),
         actions: [
           IconButton(
-            tooltip: 'Buat Pengingat Minum',
+            tooltip: 'Buat Pengingat Minum Obat',
             onPressed: () => _openForm(),
             icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
           ),
@@ -899,7 +899,7 @@ class _MedicationScreenState extends State<MedicationScreen>
           child: FilledButton.icon(
             onPressed: () => _openForm(),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Buat Pengingat Minum'),
+            label: const Text('Buat Pengingat Minum Obat'),
           ),
         ),
       ),
@@ -941,7 +941,7 @@ class _EmptyMedView extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Buat Pengingat Minum'),
+              label: const Text('Buat Pengingat Minum Obat'),
             ),
           ],
         ),

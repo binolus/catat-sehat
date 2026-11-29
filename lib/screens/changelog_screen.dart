@@ -28,6 +28,23 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.1.5',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Posisi Isi Kartu Pengingat Minum Obat di Beranda',
+          description:
+              'Ikon, teks, dan tombol saat belum ada jadwal obat kini rata tengah secara konsisten di semua ukuran layar HP.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Label Kartu & Tombol Pengingat Minum Obat',
+          description:
+              'Mengganti judul "Tindak Lanjut Kesehatan" di Beranda menjadi "Pengingat Minum Obat" dan melengkapi teks tombol menjadi "Buat Pengingat Minum Obat".',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.4',
       items: [
         ChangelogEntry(
