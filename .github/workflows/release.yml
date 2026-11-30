@@ -173,18 +173,26 @@ jobs:
           UNI_MB: ${{ steps.apks.outputs.uni_mb }}
         run: |
           NOTES_FILE="${RUNNER_TEMP}/release_notes.md"
-          cat > "$NOTES_FILE" <<EOF
-          ### Perubahan
-          - (Lengkapi catatan perubahan sebelum klik **Publish release**.)
-
-          ### Pilihan Unduhan APK
-          - `catat-sehat-${TAG}-arm64-v8a.apk` (~${ARM_MB} MB) - disarankan untuk mayoritas HP Android modern (64-bit ARM).
-          - `catat-sehat-${TAG}-universal.apk` (~${UNI_MB} MB) - untuk HP Android 32-bit lama, emulator, atau jika tidak yakin arsitektur perangkat.
-
-          ### SHA-256
-          - `catat-sehat-${TAG}-arm64-v8a.apk`: `${ARM_SHA}`
-          - `catat-sehat-${TAG}-universal.apk`: `${UNI_SHA}`
-          EOF
+          python3 - <<'PYEOF'
+          import os
+          tag = os.environ["TAG"]
+          arm_mb = os.environ["ARM_MB"]
+          uni_mb = os.environ["UNI_MB"]
+          arm_sha = os.environ["ARM_SHA"]
+          uni_sha = os.environ["UNI_SHA"]
+          notes = (
+              "### Perubahan\n"
+              "- (Lengkapi catatan perubahan sebelum klik **Publish release**.)\n\n"
+              "### Pilihan Unduhan APK\n"
+              f"- `catat-sehat-{tag}-arm64-v8a.apk` (~{arm_mb} MB) - disarankan untuk mayoritas HP Android modern (64-bit ARM).\n"
+              f"- `catat-sehat-{tag}-universal.apk` (~{uni_mb} MB) - untuk HP Android 32-bit lama, emulator, atau jika tidak yakin arsitektur perangkat.\n\n"
+              "### SHA-256\n"
+              f"- `catat-sehat-{tag}-arm64-v8a.apk`: `{arm_sha}`\n"
+              f"- `catat-sehat-{tag}-universal.apk`: `{uni_sha}`\n"
+          )
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "release_notes.md"), "w", encoding="utf-8") as f:
+              f.write(notes)
+          PYEOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ARM_APK" "$UNI_APK" --clobber
