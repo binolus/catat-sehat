@@ -90,6 +90,10 @@ flutter build apk --release
 
 Catat Sehat adalah alat bantu pencatatan mandiri, **bukan alat diagnosis medis**. Konsultasikan hasil pemeriksaan laboratorium maupun keputusan pengobatan dengan dokter atau tenaga kesehatan.
 
+## Catatan Pengembangan
+
+Sebagian besar penulisan kode pada proyek ini dibantu oleh AI menggunakan **OpenCode** dengan **Antigravity**. Meski demikian, seluruh fitur, alur pemakaian, dan rilis APK selalu diuji secara mandiri di perangkat Android pribadi sebelum dipublikasikan.
+
 ## Roadmap
 
 Lihat rencana pengembangan `v1.1.0` – `v1.5.0` di [ROADMAP.md](ROADMAP.md).
