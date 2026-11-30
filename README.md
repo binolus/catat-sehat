@@ -16,6 +16,9 @@
   <a href="https://github.com/binolus/catat-sehat/releases/latest">
     <img src="https://img.shields.io/github/v/release/binolus/catat-sehat?label=Unduh%20APK&color=1976D2&style=for-the-badge" alt="Unduh APK Terbaru" />
   </a>
+  <a href="https://github.com/binolus/catat-sehat/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/binolus/catat-sehat/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI Status" />
+  </a>
   <img src="https://img.shields.io/badge/Platform-Android-04B4AC?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/binolus/catat-sehat?color=1E9E5A&style=for-the-badge" alt="GPLv3 License" />

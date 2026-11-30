@@ -1,0 +1,202 @@
+name: Build & Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      create_draft_release:
+        description: 'Buat Draft GitHub Release (khusus jika dijalankan pada tag v*)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Signed APKs
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_CERT_SHA256: f3fb9e90f4dd3b7969e35f353377887df2ad6e08e2b033e5c6b93792ead7c52f
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version tag
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            PUB_VER=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | cut -d'+' -f1)
+            TAG="v${PUB_VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected version tag: ${TAG}"
+
+      - name: Install SQLite native library for FFI tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          SDKMGR="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses > /dev/null || true
+          fi
+
+      - name: Install dependencies & verify tests
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test
+
+      - name: Configure release signing keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing Android signing secrets."
+            exit 1
+          fi
+          KEYSTORE_PATH="${RUNNER_TEMP}/catat_sehat_release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=${KEYSTORE_PATH}
+          EOF
+          chmod 600 android/key.properties
+
+      - name: Tune Gradle JVM memory for runner
+        run: |
+          sed -i 's/-Xmx8G -XX:MaxMetaspaceSize=4G/-Xmx4G -XX:MaxMetaspaceSize=2G/' android/gradle.properties
+
+      - name: Build arm64-v8a release APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Build universal release APK
+        run: flutter build apk --release
+
+      - name: Stage, verify signatures, and compute SHA-256
+        id: apks
+        shell: bash
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          OUT_DIR="${RUNNER_TEMP}/release_apks"
+          mkdir -p "$OUT_DIR"
+
+          ARM_APK="${OUT_DIR}/catat-sehat-${TAG}-arm64-v8a.apk"
+          UNI_APK="${OUT_DIR}/catat-sehat-${TAG}-universal.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$ARM_APK"
+          cp build/app/outputs/flutter-apk/app-release.apk "$UNI_APK"
+
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in ANDROID_HOME/build-tools"
+            exit 1
+          fi
+
+          for APK in "$ARM_APK" "$UNI_APK"; do
+            echo "=== Verifying $(basename "$APK") ==="
+            CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK")
+            echo "$CERT_OUT" | grep -i "SHA-256"
+            if ! echo "$CERT_OUT" | grep -qi "$EXPECTED_CERT_SHA256"; then
+              echo "::error::APK signing certificate mismatch for $APK"
+              exit 1
+            fi
+          done
+
+          ARM_SHA=$(sha256sum "$ARM_APK" | awk '{print toupper($1)}')
+          UNI_SHA=$(sha256sum "$UNI_APK" | awk '{print toupper($1)}')
+          ARM_MB=$(awk -v b="$(stat -c%s "$ARM_APK")" 'BEGIN { printf "%.1f", b / 1048576 }')
+          UNI_MB=$(awk -v b="$(stat -c%s "$UNI_APK")" 'BEGIN { printf "%.1f", b / 1048576 }')
+
+          {
+            echo "${ARM_SHA}  $(basename "$ARM_APK")"
+            echo "${UNI_SHA}  $(basename "$UNI_APK")"
+          } > "${OUT_DIR}/SHA256SUMS.txt"
+
+          echo "out_dir=${OUT_DIR}" >> "$GITHUB_OUTPUT"
+          echo "arm_apk=${ARM_APK}" >> "$GITHUB_OUTPUT"
+          echo "uni_apk=${UNI_APK}" >> "$GITHUB_OUTPUT"
+          echo "arm_sha=${ARM_SHA}" >> "$GITHUB_OUTPUT"
+          echo "uni_sha=${UNI_SHA}" >> "$GITHUB_OUTPUT"
+          echo "arm_mb=${ARM_MB}" >> "$GITHUB_OUTPUT"
+          echo "uni_mb=${UNI_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: catat-sehat-${{ steps.version.outputs.tag }}-apks
+          path: ${{ steps.apks.outputs.out_dir }}/*
+          retention-days: 14
+
+      - name: Create Draft GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_draft_release == true && startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ARM_APK: ${{ steps.apks.outputs.arm_apk }}
+          UNI_APK: ${{ steps.apks.outputs.uni_apk }}
+          ARM_SHA: ${{ steps.apks.outputs.arm_sha }}
+          UNI_SHA: ${{ steps.apks.outputs.uni_sha }}
+          ARM_MB: ${{ steps.apks.outputs.arm_mb }}
+          UNI_MB: ${{ steps.apks.outputs.uni_mb }}
+        run: |
+          NOTES_FILE="${RUNNER_TEMP}/release_notes.md"
+          cat > "$NOTES_FILE" <<EOF
+          ### Perubahan
+          - (Lengkapi catatan perubahan sebelum klik **Publish release**.)
+
+          ### Pilihan Unduhan APK
+          - `catat-sehat-${TAG}-arm64-v8a.apk` (~${ARM_MB} MB) - disarankan untuk mayoritas HP Android modern (64-bit ARM).
+          - `catat-sehat-${TAG}-universal.apk` (~${UNI_MB} MB) - untuk HP Android 32-bit lama, emulator, atau jika tidak yakin arsitektur perangkat.
+
+          ### SHA-256
+          - `catat-sehat-${TAG}-arm64-v8a.apk`: `${ARM_SHA}`
+          - `catat-sehat-${TAG}-universal.apk`: `${UNI_SHA}`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARM_APK" "$UNI_APK" --clobber
+          else
+            gh release create "$TAG" "$ARM_APK" "$UNI_APK" \
+              --title "$TAG" \
+              --notes-file "$NOTES_FILE" \
+              --draft
+          fi
+
+      - name: Cleanup signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f android/key.properties "${RUNNER_TEMP}/catat_sehat_release.jks"
