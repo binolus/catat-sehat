@@ -70,6 +70,12 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.2.1 *(Dirilis)*
+- [x] **Refresh Rate Layar 90Hz / 120Hz di ColorOS / Realme UI** — perbaikan agar pilihan refresh rate 90Hz dan 120Hz benar-benar diterapkan di HP dengan ColorOS / Realme UI (misal Realme GT7) dengan menggunakan mode tampilan yang didukung sistem secara langsung, sehingga refresh rate tidak lagi tertahan di 60Hz
+- [x] **Akses Kelola Profil Keluarga dari Tab Profil** — tombol **Kelola Profil Keluarga** kini tersedia langsung di tab **Profil**, sehingga lebih mudah menambah, mengubah, atau berpindah profil anggota keluarga
+
+---
+
 ## v1.3.0 *(Direncanakan)*
 - [ ] **Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)** — jadwal pengingat cek tekanan darah 2x sehari (pagi & malam) selama 3–7 hari jelang kontrol dokter atau 1–3x seminggu saat tensi stabil, lengkap dengan timer jeda 1 menit untuk 2x ukur otomatis dirata-rata dan checklist singkat sebelum tensi
 - [ ] **Lampiran Foto Lembar Lab & Resep (Lokal)** — simpan foto terkompresi di penyimpanan internal aplikasi tanpa memenuhi galeri utama
