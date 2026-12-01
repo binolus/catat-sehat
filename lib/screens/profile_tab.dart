@@ -8,6 +8,7 @@ import '../data/pdf_report_service.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import 'family_profiles_screen.dart';
 import 'reference_standards_screen.dart';
 
 class ProfileTab extends StatefulWidget {
@@ -27,6 +28,24 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
+  Future<void> _openFamilyProfiles() async {
+    final activeId = DatabaseHelper.instance.activeProfileId ?? widget.profile.id;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FamilyProfilesScreen(
+          activeProfileId: activeId,
+          onProfileSwitched: (_) async {
+            // Reload dashboard by notifying parent
+            await widget.onProfileUpdated(widget.profile);
+          },
+        ),
+      ),
+    );
+    // After returning from family profiles, reload parent
+    await widget.onProfileUpdated(widget.profile);
+  }
+
   late TextEditingController _nameCtrl;
   late Gender _gender;
   String? _photoPath;
@@ -719,6 +738,20 @@ class _ProfileTabState extends State<ProfileTab> {
               color: greenFg,
             ),
           ],
+        ),
+        const SizedBox(height: 14),
+
+        // Family profile management entry (Multi-Profil Keluarga, v1.2.0)
+        OutlinedButton.icon(
+          onPressed: _openFamilyProfiles,
+          icon: const Icon(Icons.people_alt_outlined, size: 18),
+          label: const Text('Kelola Profil Keluarga'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
         ),
         const SizedBox(height: 14),
 

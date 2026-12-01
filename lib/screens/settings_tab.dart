@@ -88,7 +88,7 @@ class _ScopeChip extends StatelessWidget {
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.2.0';
+  String _appVersion = '1.2.1';
   NotificationStatus? _notifStatus;
 
   @override
@@ -137,7 +137,14 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
     await DatabaseHelper.instance.saveProfile(next);
     AppSettingsController.instance.applyProfile(next);
     if (next.preferredRefreshRate != widget.profile.preferredRefreshRate) {
-      await RefreshRateService.setRefreshRate(next.preferredRefreshRate);
+      // Look up the exact display mode id first. ColorOS / Realme UI honor
+      // preferredDisplayModeId reliably where preferredRefreshRate alone is
+      // silently ignored.
+      final mode = await RefreshRateService.findModeForRate(next.preferredRefreshRate);
+      await RefreshRateService.setRefreshRate(
+        next.preferredRefreshRate,
+        modeId: mode?.modeId,
+      );
     }
     await widget.onProfileUpdated(next);
   }

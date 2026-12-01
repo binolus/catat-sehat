@@ -30,6 +30,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "cancelDownload" -> handleCancelDownload(call.arguments, result)
                     "installApk" -> handleInstallApk(call.arguments, result)
                     "getDisplayRefreshRate" -> result.success(handleGetDisplayRefreshRate())
+                    "getSupportedModes" -> result.success(handleGetSupportedModes())
                     "setRefreshRate" -> handleSetRefreshRate(call.arguments, result)
                     else -> result.notImplemented()
                 }
@@ -231,21 +232,63 @@ class MainActivity : FlutterFragmentActivity() {
         return display?.refreshRate ?: 60f
     }
 
+    private fun handleGetSupportedModes(): List<Map<String, Any?>> {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        } ?: return emptyList()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return emptyList()
+        return display.supportedModes.map { mode ->
+            mapOf(
+                "modeId" to mode.modeId,
+                "width" to mode.physicalWidth,
+                "height" to mode.physicalHeight,
+                "refreshRate" to mode.refreshRate
+            )
+        }
+    }
+
     private fun handleSetRefreshRate(arguments: Any?, result: MethodChannel.Result) {
         val args = arguments as? Map<*, *>
         val rate = (args?.get("rate") as? Number)?.toFloat() ?: 60f
+        val modeId = (args?.get("modeId") as? Number)?.toInt() ?: -1
+
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    display
-                } else {
-                    @Suppress("DEPRECATION")
-                    windowManager.defaultDisplay
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && display != null) {
+                // Use preferredDisplayModeId: ColorOS / Realme UI honor this
+                // where preferredRefreshRate alone is ignored.
+                if (modeId >= 0) {
+                    val params = window.attributes
+                    params.preferredDisplayModeId = modeId
+                    window.attributes = params
+                    result.success(true)
+                    return
                 }
-                val params = window.attributes
-                params.preferredRefreshRate = rate
-                window.attributes = params
-                result.success(true)
+
+                // Find a mode matching the requested refresh rate (closest).
+                val modes = display.supportedModes
+                val best = modes.minByOrNull { m -> Math.abs(m.refreshRate - rate) }
+                if (best != null) {
+                    val params = window.attributes
+                    params.preferredDisplayModeId = best.modeId
+                    params.preferredRefreshRate = best.refreshRate
+                    window.attributes = params
+                    result.success(true)
+                } else {
+                    val params = window.attributes
+                    params.preferredRefreshRate = rate
+                    window.attributes = params
+                    result.success(true)
+                }
             } else {
                 result.success(false)
             }

@@ -28,6 +28,23 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.2.1',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Refresh Rate Layar 90Hz / 120Hz di ColorOS / Realme UI',
+          description:
+              'Perbaikan agar pilihan refresh rate 90Hz dan 120Hz benar-benar diterapkan di HP dengan ColorOS / Realme UI (misal Realme GT7). Kini menggunakan mode tampilan yang didukung sistem secara langsung, sehingga refresh rate tidak lagi tertahan di 60Hz.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Akses Kelola Profil Keluarga dari Tab Profil',
+          description:
+              'Tombol "Kelola Profil Keluarga" kini tersedia langsung di tab Profil, sehingga lebih mudah menambah, mengubah, atau berpindah profil anggota keluarga.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.2.0',
       items: [
         ChangelogEntry(

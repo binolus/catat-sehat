@@ -298,10 +298,11 @@ void main() {
       expect(pdfY, greaterThan(statsY));
       expect(find.text('Ekspor Ringkasan PDF untuk Dokter'), findsOneWidget);
 
-      // Tap PDF export opens bottom sheet with Pilih Rentang Tanggal
+      // Tap PDF export opens bottom sheet with Pilih Rentang Tanggal PDF
+      await tester.ensureVisible(find.text('Ekspor Ringkasan PDF untuk Dokter'));
       await tester.tap(find.text('Ekspor Ringkasan PDF untuk Dokter'));
       await tester.pumpAndSettle();
-      expect(find.text('Pilih Rentang Tanggal'), findsOneWidget);
+      expect(find.text('Pilih Rentang Tanggal PDF'), findsOneWidget);
     });
 
     testWidgets('SettingsTab displays Tampilan, Notifikasi, Kunci Aplikasi, Cadangan, and Pembaruan', (tester) async {
