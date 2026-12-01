@@ -190,14 +190,22 @@ class CatatSehatBackupCodec {
 class BackupService {
   /// Exports `.catatsehat` file using Android Storage Access Framework (Google Drive / Lokal)
   /// or native desktop save dialog.
-  static Future<Uri?> exportBackupViaSaf({String? password}) async {
-    final map = await DatabaseHelper.instance.exportBackupMap();
+  static Future<Uri?> exportBackupViaSaf({
+    String? password,
+    bool allProfiles = false,
+  }) async {
+    final map = allProfiles
+        ? await DatabaseHelper.instance.exportAllProfilesBackupMap()
+        : await DatabaseHelper.instance.exportBackupMap();
     final bytes = await CatatSehatBackupCodec.encode(map, password: password);
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-    final fileName = 'catat_sehat_$stamp.catatsehat';
+    final suffix = allProfiles ? '_semua_profil' : '';
+    final fileName = 'catat_sehat_$stamp$suffix.catatsehat';
 
     return FilePicker.saveFile(
-      dialogTitle: 'Simpan Backup Catat Sehat (.catatsehat)',
+      dialogTitle: allProfiles
+          ? 'Simpan Backup Semua Profil (.catatsehat)'
+          : 'Simpan Backup Profil Aktif (.catatsehat)',
       fileName: fileName,
       bytes: bytes,
       mimeType: 'application/octet-stream',
@@ -229,6 +237,7 @@ class BackupService {
       decoded,
       mode: mode,
     );
+    // A newly restored profile becomes the active profile (v1.2.0 multi-profile).
     final profile = await DatabaseHelper.instance.getProfile();
     AppSettingsController.instance.applyProfile(profile);
     // Re-sync local notifications for restored medication schedules

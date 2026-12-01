@@ -29,6 +29,8 @@ class MainActivity : FlutterFragmentActivity() {
                     "getDownloadStatus" -> handleGetDownloadStatus(call.arguments, result)
                     "cancelDownload" -> handleCancelDownload(call.arguments, result)
                     "installApk" -> handleInstallApk(call.arguments, result)
+                    "getDisplayRefreshRate" -> result.success(handleGetDisplayRefreshRate())
+                    "setRefreshRate" -> handleSetRefreshRate(call.arguments, result)
                     else -> result.notImplemented()
                 }
             }
@@ -216,6 +218,39 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(true)
         } catch (e: Exception) {
             result.error("CANCEL_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleGetDisplayRefreshRate(): Float {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+        return display?.refreshRate ?: 60f
+    }
+
+    private fun handleSetRefreshRate(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val rate = (args?.get("rate") as? Number)?.toFloat() ?: 60f
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    display
+                } else {
+                    @Suppress("DEPRECATION")
+                    windowManager.defaultDisplay
+                }
+                val params = window.attributes
+                params.preferredRefreshRate = rate
+                window.attributes = params
+                result.success(true)
+            } else {
+                result.success(false)
+            }
+        } catch (e: Exception) {
+            result.error("REFRESH_RATE_ERROR", e.message, null)
         }
     }
 

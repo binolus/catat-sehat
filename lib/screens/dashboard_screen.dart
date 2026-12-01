@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
+import '../data/background_update_checker.dart';
 import '../data/notification_service.dart';
 import '../data/update_service.dart';
 import '../domain/health_classifier.dart';
@@ -16,6 +17,7 @@ import 'customize_cards_screen.dart';
 import 'kidney_detail_screen.dart';
 import 'liver_detail_screen.dart';
 import 'medication_screen.dart';
+import 'family_profiles_screen.dart';
 import 'profile_tab.dart';
 import 'settings_tab.dart';
 import 'uric_acid_detail_screen.dart';
@@ -31,6 +33,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   UserProfile _profile = const UserProfile(name: 'Pengguna', gender: Gender.male);
+  List<FamilyProfile> _familyProfiles = [];
+  int _activeProfileId = 1;
   List<CardSetting> _cardSettings = [];
   BmiRecord? _latestBmi;
   BloodPressureRecord? _latestBp;
@@ -46,6 +50,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _currentTab = 0; // 0 = Beranda, 1 = Profil, 2 = Pengaturan
   bool _loading = true;
 
+
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +59,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (widget.checkUpdateOnInit) {
       _checkUpdateSilently();
     }
+    // Clean up leftover update APKs from previous runs.
+    UpdateService.cleanupOldApks();
+    // Run one background update check; posts a notification only when the
+    // user opted in and a newer version exists.
+    BackgroundUpdateChecker.instance.checkNow();
   }
 
   Future<void> _checkUpdateSilently() async {
@@ -70,6 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final todayKey = formatDateKey(DateTime.now());
     final results = await Future.wait([
       db.getProfile(),
+      db.getProfiles(),
       db.getCardSettings(),
       db.getBmiRecords(),
       db.getBloodPressureRecords(),
@@ -84,19 +96,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ]);
 
     if (!mounted) return;
-    final bmiList = results[2] as List<BmiRecord>;
-    final bpList = results[3] as List<BloodPressureRecord>;
-    final bsList = results[4] as List<BloodSugarRecord>;
-    final cholList = results[5] as List<CholesterolRecord>;
-    final uricList = results[6] as List<UricAcidRecord>;
-    final liverList = results[7] as List<LiverRecord>;
-    final kidneyList = results[8] as List<KidneyRecord>;
+    final bmiList = results[3] as List<BmiRecord>;
+    final bpList = results[4] as List<BloodPressureRecord>;
+    final bsList = results[5] as List<BloodSugarRecord>;
+    final cholList = results[6] as List<CholesterolRecord>;
+    final uricList = results[7] as List<UricAcidRecord>;
+    final liverList = results[8] as List<LiverRecord>;
+    final kidneyList = results[9] as List<KidneyRecord>;
     final loadedProfile = results[0] as UserProfile;
+    final familyProfiles = results[1] as List<FamilyProfile>;
+    final activeProfileId = familyProfiles.isNotEmpty
+        ? (familyProfiles.firstWhere(
+            (p) => p.id == (db.activeProfileId ?? loadedProfile.id),
+            orElse: () => familyProfiles.first,
+          ).id ?? loadedProfile.id)
+        : loadedProfile.id;
     AppSettingsController.instance.applyProfile(loadedProfile);
 
     setState(() {
       _profile = loadedProfile;
-      _cardSettings = results[1] as List<CardSetting>;
+      _familyProfiles = familyProfiles;
+      _activeProfileId = activeProfileId;
+      _cardSettings = results[2] as List<CardSetting>;
       _latestBmi = bmiList.isNotEmpty ? bmiList.first : null;
       _latestBp = bpList.isNotEmpty ? bpList.first : null;
       _latestBs = bsList.isNotEmpty ? bsList.first : null;
@@ -104,9 +125,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _latestUric = uricList.isNotEmpty ? uricList.first : null;
       _latestLiver = liverList.isNotEmpty ? liverList.first : null;
       _latestKidney = kidneyList.isNotEmpty ? kidneyList.first : null;
-      _medSchedules = results[9] as List<MedicationSchedule>;
-      _todayMedLogs = results[10] as List<MedicationLog>;
-      _stats = results[11] as ProfileStats;
+      _medSchedules = results[10] as List<MedicationSchedule>;
+      _todayMedLogs = results[11] as List<MedicationLog>;
+      _stats = results[12] as ProfileStats;
       _loading = false;
     });
   }
@@ -118,6 +139,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _goToProfileTab() {
     setState(() => _currentTab = 1);
+  }
+
+  Future<void> _openFamilyProfiles() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FamilyProfilesScreen(
+          activeProfileId: _activeProfileId,
+          onProfileSwitched: (profileId) async {
+            await _loadAll();
+          },
+        ),
+      ),
+    );
+    _loadAll();
   }
 
   Widget _buildHomeTab(List<CardSetting> visibleCards) {
@@ -150,15 +186,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Halo, ${_profile.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: cs.textPrimary,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Halo, ${_profile.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: cs.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (_familyProfiles.length > 1) ...[
+                            const SizedBox(width: 6),
+                            InkWell(
+                              onTap: _openFamilyProfiles,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: cs.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.swap_horiz_rounded,
+                                        size: 14, color: cs.primary),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'Ganti',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: cs.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/backup_service.dart';
 import '../data/database_helper.dart';
 import '../data/notification_service.dart';
+import '../data/refresh_rate_service.dart';
 import '../data/update_service.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
@@ -27,10 +28,67 @@ class SettingsTab extends StatefulWidget {
   State<SettingsTab> createState() => _SettingsTabState();
 }
 
+class _ScopeChip extends StatelessWidget {
+  final bool selected;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ScopeChip({
+    required this.selected,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? cs.primary.withValues(alpha: 0.10)
+              : cs.surfaceAlt,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? cs.primary : cs.border,
+            width: selected ? 1.6 : cs.borderWidth,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? cs.primary : cs.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                color: cs.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.1.8';
+  String _appVersion = '1.2.0';
   NotificationStatus? _notifStatus;
 
   @override
@@ -78,6 +136,9 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   Future<void> _updateAppearance(UserProfile next) async {
     await DatabaseHelper.instance.saveProfile(next);
     AppSettingsController.instance.applyProfile(next);
+    if (next.preferredRefreshRate != widget.profile.preferredRefreshRate) {
+      await RefreshRateService.setRefreshRate(next.preferredRefreshRate);
+    }
     await widget.onProfileUpdated(next);
   }
 
@@ -194,7 +255,9 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
     String? errText;
     final cs = context.cs;
 
-    final result = await showModalBottomSheet<({bool proceed, String? password})>(
+    bool allProfiles = false;
+    final result = await showModalBottomSheet<
+        ({bool proceed, String? password, bool allProfiles})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.sheetBg,
@@ -296,6 +359,39 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                   ],
                 ],
                 const SizedBox(height: 18),
+                Text(
+                  'Pilih Profil',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: pcs.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ScopeChip(
+                        selected: !allProfiles,
+                        label: 'Profil Aktif',
+                        subtitle: 'Data profil yang sedang dipakai',
+                        onTap: () =>
+                            setModalState(() => allProfiles = false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ScopeChip(
+                        selected: allProfiles,
+                        label: 'Semua Profil',
+                        subtitle: 'Data seluruh anggota keluarga',
+                        onTap: () =>
+                            setModalState(() => allProfiles = true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
                 FilledButton.icon(
                   onPressed: () {
                     if (usePassword) {
@@ -311,9 +407,9 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                             () => errText = 'Konfirmasi kata sandi tidak cocok.');
                         return;
                       }
-                      Navigator.pop(ctx, (proceed: true, password: p1));
+                      Navigator.pop(ctx, (proceed: true, password: p1, allProfiles: allProfiles));
                     } else {
-                      Navigator.pop(ctx, (proceed: true, password: null));
+                      Navigator.pop(ctx, (proceed: true, password: null, allProfiles: allProfiles));
                     }
                   },
                   icon: const Icon(Icons.cloud_upload_outlined, size: 18),
@@ -327,11 +423,15 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
     );
 
     if (result == null || !result.proceed) return;
+    allProfiles = result.allProfiles;
 
     setState(() => _busyAction = true);
     try {
       final savedUri =
-          await BackupService.exportBackupViaSaf(password: result.password);
+          await BackupService.exportBackupViaSaf(
+            password: result.password,
+            allProfiles: allProfiles,
+          );
       if (savedUri == null) {
         _snack('Penyimpanan backup dibatalkan.');
       } else {
@@ -816,6 +916,46 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                   style: TextStyle(fontSize: 12, color: cs.textSecondary),
                 ),
               ),
+              Divider(height: 1, color: cs.border),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.speed_rounded, size: 20, color: cs.primary),
+                ),
+                title: Text(
+                  'Refresh Rate Layar',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Pilih 60Hz, 90Hz, atau 120Hz sesuai dukungan layar',
+                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
+                ),
+                trailing: DropdownButton<double>(
+                  value: widget.profile.preferredRefreshRate,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: 60.0, child: Text('60Hz')),
+                    DropdownMenuItem(value: 90.0, child: Text('90Hz')),
+                    DropdownMenuItem(value: 120.0, child: Text('120Hz')),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _updateAppearance(
+                      widget.profile.copyWith(preferredRefreshRate: v),
+                    );
+                  },
+                ),
+              ),
             ],
           ),
         ),
@@ -1165,6 +1305,39 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                   style: TextStyle(fontSize: 12, color: cs.textSecondary),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded, color: cs.textMuted),
+              ),
+              Divider(height: 1, indent: 16, endIndent: 16, color: cs.border),
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                value: widget.profile.bgUpdateCheckEnabled,
+                onChanged: (v) => _updateAppearance(
+                  widget.profile.copyWith(bgUpdateCheckEnabled: v),
+                ),
+                secondary: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.notifications_active_outlined,
+                    size: 20,
+                    color: cs.primary,
+                  ),
+                ),
+                title: Text(
+                  'Notifikasi Pembaruan Otomatis',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Beri tahu saat ada versi baru, tanpa perlu buka aplikasi',
+                  style: TextStyle(fontSize: 12, color: cs.textSecondary),
+                ),
               ),
             ],
           ),

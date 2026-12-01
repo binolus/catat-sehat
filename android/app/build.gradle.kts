@@ -1,4 +1,5 @@
 import java.util.Properties
+import kotlin.math.max as mathMax
 import java.io.FileInputStream
 
 plugins {
@@ -26,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "id.catatsehat.catat_sehat"
-        minSdk = flutter.minSdkVersion
+        minSdk = mathMax(23, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

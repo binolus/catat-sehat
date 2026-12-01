@@ -299,6 +299,7 @@ class RestoreResult {
 }
 
 class UserProfile {
+  final int id;
   final String name;
   final Gender gender;
   final String? photoPath;
@@ -309,6 +310,8 @@ class UserProfile {
   final AppThemeMode themeMode;
   final bool largeTextEnabled;
   final bool highContrastEnabled;
+  final double preferredRefreshRate;
+  final bool bgUpdateCheckEnabled;
   final BmiStandard bmiStandard;
   final BpStandard bpStandard;
   final BloodSugarStandard bloodSugarStandard;
@@ -318,6 +321,7 @@ class UserProfile {
   final KidneyStandard kidneyStandard;
 
   const UserProfile({
+    this.id = 1,
     required this.name,
     required this.gender,
     this.photoPath,
@@ -328,6 +332,8 @@ class UserProfile {
     this.themeMode = AppThemeMode.system,
     this.largeTextEnabled = false,
     this.highContrastEnabled = false,
+    this.preferredRefreshRate = 60.0,
+    this.bgUpdateCheckEnabled = true,
     this.bmiStandard = BmiStandard.kemenkes,
     this.bpStandard = BpStandard.kemenkesEsc,
     this.bloodSugarStandard = BloodSugarStandard.perkeniAda,
@@ -338,6 +344,7 @@ class UserProfile {
   });
 
   UserProfile copyWith({
+    int? id,
     String? name,
     Gender? gender,
     String? photoPath,
@@ -349,6 +356,8 @@ class UserProfile {
     AppThemeMode? themeMode,
     bool? largeTextEnabled,
     bool? highContrastEnabled,
+    double? preferredRefreshRate,
+    bool? bgUpdateCheckEnabled,
     BmiStandard? bmiStandard,
     BpStandard? bpStandard,
     BloodSugarStandard? bloodSugarStandard,
@@ -358,6 +367,7 @@ class UserProfile {
     KidneyStandard? kidneyStandard,
   }) =>
       UserProfile(
+        id: id ?? this.id,
         name: name ?? this.name,
         gender: gender ?? this.gender,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
@@ -368,6 +378,8 @@ class UserProfile {
         themeMode: themeMode ?? this.themeMode,
         largeTextEnabled: largeTextEnabled ?? this.largeTextEnabled,
         highContrastEnabled: highContrastEnabled ?? this.highContrastEnabled,
+        preferredRefreshRate: preferredRefreshRate ?? this.preferredRefreshRate,
+        bgUpdateCheckEnabled: bgUpdateCheckEnabled ?? this.bgUpdateCheckEnabled,
         bmiStandard: bmiStandard ?? this.bmiStandard,
         bpStandard: bpStandard ?? this.bpStandard,
         bloodSugarStandard: bloodSugarStandard ?? this.bloodSugarStandard,
@@ -378,7 +390,7 @@ class UserProfile {
       );
 
   Map<String, dynamic> toMap() => {
-        'id': 1,
+        'id': id,
         'name': name,
         'gender': gender.name,
         'photo_path': photoPath,
@@ -389,6 +401,8 @@ class UserProfile {
         'theme_mode': themeMode.key,
         'large_text_enabled': largeTextEnabled ? 1 : 0,
         'high_contrast_enabled': highContrastEnabled ? 1 : 0,
+        'preferred_refresh_rate': preferredRefreshRate,
+        'bg_update_check_enabled': bgUpdateCheckEnabled ? 1 : 0,
         'bmi_standard': bmiStandard.key,
         'bp_standard': bpStandard.key,
         'bs_standard': bloodSugarStandard.key,
@@ -399,6 +413,7 @@ class UserProfile {
       };
 
   factory UserProfile.fromMap(Map<String, dynamic> map) => UserProfile(
+        id: (map['id'] as num?)?.toInt() ?? 1,
         name: (map['name'] as String?)?.trim().isNotEmpty == true
             ? map['name'] as String
             : 'Pengguna',
@@ -413,6 +428,8 @@ class UserProfile {
         themeMode: AppThemeMode.fromKey(map['theme_mode'] as String?),
         largeTextEnabled: (map['large_text_enabled'] as int? ?? 0) == 1,
         highContrastEnabled: (map['high_contrast_enabled'] as int? ?? 0) == 1,
+        preferredRefreshRate: (map['preferred_refresh_rate'] as num?)?.toDouble() ?? 60.0,
+        bgUpdateCheckEnabled: (map['bg_update_check_enabled'] as int? ?? 1) == 1,
         bmiStandard: BmiStandard.fromKey(map['bmi_standard'] as String?),
         bpStandard: BpStandard.fromKey(map['bp_standard'] as String?),
         bloodSugarStandard:
@@ -427,6 +444,40 @@ class UserProfile {
       );
 }
 
+
+/// Family profile record used for Multi-Profil Keluarga (v1.2.0).
+class FamilyProfile {
+  final int? id;
+  final String name;
+  final Gender gender;
+  final String? photoPath;
+
+  const FamilyProfile({
+    this.id,
+    required this.name,
+    required this.gender,
+    this.photoPath,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'name': name,
+        'gender': gender.name,
+        'photo_path': photoPath,
+      };
+
+  factory FamilyProfile.fromMap(Map<String, dynamic> map) => FamilyProfile(
+        id: map['id'] as int?,
+        name: (map['name'] as String?)?.trim().isNotEmpty == true
+            ? map['name'] as String
+            : 'Pengguna',
+        gender: Gender.fromString(map['gender'] as String?),
+        photoPath: (map['photo_path'] as String?)?.trim().isNotEmpty == true
+            ? map['photo_path'] as String
+            : null,
+      );
+}
+
 class ProfileStats {
   final int totalRecords;
   final int activeMedications;
@@ -437,6 +488,14 @@ class ProfileStats {
     required this.activeMedications,
     this.lastRecordedAt,
   });
+}
+
+/// Which member of the family a record / medication belongs to.
+class ProfileRef {
+  final int id;
+  final String name;
+
+  const ProfileRef({required this.id, required this.name});
 }
 
 class CardSetting {
@@ -718,6 +777,7 @@ class KidneyRecord {
 
 class MedicationSchedule {
   final int? id;
+  final int? profileId;
   final String name;
   final String dosage;
   final String form; // Tablet, Kapsul, Sirup, Tetes, Lainnya
@@ -732,6 +792,7 @@ class MedicationSchedule {
 
   const MedicationSchedule({
     this.id,
+    this.profileId,
     required this.name,
     required this.dosage,
     required this.form,

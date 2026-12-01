@@ -28,6 +28,41 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.2.0',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Multi-Profil Keluarga',
+          description:
+              'Tambah, ubah, dan berpindah antar profil anggota keluarga. Tiap profil punya catatan kesehatan, jadwal obat, dan standar lab sendiri. Berpindah atau menghapus profil tidak pernah menghapus catatan kesehatan profil lain.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Cadangan per Profil atau Semua Profil',
+          description:
+              'Saat ekspor .catatsehat, pilih apakah hanya mencadangkan profil yang sedang aktif atau seluruh data seluruh anggota keluarga sekaligus.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Refresh Rate Layar 90Hz / 120Hz',
+          description:
+              'Pengaturan baru untuk memilih refresh rate layar sesuai dukungan perangkat: 60Hz, 90Hz, atau 120Hz.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Notifikasi Pembaruan Otomatis',
+          description:
+              'Sakelar di Pengaturan untuk memberi tahu lewat notifikasi saat ada versi baru Catat Sehat di GitHub, tanpa perlu membuka aplikasi.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Pembersihan File APK Pembaruan',
+          description:
+              'File APK pembaruan yang sudah terpasang otomatis dibersihkan dari penyimpanan, tidak menumpuk di memori perangkat.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.1.8',
       items: [
         ChangelogEntry(

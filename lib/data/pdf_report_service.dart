@@ -253,6 +253,7 @@ class PdfReportService {
   }) async {
     final db = DatabaseHelper.instance;
     final profile = await db.getProfile();
+    final activeProfileId = profile.id;
     final isCustomRange = startDate != null || endDate != null;
     final bounds = isCustomRange
         ? normalizeDateBounds(startDate: startDate, endDate: endDate)
@@ -270,26 +271,30 @@ class PdfReportService {
       return cutoff == null || !dt.isBefore(cutoff);
     }
 
-    final bmi = (await db.getBmiRecords()).where((r) => inRange(r.recordedAt)).toList();
-    final bp = (await db.getBloodPressureRecords())
+    final bmi = (await db.getBmiRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final bs = (await db.getBloodSugarRecords())
+    final bp = (await db.getBloodPressureRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final chol = (await db.getCholesterolRecords())
+    final bs = (await db.getBloodSugarRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final uric = (await db.getUricAcidRecords())
+    final chol = (await db.getCholesterolRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final liver = (await db.getLiverRecords())
+    final uric = (await db.getUricAcidRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final kidney = (await db.getKidneyRecords())
+    final liver = (await db.getLiverRecords(profileId: activeProfileId))
         .where((r) => inRange(r.recordedAt))
         .toList();
-    final meds = (await db.getMedicationSchedules()).where((m) => m.active).toList();
+    final kidney = (await db.getKidneyRecords(profileId: activeProfileId))
+        .where((r) => inRange(r.recordedAt))
+        .toList();
+    final meds = (await db.getMedicationSchedules(profileId: activeProfileId))
+        .where((m) => m.active)
+        .toList();
 
     final theme = await _loadUnicodeTheme();
     final doc = pw.Document(
