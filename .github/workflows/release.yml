@@ -104,7 +104,7 @@ jobs:
         run: flutter build apk --release --split-per-abi --target-platform android-arm64
 
       - name: Build universal release APK
-        run: flutter build apk --release --no-split-debug-info
+        run: flutter build apk --release
 
       - name: Stage, verify signatures, and compute SHA-256
         id: apks
