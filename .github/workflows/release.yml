@@ -1,9 +1,9 @@
 name: Build & Release APK
 
+# Rilis kini di-build lokal lalu di-upload manual ke GitHub Release
+# (lihat dokumentasi proses rilis). Workflow ini hanya untuk keperluan
+# darurat via workflow_dispatch; tidak lagi memicu otomatis dari tag.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       create_draft_release:
