@@ -95,7 +95,7 @@ Catat Sehat adalah alat bantu pencatatan mandiri, **bukan alat diagnosis medis**
 
 ## Catatan Pengembangan
 
-Sebagian besar penulisan kode pada proyek ini dibantu oleh AI menggunakan **OpenCode** dengan **Antigravity**. Meski demikian, seluruh fitur, alur pemakaian, dan rilis APK selalu diuji secara mandiri di perangkat Android pribadi sebelum dipublikasikan.
+Sebagian besar penulisan kode pada proyek ini dibantu oleh AI menggunakan **OpenCode**. Meski demikian, seluruh fitur, alur pemakaian, dan rilis APK selalu diuji secara mandiri di perangkat Android pribadi sebelum dipublikasikan.
 
 ## Roadmap
 
