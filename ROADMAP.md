@@ -84,8 +84,12 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
   - **Saturasi Oksigen (SpO2) & Suhu Tubuh**
   - **Durasi & Pola Tidur** (catat mandiri atau sinkron dari jam tangan pintar)
   - **Lingkar Perut** (indikator risiko metabolik Kemenkes)
-- [ ] **Sinkronisasi Lokal Android Health Connect (Detak Jantung, SpO2 & Tidur)** — baca data smartwatch/gelang pintar (seperti Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara lokal dari **Android Health Connect** di perangkat tanpa akun dan tanpa server cloud
 - [ ] **Pengingat Jadwal Kontrol Dokter & Cek Lab Berkala** — misal pengingat cek HbA1c atau profil lipid setiap 3–6 bulan
+
+---
+
+## v1.3.5 *(Direncanakan)*
+- [ ] **Sinkronisasi Lokal Android Health Connect (Detak Jantung, SpO2 & Tidur)** — baca data smartwatch/gelang pintar (seperti Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara lokal dari **Android Health Connect** di perangkat tanpa akun dan tanpa server cloud
 
 ---
 
