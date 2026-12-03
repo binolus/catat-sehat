@@ -22,6 +22,7 @@ class DatabaseHelper {
       await _db!.close();
       _db = null;
     }
+    _activeProfileId = null;
     _customDbPath = null;
   }
 
@@ -43,10 +44,18 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 13,
+        version: 14,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onOpen: (db) async {
+          // WAL speeds up concurrent reads on Android; skipped in desktop tests so temp dirs clean up.
+          if (Platform.isAndroid && _customDbPath == null) {
+            try {
+              await db.rawQuery('PRAGMA journal_mode = WAL');
+            } catch (_) {}
+          }
+        },
       ),
     );
   }
@@ -174,6 +183,117 @@ class DatabaseHelper {
     if (oldVersion < 13) {
       await db.execute(
         'ALTER TABLE user_profile ADD COLUMN bg_update_check_enabled INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+    if (oldVersion < 14) {
+      await _upgradeToV14(db);
+    }
+  }
+
+  Future<void> _upgradeToV14(Database db) async {
+    final existingTables = <String>{};
+    final tableRows = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    for (final r in tableRows) {
+      existingTables.add((r['name'] as String?) ?? '');
+    }
+
+    if (existingTables.contains('app_settings')) {
+      final appCols = await db.rawQuery('PRAGMA table_info(app_settings)');
+      final hasLastNotified = appCols
+          .any((c) => (c['name'] as String?) == 'last_notified_update_version');
+      if (!hasLastNotified) {
+        await db.execute(
+          'ALTER TABLE app_settings ADD COLUMN last_notified_update_version TEXT',
+        );
+      }
+    }
+
+    int defaultPid = 1;
+    if (existingTables.contains('app_settings')) {
+      final settingsRows = await db.query('app_settings', where: 'id = 1');
+      if (settingsRows.isNotEmpty &&
+          settingsRows.first['active_profile_id'] != null) {
+        defaultPid = (settingsRows.first['active_profile_id'] as num).toInt();
+      }
+    }
+    if (defaultPid == 1 && existingTables.contains('profiles')) {
+      final profiles = await db.query('profiles', orderBy: 'id ASC', limit: 1);
+      if (profiles.isNotEmpty) {
+        defaultPid = (profiles.first['id'] as num).toInt();
+      }
+    }
+
+    if (existingTables.contains('card_settings')) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS card_settings_v14 (
+          profile_id INTEGER NOT NULL,
+          card_key TEXT NOT NULL,
+          visible INTEGER NOT NULL,
+          sort_order INTEGER NOT NULL,
+          PRIMARY KEY (profile_id, card_key)
+        )
+      ''');
+      await db.rawInsert(
+        '''
+        INSERT OR REPLACE INTO card_settings_v14 (profile_id, card_key, visible, sort_order)
+        SELECT COALESCE(profile_id, ?), card_key, visible, sort_order FROM card_settings
+        ''',
+        [defaultPid],
+      );
+      await db.execute('DROP TABLE card_settings');
+      await db.execute('ALTER TABLE card_settings_v14 RENAME TO card_settings');
+    } else {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS card_settings (
+          profile_id INTEGER NOT NULL,
+          card_key TEXT NOT NULL,
+          visible INTEGER NOT NULL,
+          sort_order INTEGER NOT NULL,
+          PRIMARY KEY (profile_id, card_key)
+        )
+      ''');
+    }
+
+    await _createIndexes(db);
+  }
+
+  Future<void> _createIndexes(Database db) async {
+    final existingTables = <String>{};
+    final tableRows = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    for (final r in tableRows) {
+      existingTables.add((r['name'] as String?) ?? '');
+    }
+
+    const metricTables = [
+      'bmi_records',
+      'blood_pressure_records',
+      'blood_sugar_records',
+      'cholesterol_records',
+      'uric_acid_records',
+      'liver_records',
+      'kidney_records',
+    ];
+    for (final t in metricTables) {
+      if (!existingTables.contains(t)) continue;
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_${t}_profile_date ON $t (profile_id, recorded_at DESC)',
+      );
+    }
+    if (existingTables.contains('medication_schedules')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_med_schedules_profile_active ON medication_schedules (profile_id, active)',
+      );
+    }
+    if (existingTables.contains('medication_logs')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_med_logs_profile_date ON medication_logs (profile_id, date_key)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_med_logs_sched_date ON medication_logs (schedule_id, date_key)',
       );
     }
   }
@@ -320,7 +440,8 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE app_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),
-        active_profile_id INTEGER
+        active_profile_id INTEGER,
+        last_notified_update_version TEXT
       )
     ''');
     await db.execute('''
@@ -364,10 +485,11 @@ class DatabaseHelper {
 
     await db.execute('''
       CREATE TABLE card_settings (
-        card_key TEXT PRIMARY KEY,
         profile_id INTEGER NOT NULL,
+        card_key TEXT NOT NULL,
         visible INTEGER NOT NULL,
-        sort_order INTEGER NOT NULL
+        sort_order INTEGER NOT NULL,
+        PRIMARY KEY (profile_id, card_key)
       )
     ''');
 
@@ -507,6 +629,7 @@ class DatabaseHelper {
         'sort_order': i,
       });
     }
+    await _createIndexes(db);
   }
 
   // --- Active profile (Multi-Profil Keluarga, v1.2.0) ---
@@ -535,13 +658,58 @@ class DatabaseHelper {
       } else {
         pid = (profiles.first['id'] as num).toInt();
       }
-      await db.insert('app_settings', {'id': 1, 'active_profile_id': pid},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      await _updateAppSettingsActiveProfile(db, pid);
       _activeProfileId = pid;
       return pid;
     } catch (_) {
       // DB without v11 multi-profile tables (legacy schema); return sentinel.
       return 1;
+    }
+  }
+
+  Future<void> _updateAppSettingsActiveProfile(DatabaseExecutor db, int? id) async {
+    final updated = await db.update(
+      'app_settings',
+      {'active_profile_id': id},
+      where: 'id = 1',
+    );
+    if (updated == 0) {
+      await db.insert('app_settings', {'id': 1, 'active_profile_id': id});
+    }
+  }
+
+  Future<String?> getLastNotifiedUpdateVersion() async {
+    final db = await database;
+    final rows = await db.query(
+      'app_settings',
+      columns: ['last_notified_update_version'],
+      where: 'id = 1',
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['last_notified_update_version'] as String?;
+  }
+
+  Future<void> setLastNotifiedUpdateVersion(String version) async {
+    final db = await database;
+    final updated = await db.update(
+      'app_settings',
+      {'last_notified_update_version': version},
+      where: 'id = 1',
+    );
+    if (updated == 0) {
+      final pid = await _resolveActiveProfileId(db);
+      final retry = await db.update(
+        'app_settings',
+        {'last_notified_update_version': version},
+        where: 'id = 1',
+      );
+      if (retry == 0) {
+        await db.insert('app_settings', {
+          'id': 1,
+          'active_profile_id': pid,
+          'last_notified_update_version': version,
+        });
+      }
     }
   }
 
@@ -558,8 +726,7 @@ class DatabaseHelper {
     final rest = await db.query('profiles', orderBy: 'id ASC');
     if (rest.isEmpty) {
       _activeProfileId = null;
-      await db.insert('app_settings', {'id': 1, 'active_profile_id': null},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      await _updateAppSettingsActiveProfile(db, null);
       return null;
     }
     final nextId = (rest.first['id'] as num).toInt();
@@ -569,8 +736,7 @@ class DatabaseHelper {
 
   Future<void> setActiveProfileId(int id) async {
     final db = await database;
-    await db.insert('app_settings', {'id': 1, 'active_profile_id': id},
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _updateAppSettingsActiveProfile(db, id);
     _activeProfileId = id;
   }
 
@@ -602,7 +768,6 @@ class DatabaseHelper {
   /// Used to warn before a destructive delete.
   Future<int> countProfileRecords(int profileId) async {
     final db = await database;
-    int total = 0;
     const tables = [
       'bmi_records',
       'blood_pressure_records',
@@ -614,14 +779,14 @@ class DatabaseHelper {
       'medication_schedules',
       'medication_logs',
     ];
-    for (final t in tables) {
-      final res = await db.rawQuery(
-        'SELECT COUNT(*) AS cnt FROM $t WHERE profile_id = ?',
-        [profileId],
-      );
-      total += (res.first['cnt'] as int?) ?? 0;
-    }
-    return total;
+    final union = tables
+        .map((t) => 'SELECT COUNT(*) AS cnt FROM $t WHERE profile_id = ?')
+        .join(' UNION ALL ');
+    final res = await db.rawQuery(
+      'SELECT COALESCE(SUM(cnt), 0) AS total FROM ($union)',
+      List<Object?>.filled(tables.length, profileId),
+    );
+    return res.isNotEmpty ? ((res.first['total'] as num?)?.toInt() ?? 0) : 0;
   }
 
   Future<void> deleteProfile(int profileId) async {
@@ -808,11 +973,14 @@ class DatabaseHelper {
   }
 
   // --- BMI ---
-  Future<List<BmiRecord>> getBmiRecords({int? profileId}) async {
+  Future<List<BmiRecord>> getBmiRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('bmi_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(BmiRecord.fromMap).toList();
   }
 
@@ -839,11 +1007,14 @@ class DatabaseHelper {
   }
 
   // --- Blood Pressure + Heart Rate ---
-  Future<List<BloodPressureRecord>> getBloodPressureRecords({int? profileId}) async {
+  Future<List<BloodPressureRecord>> getBloodPressureRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('blood_pressure_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(BloodPressureRecord.fromMap).toList();
   }
 
@@ -870,7 +1041,11 @@ class DatabaseHelper {
   }
 
   // --- Blood Sugar ---
-  Future<List<BloodSugarRecord>> getBloodSugarRecords({BloodSugarType? type, int? profileId}) async {
+  Future<List<BloodSugarRecord>> getBloodSugarRecords({
+    BloodSugarType? type,
+    int? profileId,
+    int? limit,
+  }) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final whereClauses = <String>['profile_id = ?'];
@@ -884,6 +1059,7 @@ class DatabaseHelper {
       where: whereClauses.join(' AND '),
       whereArgs: whereArgs,
       orderBy: 'recorded_at DESC',
+      limit: limit,
     );
     return rows.map(BloodSugarRecord.fromMap).toList();
   }
@@ -911,11 +1087,14 @@ class DatabaseHelper {
   }
 
   // --- Cholesterol ---
-  Future<List<CholesterolRecord>> getCholesterolRecords({int? profileId}) async {
+  Future<List<CholesterolRecord>> getCholesterolRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('cholesterol_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(CholesterolRecord.fromMap).toList();
   }
 
@@ -942,11 +1121,14 @@ class DatabaseHelper {
   }
 
   // --- Uric Acid ---
-  Future<List<UricAcidRecord>> getUricAcidRecords({int? profileId}) async {
+  Future<List<UricAcidRecord>> getUricAcidRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('uric_acid_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(UricAcidRecord.fromMap).toList();
   }
 
@@ -973,11 +1155,14 @@ class DatabaseHelper {
   }
 
   // --- Liver (SGOT / SGPT) ---
-  Future<List<LiverRecord>> getLiverRecords({int? profileId}) async {
+  Future<List<LiverRecord>> getLiverRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('liver_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(LiverRecord.fromMap).toList();
   }
 
@@ -1004,11 +1189,14 @@ class DatabaseHelper {
   }
 
   // --- Kidney (Ureum / Kreatinin) ---
-  Future<List<KidneyRecord>> getKidneyRecords({int? profileId}) async {
+  Future<List<KidneyRecord>> getKidneyRecords({int? profileId, int? limit}) async {
     final db = await database;
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('kidney_records',
-        where: 'profile_id = ?', whereArgs: [pid], orderBy: 'recorded_at DESC');
+        where: 'profile_id = ?',
+        whereArgs: [pid],
+        orderBy: 'recorded_at DESC',
+        limit: limit);
     return rows.map(KidneyRecord.fromMap).toList();
   }
 
@@ -1040,6 +1228,12 @@ class DatabaseHelper {
     final pid = profileId ?? await _resolveActiveProfileId(db);
     final rows = await db.query('medication_schedules',
         where: 'profile_id = ?', whereArgs: [pid], orderBy: 'created_at DESC');
+    return rows.map(MedicationSchedule.fromMap).toList();
+  }
+
+  Future<List<MedicationSchedule>> getAllMedicationSchedules() async {
+    final db = await database;
+    final rows = await db.query('medication_schedules', orderBy: 'created_at DESC');
     return rows.map(MedicationSchedule.fromMap).toList();
   }
 
@@ -1118,6 +1312,8 @@ class DatabaseHelper {
     required String dateKey,
   }) async {
     final db = await database;
+    // Resolve outside the transaction to avoid nested DB access inside sqflite txn.
+    final logProfileId = schedule.profileId ?? await ensureActiveProfileId();
     late bool nowTaken;
     int? remainingStock;
     bool isLowStock = false;
@@ -1161,7 +1357,6 @@ class DatabaseHelper {
           isLowStock = remainingStock! <= threshold;
         }
       } else {
-        final logProfileId = schedule.profileId ?? await ensureActiveProfileId();
         await txn.insert(
           'medication_logs',
           MedicationLog(
@@ -1208,28 +1403,27 @@ class DatabaseHelper {
       'liver_records',
       'kidney_records',
     ];
-    int total = 0;
-    int? latestMs;
-
-    for (final t in metricTables) {
-      final res = await db.rawQuery(
-        'SELECT COUNT(*) AS cnt, MAX(recorded_at) AS latest FROM $t WHERE profile_id = ?',
-        [pid],
-      );
-      if (res.isNotEmpty) {
-        total += (res.first['cnt'] as int?) ?? 0;
-        final ms = res.first['latest'] as int?;
-        if (ms != null && (latestMs == null || ms > latestMs)) {
-          latestMs = ms;
-        }
-      }
-    }
-
-    final medRes = await db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM medication_schedules WHERE active = 1 AND profile_id = ?',
-      [pid],
+    final union = metricTables
+        .map(
+          (t) =>
+              'SELECT COUNT(*) AS cnt, MAX(recorded_at) AS latest FROM $t WHERE profile_id = ?',
+        )
+        .join(' UNION ALL ');
+    final res = await db.rawQuery(
+      '''
+      SELECT
+        COALESCE(SUM(cnt), 0) AS total,
+        MAX(latest) AS latest,
+        (SELECT COUNT(*) FROM medication_schedules WHERE active = 1 AND profile_id = ?) AS active_meds
+      FROM ($union)
+      ''',
+      [pid, ...List<Object?>.filled(metricTables.length, pid)],
     );
-    final activeMeds = medRes.isNotEmpty ? ((medRes.first['cnt'] as int?) ?? 0) : 0;
+
+    final row = res.isNotEmpty ? res.first : const <String, Object?>{};
+    final total = (row['total'] as num?)?.toInt() ?? 0;
+    final latestMs = (row['latest'] as num?)?.toInt();
+    final activeMeds = (row['active_meds'] as num?)?.toInt() ?? 0;
 
     return ProfileStats(
       totalRecords: total,
@@ -1247,7 +1441,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 11,
+      'schema_version': 14,
       'exported_at': DateTime.now().toIso8601String(),
       'user_profile': await db.query('user_profile'),
       'card_settings': await db.query('card_settings',
@@ -1282,7 +1476,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 11,
+      'schema_version': 14,
       'exported_at': DateTime.now().toIso8601String(),
       'export_mode': 'all_profiles',
       'user_profile': await db.query('user_profile'),
@@ -1343,6 +1537,7 @@ class DatabaseHelper {
     final currentProfile = await getProfile();
     int addedRecords = 0;
     int skippedDuplicates = 0;
+    int? nextActiveProfileId;
 
     List<Map<String, dynamic>> rowsOf(String key) {
       final raw = data[key];
@@ -1353,135 +1548,343 @@ class DatabaseHelper {
           .toList();
     }
 
+    String? existingPhotoOrNull(Object? raw) {
+      if (raw is! String) return null;
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return null;
+      return File(trimmed).existsSync() ? trimmed : null;
+    }
+
+    final importedProfiles = rowsOf('profiles');
+    final isAllProfiles =
+        data['export_mode'] == 'all_profiles' && importedProfiles.isNotEmpty;
+
+    const psCols = [
+      'bmi_standard',
+      'bp_standard',
+      'bs_standard',
+      'chol_standard',
+      'uric_standard',
+      'liver_standard',
+      'kidney_standard',
+    ];
+
     await db.transaction((txn) async {
       final profileRows = rowsOf('user_profile');
-      if (mode == RestoreMode.overwrite) {
-        if (profileRows.isNotEmpty) {
-          var imported = UserProfile.fromMap(profileRows.first).copyWith(
-            onboardingCompleted: true,
-          );
-          final importedPhoto = imported.photoPath;
-          final hasImportedPhoto =
-              importedPhoto != null && File(importedPhoto).existsSync();
-          if (!hasImportedPhoto) {
-            imported = imported.copyWith(
-              photoPath: currentProfile.photoPath,
-              clearPhoto: currentProfile.photoPath == null,
+      final importedProfileSettings = rowsOf('profile_settings');
+      final oldToNewProfileId = <int, int>{};
+      final newlyCreatedProfileIds = <int>{};
+
+      if (isAllProfiles) {
+        if (mode == RestoreMode.overwrite) {
+          for (final t in const [
+            'medication_logs',
+            'medication_schedules',
+            'bmi_records',
+            'blood_pressure_records',
+            'blood_sugar_records',
+            'cholesterol_records',
+            'uric_acid_records',
+            'liver_records',
+            'kidney_records',
+            'card_settings',
+            'profile_settings',
+            'profiles',
+          ]) {
+            await txn.delete(t);
+          }
+
+          for (final row in importedProfiles) {
+            final oldId = (row['id'] as num?)?.toInt();
+            final newId = await txn.insert('profiles', {
+              'name': row['name'] ?? 'Pengguna',
+              'gender': row['gender'] ?? 'male',
+              'photo_path': existingPhotoOrNull(row['photo_path']),
+            });
+            if (oldId != null) oldToNewProfileId[oldId] = newId;
+            newlyCreatedProfileIds.add(newId);
+            nextActiveProfileId ??= newId;
+          }
+
+          if (profileRows.isNotEmpty) {
+            var imported = UserProfile.fromMap(profileRows.first).copyWith(
+              onboardingCompleted: true,
+            );
+            final validPhoto = existingPhotoOrNull(imported.photoPath);
+            if (validPhoto == null) {
+              imported = imported.copyWith(clearPhoto: true);
+            }
+            await txn.insert(
+              'user_profile',
+              imported.toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
             );
           }
-          // v1.2.0 Multi-Profil: name/gender/photo live on the active family
-          // profile now; the legacy user_profile row keeps global app settings.
-          await txn.update(
-            'profiles',
-            {
-              'name': imported.name,
-              'gender': imported.gender.name,
-              'photo_path': imported.photoPath,
-            },
-            where: 'id = ?',
-            whereArgs: [currentProfile.id],
-          );
-          await txn.insert(
-            'user_profile',
-            imported.toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        } else if (!currentProfile.onboardingCompleted) {
-          await txn.insert(
-            'user_profile',
-            currentProfile.copyWith(onboardingCompleted: true).toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          if (nextActiveProfileId != null) {
+            await _updateAppSettingsActiveProfile(txn, nextActiveProfileId);
+          }
+        } else {
+          final existingProfiles = await txn.query('profiles');
+          String profileKey(Map<String, dynamic> p) =>
+              '${(p['name'] ?? '').toString().trim().toLowerCase()}|${p['gender'] ?? 'male'}';
+          final existingByKey = <String, int>{};
+          for (final p in existingProfiles) {
+            final id = (p['id'] as num?)?.toInt();
+            if (id != null) existingByKey[profileKey(p)] = id;
+          }
+          for (final row in importedProfiles) {
+            final oldId = (row['id'] as num?)?.toInt();
+            final key = profileKey(row);
+            if (existingByKey.containsKey(key)) {
+              if (oldId != null) oldToNewProfileId[oldId] = existingByKey[key]!;
+              continue;
+            }
+            final newId = await txn.insert('profiles', {
+              'name': row['name'] ?? 'Pengguna',
+              'gender': row['gender'] ?? 'male',
+              'photo_path': existingPhotoOrNull(row['photo_path']),
+            });
+            existingByKey[key] = newId;
+            if (oldId != null) oldToNewProfileId[oldId] = newId;
+            newlyCreatedProfileIds.add(newId);
+          }
         }
 
-        final cardRows = rowsOf('card_settings');
-        if (cardRows.isNotEmpty) {
-          await txn.delete('card_settings');
-          for (final row in cardRows) {
-            final key = row['card_key'] as String?;
-            if (key != null && MetricCardType.fromKey(key) != null) {
-              await txn.insert('card_settings', {
-                'card_key': key,
-                'visible': row['visible'] ?? 1,
-                'sort_order': row['sort_order'] ?? 0,
-              });
-            }
+        final fallbackPid = nextActiveProfileId ?? currentProfile.id;
+        final configuredPs = <int>{};
+        for (final ps in importedProfileSettings) {
+          final oldPid = (ps['profile_id'] as num?)?.toInt();
+          final targetPid = oldPid != null ? oldToNewProfileId[oldPid] : null;
+          if (targetPid == null) continue;
+          if (mode != RestoreMode.overwrite &&
+              !newlyCreatedProfileIds.contains(targetPid)) {
+            continue;
           }
-        }
-      } else {
-        // Merge mode: preserve local profile & settings; adopt imported name only if still default
-        UserProfile updatedProfile = currentProfile;
-        bool shouldUpdateProfile = !currentProfile.onboardingCompleted;
-        if (profileRows.isNotEmpty &&
-            currentProfile.name.trim().toLowerCase() == 'pengguna') {
-          final imported = UserProfile.fromMap(profileRows.first);
-          if (imported.name.trim().toLowerCase() != 'pengguna') {
-            updatedProfile = updatedProfile.copyWith(name: imported.name);
-            shouldUpdateProfile = true;
-          }
-        }
-        if (shouldUpdateProfile) {
-          await txn.update(
-            'profiles',
-            {
-              'name': updatedProfile.name,
-              'gender': updatedProfile.gender.name,
-            },
-            where: 'id = ?',
-            whereArgs: [currentProfile.id],
-          );
           await txn.insert(
-            'user_profile',
-            updatedProfile.copyWith(onboardingCompleted: true).toMap(),
+            'profile_settings',
+            {
+              'profile_id': targetPid,
+              for (final col in psCols)
+                if (ps[col] != null) col: ps[col],
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          configuredPs.add(targetPid);
+        }
+        for (final pid in newlyCreatedProfileIds) {
+          if (!configuredPs.contains(pid)) {
+            await txn.insert(
+              'profile_settings',
+              {'profile_id': pid},
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+
+        for (final row in rowsOf('card_settings')) {
+          final key = row['card_key'] as String?;
+          if (key == null || MetricCardType.fromKey(key) == null) continue;
+          final oldPid = (row['profile_id'] as num?)?.toInt();
+          final targetPid =
+              (oldPid != null ? oldToNewProfileId[oldPid] : null) ?? fallbackPid;
+          if (mode != RestoreMode.overwrite &&
+              !newlyCreatedProfileIds.contains(targetPid)) {
+            continue;
+          }
+          await txn.insert(
+            'card_settings',
+            {
+              'profile_id': targetPid,
+              'card_key': key,
+              'visible': row['visible'] ?? 1,
+              'sort_order': row['sort_order'] ?? 0,
+            },
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
+      } else {
+        final targetProfileId = currentProfile.id;
+        if (mode == RestoreMode.overwrite) {
+          UserProfile? imported;
+          if (profileRows.isNotEmpty) {
+            imported = UserProfile.fromMap(profileRows.first).copyWith(
+              onboardingCompleted: true,
+            );
+            final validPhoto = existingPhotoOrNull(imported.photoPath);
+            if (validPhoto == null) {
+              imported = imported.copyWith(
+                photoPath: currentProfile.photoPath,
+                clearPhoto: currentProfile.photoPath == null,
+              );
+            }
+            await txn.update(
+              'profiles',
+              {
+                'name': imported.name,
+                'gender': imported.gender.name,
+                'photo_path': imported.photoPath,
+              },
+              where: 'id = ?',
+              whereArgs: [targetProfileId],
+            );
+            await txn.insert(
+              'user_profile',
+              imported.toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          } else if (!currentProfile.onboardingCompleted) {
+            await txn.insert(
+              'user_profile',
+              currentProfile.copyWith(onboardingCompleted: true).toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+
+          if (importedProfileSettings.isNotEmpty) {
+            final ps = importedProfileSettings.first;
+            await txn.insert(
+              'profile_settings',
+              {
+                'profile_id': targetProfileId,
+                for (final col in psCols)
+                  if (ps[col] != null) col: ps[col],
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          } else if (imported != null) {
+            await txn.insert(
+              'profile_settings',
+              {
+                'profile_id': targetProfileId,
+                'bmi_standard': imported.bmiStandard.key,
+                'bp_standard': imported.bpStandard.key,
+                'bs_standard': imported.bloodSugarStandard.key,
+                'chol_standard': imported.cholesterolStandard.key,
+                'uric_standard': imported.uricAcidStandard.key,
+                'liver_standard': imported.liverStandard.key,
+                'kidney_standard': imported.kidneyStandard.key,
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+
+          final cardRows = rowsOf('card_settings');
+          if (cardRows.isNotEmpty) {
+            await txn.delete(
+              'card_settings',
+              where: 'profile_id = ?',
+              whereArgs: [targetProfileId],
+            );
+            for (final row in cardRows) {
+              final key = row['card_key'] as String?;
+              if (key != null && MetricCardType.fromKey(key) != null) {
+                await txn.insert(
+                  'card_settings',
+                  {
+                    'profile_id': targetProfileId,
+                    'card_key': key,
+                    'visible': row['visible'] ?? 1,
+                    'sort_order': row['sort_order'] ?? 0,
+                  },
+                  conflictAlgorithm: ConflictAlgorithm.replace,
+                );
+              }
+            }
+          }
+        } else {
+          // Merge mode preserves local settings; adopt imported name only if still default.
+          UserProfile updatedProfile = currentProfile;
+          bool shouldUpdateProfile = !currentProfile.onboardingCompleted;
+          if (profileRows.isNotEmpty &&
+              currentProfile.name.trim().toLowerCase() == 'pengguna') {
+            final imported = UserProfile.fromMap(profileRows.first);
+            if (imported.name.trim().toLowerCase() != 'pengguna') {
+              updatedProfile = updatedProfile.copyWith(name: imported.name);
+              shouldUpdateProfile = true;
+            }
+          }
+          if (shouldUpdateProfile) {
+            await txn.update(
+              'profiles',
+              {
+                'name': updatedProfile.name,
+                'gender': updatedProfile.gender.name,
+              },
+              where: 'id = ?',
+              whereArgs: [targetProfileId],
+            );
+            await txn.insert(
+              'user_profile',
+              updatedProfile.copyWith(onboardingCompleted: true).toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      }
+
+      final fallbackPid = nextActiveProfileId ?? currentProfile.id;
+
+      int resolveTargetPid(Map<String, dynamic> row) {
+        if (!isAllProfiles) return fallbackPid;
+        final oldPid = (row['profile_id'] as num?)?.toInt();
+        return (oldPid != null ? oldToNewProfileId[oldPid] : null) ?? fallbackPid;
       }
 
       Future<void> importMetricTable(
         String table,
         List<String> allowedColumns,
       ) async {
-        // v1.2.0 Multi-Profil: every metric row belongs to a family profile.
-        // Imported rows are attributed to the active profile (fresh import
-        // already contains 'profile_id' in allowedColumns, so preserve it).
-        final targetProfileId = currentProfile.id;
         final rows = rowsOf(table);
         if (mode == RestoreMode.overwrite) {
-          await txn.delete(table);
+          if (isAllProfiles) {
+            await txn.delete(table);
+          } else {
+            await txn.delete(
+              table,
+              where: 'profile_id = ?',
+              whereArgs: [fallbackPid],
+            );
+          }
           for (final row in rows) {
             final sanitized = <String, dynamic>{};
             for (final col in allowedColumns) {
+              if (col == 'id') continue;
               if (row.containsKey(col)) {
                 sanitized[col] = row[col];
               }
             }
-            sanitized.putIfAbsent('profile_id', () => targetProfileId);
-            if (sanitized.isNotEmpty) {
-              await txn.insert(table, sanitized);
-              addedRecords++;
-            }
+            if (sanitized.isEmpty) continue;
+            sanitized['profile_id'] = resolveTargetPid(row);
+            await txn.insert(table, sanitized);
+            addedRecords++;
           }
           return;
         }
 
-        // Merge mode with deterministic deduplication
-        final existingRows = await txn.query(table);
+        final existingRows = isAllProfiles
+            ? await txn.query(table)
+            : await txn.query(
+                table,
+                where: 'profile_id = ?',
+                whereArgs: [fallbackPid],
+              );
         final seenKeys = existingRows
-            .map((r) => _metricDedupKey(table, r))
+            .map((r) =>
+                '${r['profile_id'] ?? fallbackPid}|${_metricDedupKey(table, r)}')
             .toSet();
 
         for (final row in rows) {
           final sanitized = <String, dynamic>{};
           for (final col in allowedColumns) {
-            if (col == 'id') continue; // let SQLite assign fresh ID on merge
+            if (col == 'id') continue;
             if (row.containsKey(col)) {
               sanitized[col] = row[col];
             }
           }
-          sanitized.putIfAbsent('profile_id', () => targetProfileId);
           if (sanitized.isEmpty) continue;
-          final key = _metricDedupKey(table, sanitized);
+          final targetPid = resolveTargetPid(row);
+          sanitized['profile_id'] = targetPid;
+          final key = '$targetPid|${_metricDedupKey(table, sanitized)}';
           if (seenKeys.contains(key)) {
             skippedDuplicates++;
             continue;
@@ -1543,58 +1946,76 @@ class DatabaseHelper {
         'low_stock_threshold',
         'created_at',
       ];
-      const medLogCols = [
-        'id',
-        'schedule_id',
-        'medication_name',
-        'scheduled_time',
-        'date_key',
-        'taken_at',
-      ];
 
       final medRows = rowsOf('medication_schedules');
       final logRows = rowsOf('medication_logs');
+      final oldToNewSchedId = <int, int>{};
 
-      final targetProfileId = currentProfile.id;
       if (mode == RestoreMode.overwrite) {
-        await txn.delete('medication_schedules');
+        if (isAllProfiles) {
+          await txn.delete('medication_logs');
+          await txn.delete('medication_schedules');
+        } else {
+          await txn.delete(
+            'medication_logs',
+            where: 'profile_id = ?',
+            whereArgs: [fallbackPid],
+          );
+          await txn.delete(
+            'medication_schedules',
+            where: 'profile_id = ?',
+            whereArgs: [fallbackPid],
+          );
+        }
+
         for (final row in medRows) {
+          final oldId = (row['id'] as num?)?.toInt();
           final sanitized = <String, dynamic>{};
           for (final col in medScheduleCols) {
+            if (col == 'id') continue;
             if (row.containsKey(col)) sanitized[col] = row[col];
           }
-          sanitized.putIfAbsent('profile_id', () => targetProfileId);
-          if (sanitized.isNotEmpty) {
-            await txn.insert('medication_schedules', sanitized);
-          }
+          if (sanitized.isEmpty) continue;
+          sanitized['profile_id'] = resolveTargetPid(row);
+          final newId = await txn.insert('medication_schedules', sanitized);
+          if (oldId != null) oldToNewSchedId[oldId] = newId;
         }
-        await txn.delete('medication_logs');
         for (final row in logRows) {
-          final sanitized = <String, dynamic>{};
-          for (final col in medLogCols) {
-            if (row.containsKey(col)) sanitized[col] = row[col];
-          }
-          sanitized.putIfAbsent('profile_id', () => targetProfileId);
-          if (sanitized.isNotEmpty) {
-            await txn.insert('medication_logs', sanitized);
-          }
+          final oldSchedId = (row['schedule_id'] as num?)?.toInt();
+          final mappedId =
+              oldSchedId != null ? oldToNewSchedId[oldSchedId] : null;
+          if (mappedId == null) continue;
+          await txn.insert('medication_logs', {
+            'schedule_id': mappedId,
+            'profile_id': resolveTargetPid(row),
+            'medication_name': row['medication_name'] ?? '',
+            'scheduled_time': row['scheduled_time'] ?? '',
+            'date_key': row['date_key'] ?? '',
+            'taken_at': row['taken_at'] ?? DateTime.now().millisecondsSinceEpoch,
+          });
         }
       } else {
-        // Merge medication schedules & remap schedule_id for logs
-        final existingMeds = await txn.query('medication_schedules');
-        String schedKey(Map<String, dynamic> r) =>
-            '${(r['name'] ?? '').toString().trim().toLowerCase()}|${(r['dosage'] ?? '').toString().trim().toLowerCase()}|${(r['times_csv'] ?? '').toString().trim()}';
+        final existingMeds = isAllProfiles
+            ? await txn.query('medication_schedules')
+            : await txn.query(
+                'medication_schedules',
+                where: 'profile_id = ?',
+                whereArgs: [fallbackPid],
+              );
+        String schedKey(int pid, Map<String, dynamic> r) =>
+            '$pid|${(r['name'] ?? '').toString().trim().toLowerCase()}|${(r['dosage'] ?? '').toString().trim().toLowerCase()}|${(r['times_csv'] ?? '').toString().trim()}';
 
         final keyToLocalId = <String, int>{};
         for (final m in existingMeds) {
-          final id = m['id'] as int?;
-          if (id != null) keyToLocalId[schedKey(m)] = id;
+          final id = (m['id'] as num?)?.toInt();
+          final pid = (m['profile_id'] as num?)?.toInt() ?? fallbackPid;
+          if (id != null) keyToLocalId[schedKey(pid, m)] = id;
         }
 
-        final oldToNewSchedId = <int, int>{};
         for (final row in medRows) {
           final oldId = (row['id'] as num?)?.toInt();
-          final k = schedKey(row);
+          final targetPid = resolveTargetPid(row);
+          final k = schedKey(targetPid, row);
           if (keyToLocalId.containsKey(k)) {
             if (oldId != null) oldToNewSchedId[oldId] = keyToLocalId[k]!;
             continue;
@@ -1604,29 +2025,36 @@ class DatabaseHelper {
             if (col == 'id') continue;
             if (row.containsKey(col)) sanitized[col] = row[col];
           }
-          sanitized.putIfAbsent('profile_id', () => targetProfileId);
           if (sanitized.isEmpty) continue;
+          sanitized['profile_id'] = targetPid;
           final newId = await txn.insert('medication_schedules', sanitized);
           keyToLocalId[k] = newId;
           if (oldId != null) oldToNewSchedId[oldId] = newId;
         }
 
-        final existingLogs = await txn.query('medication_logs');
+        final existingLogs = isAllProfiles
+            ? await txn.query('medication_logs')
+            : await txn.query(
+                'medication_logs',
+                where: 'profile_id = ?',
+                whereArgs: [fallbackPid],
+              );
         final seenLogs = existingLogs
             .map((l) =>
-                '${l['schedule_id']}|${l['scheduled_time']}|${l['date_key']}')
+                '${l['profile_id'] ?? fallbackPid}|${l['schedule_id']}|${l['scheduled_time']}|${l['date_key']}')
             .toSet();
         for (final row in logRows) {
           final oldSchedId = (row['schedule_id'] as num?)?.toInt();
           if (oldSchedId == null) continue;
           final mappedId = oldToNewSchedId[oldSchedId];
           if (mappedId == null) continue;
-          final lk = '$mappedId|${row['scheduled_time']}|${row['date_key']}';
+          final targetPid = resolveTargetPid(row);
+          final lk = '$targetPid|$mappedId|${row['scheduled_time']}|${row['date_key']}';
           if (seenLogs.contains(lk)) continue;
           seenLogs.add(lk);
           await txn.insert('medication_logs', {
             'schedule_id': mappedId,
-            'profile_id': row['profile_id'] ?? targetProfileId,
+            'profile_id': targetPid,
             'medication_name': row['medication_name'] ?? '',
             'scheduled_time': row['scheduled_time'] ?? '',
             'date_key': row['date_key'] ?? '',
@@ -1635,6 +2063,10 @@ class DatabaseHelper {
         }
       }
     });
+
+    if (nextActiveProfileId != null) {
+      _activeProfileId = nextActiveProfileId;
+    }
 
     return RestoreResult(
       addedRecords: addedRecords,

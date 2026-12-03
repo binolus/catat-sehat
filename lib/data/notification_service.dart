@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/health_models.dart';
 import 'database_helper.dart';
@@ -266,11 +266,28 @@ class NotificationService {
   }) async {
     if (!Platform.isAndroid) return;
     await init();
-    await _plugin.cancelAll();
 
+    // Cancel only medication reminder IDs (< 50000) so stock/update notifications stay intact.
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id < 50000) {
+        await _plugin.cancel(id: req.id);
+      }
+    }
+
+    final db = DatabaseHelper.instance;
     final isEnabled =
-        enabled ?? (await DatabaseHelper.instance.getProfile()).medReminderEnabled;
+        enabled ?? (await db.getProfile()).medReminderEnabled;
     if (!isEnabled) return;
+
+    final profiles = await db.getProfiles();
+    final allSchedules = await db.getAllMedicationSchedules();
+    final targetSchedules = allSchedules.isNotEmpty ? allSchedules : schedules;
+    final profileNames = {
+      for (final p in profiles)
+        if (p.id != null) p.id!: p.name,
+    };
+    final showProfilePrefix = profiles.length > 1;
 
     bool canExact = false;
     try {
@@ -295,8 +312,12 @@ class NotificationService {
         ? AndroidScheduleMode.alarmClock
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
-    for (final s in schedules) {
+    for (final s in targetSchedules) {
       if (!s.active || s.id == null) continue;
+      final ownerName = s.profileId != null ? profileNames[s.profileId] : null;
+      final title = (showProfilePrefix && ownerName != null && ownerName.isNotEmpty)
+          ? 'Waktunya Minum Obat ($ownerName): ${s.name}'
+          : 'Waktunya Minum Obat: ${s.name}';
       for (var i = 0; i < s.times.length; i++) {
         final parts = s.times[i].split(':');
         if (parts.length != 2) continue;
@@ -309,7 +330,7 @@ class NotificationService {
         try {
           await _plugin.zonedSchedule(
             id: notifId,
-            title: 'Waktunya Minum Obat: ${s.name}',
+            title: title,
             body: '${s.dosage} (${s.form}) • ${s.rule}',
             scheduledDate: target,
             notificationDetails: details,
@@ -321,7 +342,7 @@ class NotificationService {
             scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
             await _plugin.zonedSchedule(
               id: notifId,
-              title: 'Waktunya Minum Obat: ${s.name}',
+              title: title,
               body: '${s.dosage} (${s.form}) • ${s.rule}',
               scheduledDate: target,
               notificationDetails: details,

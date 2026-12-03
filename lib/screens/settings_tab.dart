@@ -137,14 +137,7 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
     await DatabaseHelper.instance.saveProfile(next);
     AppSettingsController.instance.applyProfile(next);
     if (next.preferredRefreshRate != widget.profile.preferredRefreshRate) {
-      // Look up the exact display mode id first. ColorOS / Realme UI honor
-      // preferredDisplayModeId reliably where preferredRefreshRate alone is
-      // silently ignored.
-      final mode = await RefreshRateService.findModeForRate(next.preferredRefreshRate);
-      await RefreshRateService.setRefreshRate(
-        next.preferredRefreshRate,
-        modeId: mode?.modeId,
-      );
+      await RefreshRateService.applyPreferredRate(next.preferredRefreshRate);
     }
     await widget.onProfileUpdated(next);
   }

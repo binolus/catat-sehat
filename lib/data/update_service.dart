@@ -84,25 +84,25 @@ class UpdateService {
     return 0;
   }
 
-  /// Deletes leftover update APK files from previous updates. Called on app
-  /// startup and after a successful install, so no stale APKs pile up in
-  /// external storage.
+  /// Deletes leftover update APK files from previous updates.
   static Future<void> cleanupOldApks({String? keepFileName}) async {
-    if (!Platform.isAndroid) return;
+    if (Platform.isAndroid) {
+      try {
+        await _channel.invokeMethod<int>(
+          'cleanupOldApks',
+          {'keepFileName': keepFileName},
+        );
+      } catch (_) {}
+    }
     try {
-      final dir = Directory(
-        p.join(
-          (await getApplicationSupportDirectory()).parent.path,
-          'files',
-          'Download',
-        ),
-      );
-      if (!dir.existsSync()) return;
-      for (final f in dir.listSync()) {
+      final tempDir = await getTemporaryDirectory();
+      if (!tempDir.existsSync()) return;
+      final keepLower = keepFileName?.toLowerCase();
+      for (final f in tempDir.listSync()) {
         if (f is! File) continue;
         final name = p.basename(f.path).toLowerCase();
         if (!name.endsWith('.apk')) continue;
-        if (keepFileName != null && name == keepFileName.toLowerCase()) continue;
+        if (keepLower != null && name == keepLower) continue;
         try {
           await f.delete();
         } catch (_) {}
@@ -115,7 +115,7 @@ class UpdateService {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '1.2.1';
+      return '1.2.2';
     }
   }
 

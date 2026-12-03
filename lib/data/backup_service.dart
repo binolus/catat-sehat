@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
@@ -57,7 +58,14 @@ class CatatSehatBackupCodec {
   static Future<Uint8List> encode(
     Map<String, dynamic> payload, {
     String? password,
-  }) async {
+  }) {
+    return Isolate.run(() => _encodeWorker(payload, password));
+  }
+
+  static Future<Uint8List> _encodeWorker(
+    Map<String, dynamic> payload,
+    String? password,
+  ) async {
     final jsonBytes = utf8.encode(jsonEncode(payload));
     final compressed = gzip.encode(jsonBytes);
     final pwd = password?.trim() ?? '';
@@ -98,7 +106,14 @@ class CatatSehatBackupCodec {
   static Future<Map<String, dynamic>> decode(
     Uint8List bytes, {
     String? password,
-  }) async {
+  }) {
+    return Isolate.run(() => _decodeWorker(bytes, password));
+  }
+
+  static Future<Map<String, dynamic>> _decodeWorker(
+    Uint8List bytes,
+    String? password,
+  ) async {
     if (bytes.isEmpty) {
       throw const BackupException('File backup kosong.');
     }
@@ -242,7 +257,10 @@ class BackupService {
     AppSettingsController.instance.applyProfile(profile);
     // Re-sync local notifications for restored medication schedules
     final schedules = await DatabaseHelper.instance.getMedicationSchedules();
-    await NotificationService.instance.syncMedicationNotifications(schedules);
+    await NotificationService.instance.syncMedicationNotifications(
+      schedules,
+      enabled: profile.medReminderEnabled,
+    );
     return result;
   }
 }

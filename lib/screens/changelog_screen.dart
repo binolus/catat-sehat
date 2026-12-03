@@ -28,6 +28,35 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.2.2',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan Refresh Rate 90Hz / 120Hz & Penerapan Saat Aplikasi Dibuka',
+          description:
+              'Memperbaiki sambungan pengaturan layar ke sistem Android dan menerapkan ulang pilihan refresh rate otomatis setiap kali aplikasi dibuka.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan Cadangan & Pemulihan Multi-Profil Keluarga',
+          description:
+              'Memisahkan urutan kartu per anggota keluarga serta menjaga data tiap profil tetap terpisah saat memulihkan cadangan satu profil maupun seluruh profil keluarga.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Pengingat Obat Lintas Profil & Pembersihan APK Lama',
+          description:
+              'Jadwal minum obat semua anggota keluarga tetap aktif meski berpindah profil (tanpa menghapus notifikasi stok/pembaruan), dan pembersihan otomatis sisa file APK pembaruan kini menyasar folder unduhan aplikasi yang tepat.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Optimasi Kecepatan Buka Aplikasi, Beranda & Enkripsi Cadangan',
+          description:
+              'Memuat data terbaru Beranda lebih ringan, menambah indeks database SQLite, mencegah cek pembaruan ganda (notifikasi cukup 1x per versi baru), serta memproses enkripsi cadangan di latar belakang agar layar tetap mulus.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.2.1',
       items: [
         ChangelogEntry(

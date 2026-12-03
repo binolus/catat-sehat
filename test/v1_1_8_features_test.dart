@@ -214,12 +214,9 @@ void main() {
         ),
       );
 
-      // The changelog ListView is scrollable; only the first release card is
-      // guaranteed to be in the viewport. Check the most recent release is
-      // present and the "Versi Terpasang" badge shows.
-      // The changelog ListView is scrollable; only the most recent release
-      // card is guaranteed to be in the viewport.
-      expect(find.textContaining('v1.2.1'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('v1.1.8'), 300);
+      expect(find.text('v1.1.8'), findsOneWidget);
+      expect(find.text('Versi Terpasang'), findsOneWidget);
     });
   });
 }

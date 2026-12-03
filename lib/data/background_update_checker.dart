@@ -24,15 +24,18 @@ class BackgroundUpdateChecker {
     _initialized = true;
   }
 
-  Future<void> checkNow() async {
+  Future<void> checkNow({UpdateInfo? prefetchedInfo}) async {
     if (!Platform.isAndroid) return;
     final db = DatabaseHelper.instance;
     final profile = await db.getProfile();
     if (!profile.bgUpdateCheckEnabled) return;
 
     try {
-      final info = await UpdateService.checkForUpdate();
+      final info = prefetchedInfo ?? await UpdateService.checkForUpdate();
       if (!info.hasUpdate) return;
+      final lastNotified = await db.getLastNotifiedUpdateVersion();
+      if (lastNotified == info.latestVersion) return;
+
       await _ensureInit();
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -49,6 +52,7 @@ class BackgroundUpdateChecker {
         body: 'Ketuk untuk melihat detail dan mengunduh.',
         notificationDetails: details,
       );
+      await db.setLastNotifiedUpdateVersion(info.latestVersion);
     } catch (_) {}
   }
 

@@ -29,6 +29,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "getDownloadStatus" -> handleGetDownloadStatus(call.arguments, result)
                     "cancelDownload" -> handleCancelDownload(call.arguments, result)
                     "installApk" -> handleInstallApk(call.arguments, result)
+                    "cleanupOldApks" -> handleCleanupOldApks(call.arguments, result)
                     "getDisplayRefreshRate" -> result.success(handleGetDisplayRefreshRate())
                     "getSupportedModes" -> result.success(handleGetSupportedModes())
                     "setRefreshRate" -> handleSetRefreshRate(call.arguments, result)
@@ -39,6 +40,9 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getTimeZoneName" -> result.success(TimeZone.getDefault().id)
+                    "getDisplayRefreshRate" -> result.success(handleGetDisplayRefreshRate())
+                    "getSupportedModes" -> result.success(handleGetSupportedModes())
+                    "setRefreshRate" -> handleSetRefreshRate(call.arguments, result)
                     "isIgnoringBatteryOptimizations" -> {
                         val ignoring = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -324,6 +328,24 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(true)
         } catch (e: Exception) {
             result.error("INSTALL_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleCleanupOldApks(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val keepLower = (args?.get("keepFileName") as? String)?.lowercase()
+        var deleted = 0
+        try {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            dir?.listFiles()?.forEach { file ->
+                val lower = file.name.lowercase()
+                if (file.isFile && lower.endsWith(".apk") && (keepLower == null || lower != keepLower)) {
+                    if (file.delete()) deleted++
+                }
+            }
+            result.success(deleted)
+        } catch (_: Exception) {
+            result.success(deleted)
         }
     }
 }

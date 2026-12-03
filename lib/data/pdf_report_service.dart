@@ -35,18 +35,22 @@ class PdfReportService {
 
   static PdfColor _toPdfColor(Color c) => PdfColor.fromInt(c.toARGB32());
 
+  static pw.ThemeData? _cachedTheme;
+
   static Future<pw.ThemeData> _loadUnicodeTheme() async {
+    if (_cachedTheme != null) return _cachedTheme!;
     try {
       final regData = await rootBundle.load('assets/fonts/Roboto-Regular.ttf');
       final boldData = await rootBundle.load('assets/fonts/Roboto-Bold.ttf');
       final regular = pw.Font.ttf(regData);
       final bold = pw.Font.ttf(boldData);
-      return pw.ThemeData.withFont(
+      _cachedTheme = pw.ThemeData.withFont(
         base: regular,
         bold: bold,
         italic: regular,
         boldItalic: bold,
       );
+      return _cachedTheme!;
     } catch (_) {
       return pw.ThemeData.base();
     }

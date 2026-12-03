@@ -59,20 +59,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (widget.checkUpdateOnInit) {
       _checkUpdateSilently();
     }
-    // Clean up leftover update APKs from previous runs.
     UpdateService.cleanupOldApks();
-    // Run one background update check; posts a notification only when the
-    // user opted in and a newer version exists.
-    BackgroundUpdateChecker.instance.checkNow();
   }
 
   Future<void> _checkUpdateSilently() async {
     try {
       final info = await UpdateService.checkForUpdate();
-      if (!mounted || !info.hasUpdate) return;
-      setState(() => _availableUpdate = info);
+      if (mounted && info.hasUpdate) {
+        setState(() => _availableUpdate = info);
+      }
+      await BackgroundUpdateChecker.instance.checkNow(prefetchedInfo: info);
     } catch (_) {
-      // Offline or no release yet: stay completely silent
+      // Offline or no release yet: stay completely silent.
     }
   }
 
@@ -83,13 +81,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       db.getProfile(),
       db.getProfiles(),
       db.getCardSettings(),
-      db.getBmiRecords(),
-      db.getBloodPressureRecords(),
-      db.getBloodSugarRecords(),
-      db.getCholesterolRecords(),
-      db.getUricAcidRecords(),
-      db.getLiverRecords(),
-      db.getKidneyRecords(),
+      db.getBmiRecords(limit: 1),
+      db.getBloodPressureRecords(limit: 1),
+      db.getBloodSugarRecords(limit: 1),
+      db.getCholesterolRecords(limit: 1),
+      db.getUricAcidRecords(limit: 1),
+      db.getLiverRecords(limit: 1),
+      db.getKidneyRecords(limit: 1),
       db.getMedicationSchedules(),
       db.getMedicationLogs(dateKey: todayKey),
       db.getProfileStats(),

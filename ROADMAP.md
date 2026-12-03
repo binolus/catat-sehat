@@ -76,6 +76,14 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.2.2 *(Dirilis)*
+- [x] **Perbaikan Refresh Rate 90Hz / 120Hz & Penerapan Saat Aplikasi Dibuka**: memperbaiki sambungan pengaturan layar ke sistem Android dan menerapkan ulang pilihan refresh rate otomatis setiap kali aplikasi dibuka
+- [x] **Perbaikan Cadangan & Pemulihan Multi-Profil Keluarga**: memisahkan urutan kartu per anggota keluarga serta menjaga data tiap profil tetap terpisah saat memulihkan cadangan satu profil maupun seluruh profil keluarga
+- [x] **Pengingat Obat Lintas Profil & Pembersihan APK Lama**: jadwal minum obat semua anggota keluarga tetap aktif meski berpindah profil (tanpa menghapus notifikasi stok/pembaruan), dan pembersihan otomatis sisa file APK pembaruan kini menyasar folder unduhan aplikasi yang tepat
+- [x] **Optimasi Kecepatan Buka Aplikasi, Beranda & Enkripsi Cadangan**: memuat data terbaru Beranda lebih ringan, menambah indeks database SQLite, mencegah cek pembaruan ganda (notifikasi cukup 1x per versi baru), serta memproses enkripsi cadangan di latar belakang agar layar tetap mulus
+
+---
+
 ## v1.3.0 *(Direncanakan)*
 - [ ] **Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)** — jadwal pengingat cek tekanan darah 2x sehari (pagi & malam) selama 3–7 hari jelang kontrol dokter atau 1–3x seminggu saat tensi stabil, lengkap dengan timer jeda 1 menit untuk 2x ukur otomatis dirata-rata dan checklist singkat sebelum tensi
 - [ ] **Lampiran Foto Lembar Lab & Resep (Lokal)** — simpan foto terkompresi di penyimpanan internal aplikasi tanpa memenuhi galeri utama

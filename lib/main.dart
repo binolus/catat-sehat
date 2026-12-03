@@ -5,6 +5,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'data/database_helper.dart';
 import 'data/notification_service.dart';
+import 'data/refresh_rate_service.dart';
 import 'models/health_models.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -14,21 +15,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
   Intl.defaultLocale = 'id_ID';
-  await DatabaseHelper.instance.database;
-  await NotificationService.instance.init(requestPermission: true);
   final profile = await DatabaseHelper.instance.getProfile();
   AppSettingsController.instance.applyProfile(profile);
-  final schedules = await DatabaseHelper.instance.getMedicationSchedules();
-  await NotificationService.instance.syncMedicationNotifications(
-    schedules,
-    enabled: profile.medReminderEnabled,
-  );
   runApp(
     CatatSehatApp(
       initialLocked: profile.appLockEnabled,
       initialProfile: profile,
     ),
   );
+  // Defer display mode and notification sync until after the first frame renders.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    await RefreshRateService.applyPreferredRate(profile.preferredRefreshRate);
+    await NotificationService.instance.init(requestPermission: true);
+    await NotificationService.instance.syncMedicationNotifications(
+      const [],
+      enabled: profile.medReminderEnabled,
+    );
+  });
 }
 
 class CatatSehatApp extends StatelessWidget {

@@ -13,7 +13,7 @@ void main() {
         ),
       );
 
-      // Most recent release card is in viewport
+      await tester.scrollUntilVisible(find.textContaining('v1.2.1'), 300);
       expect(find.textContaining('v1.2.1'), findsWidgets);
     });
 

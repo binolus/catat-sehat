@@ -97,6 +97,13 @@ class RefreshRateService {
     return best;
   }
 
+  /// Finds the closest display mode for [rate] and applies it on Android.
+  static Future<bool> applyPreferredRate(double rate) async {
+    if (!Platform.isAndroid) return false;
+    final mode = await findModeForRate(rate);
+    return setRefreshRate(rate, modeId: mode?.modeId);
+  }
+
   /// Common supported rates on Android, in descending order.
   static const List<double> supportedRates = [60.0, 90.0, 120.0];
 }
