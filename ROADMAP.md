@@ -105,6 +105,13 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.4.1 *(Direncanakan)*
+- [ ] **Navigasi 4 Tab dengan Dasbor Obat Tersendiri (`Beranda`, `Obat`, `Profil`, `Pengaturan`)**: memisahkan pengelolaan obat (progres harian, checklist rutin, obat insidental, jadwal, dan riwayat harian gabungan) ke tab **Obat** tersendiri, sementara **Beranda** cukup menampilkan strip pengingat tipis 1 baris saat ada obat belum diminum
+- [ ] **Perbaikan Tata Letak Tombol Obat Insidental & Jadwal Rutin**: merapikan ikon, label 1 baris, dan tinggi sejajar agar tidak terlipat pada layar sempit
+- [ ] **Pratinjau Laporan PDF di Dalam Aplikasi**: tampilkan pratinjau tiap halaman Laporan PDF Dokter langsung di layar HP (bisa gulir & zoom) tanpa harus menyimpan file dulu, disertai tombol **Simpan PDF** bila diperlukan
+
+---
+
 ## v1.4.5 *(Direncanakan)*
 - [ ] **Sinkronisasi Lokal Android Health Connect (Detak Jantung, SpO2 & Tidur)**: baca data smartwatch/gelang pintar (seperti Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara lokal dari **Android Health Connect** di perangkat tanpa akun dan tanpa server cloud
 
