@@ -1,0 +1,265 @@
+import 'dart:io';
+import 'package:catat_sehat/data/csv_export_service.dart';
+import 'package:catat_sehat/data/database_helper.dart';
+import 'package:catat_sehat/data/notification_service.dart';
+import 'package:catat_sehat/data/pdf_report_service.dart';
+import 'package:catat_sehat/domain/health_classifier.dart';
+import 'package:catat_sehat/domain/trend_analyzer.dart';
+import 'package:catat_sehat/models/health_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    NotificationService.ensureTimeZonesInitialized();
+  });
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('catat_sehat_v140_');
+  });
+
+  tearDown(() async {
+    await DatabaseHelper.instance.closeForTest();
+    if (tempDir.existsSync()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  group('Fase 1: Obat pintar, PRN & Kontrol Dokter', () {
+    test('computeNextScheduleDate skips today when skipToday is true', () {
+      final loc = tz.getLocation('Asia/Jakarta');
+      final now = tz.TZDateTime(loc, 2026, 12, 11, 7, 45);
+
+      final normalTarget = NotificationService.computeNextScheduleDate(now, 8, 0);
+      expect(normalTarget.day, 11);
+      expect(normalTarget.hour, 8);
+
+      final skippedTarget = NotificationService.computeNextScheduleDate(
+        now,
+        8,
+        0,
+        skipToday: true,
+      );
+      expect(skippedTarget.day, 12);
+      expect(skippedTarget.hour, 8);
+    });
+
+    test('PRN medication logs and checkup reminders persist & isolate per profile', () async {
+      final dbPath = p.join(tempDir.path, 'fase1.db');
+      await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+      final db = DatabaseHelper.instance;
+
+      await db.insertPrnMedicationLog(
+        PrnMedicationLog(
+          medicationName: 'Parasetamol',
+          dosage: '500 mg',
+          form: 'Tablet',
+          reason: 'Pusing',
+          dateKey: '2026-12-10',
+          takenAt: DateTime(2026, 12, 10, 14, 15),
+        ),
+      );
+      await db.insertCheckupReminder(
+        CheckupReminder(
+          title: 'Cek HbA1c',
+          category: CheckupCategory.lab,
+          nextDate: DateTime(2027, 3, 10),
+          intervalMonths: 3,
+          createdAt: DateTime(2026, 12, 10),
+        ),
+      );
+
+      final prns = await db.getPrnMedicationLogs(dateKey: '2026-12-10');
+      expect(prns.length, 1);
+      expect(prns.first.medicationName, 'Parasetamol');
+      expect(prns.first.reason, 'Pusing');
+
+      final checkups = await db.getCheckupReminders();
+      expect(checkups.length, 1);
+      expect(checkups.first.intervalMonths, 3);
+    });
+  });
+
+  group('Fase 2 & 3: HBPM settings, 4 optional metrics & card defaults', () {
+    test('Optional metric cards default to hidden and can be toggled on', () async {
+      final dbPath = p.join(tempDir.path, 'cards_opt.db');
+      await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+      final db = DatabaseHelper.instance;
+
+      final cards = await db.getCardSettings();
+      expect(cards.length, 11);
+      final hba1cCard = cards.firstWhere((c) => c.type == MetricCardType.hba1c);
+      final bpCard = cards.firstWhere((c) => c.type == MetricCardType.bloodPressure);
+      expect(bpCard.visible, isTrue);
+      expect(hba1cCard.visible, isFalse);
+    });
+
+    test('All 4 optional metric classifiers & CRUD work accurately', () async {
+      final dbPath = p.join(tempDir.path, 'opt_metrics.db');
+      await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+      final db = DatabaseHelper.instance;
+
+      await db.insertHba1c(
+        Hba1cRecord(valuePercent: 6.1, recordedAt: DateTime(2026, 12, 1)),
+      );
+      await db.insertSpo2Temp(
+        Spo2TempRecord(
+          spo2Percent: 98,
+          tempCelsius: 36.6,
+          recordedAt: DateTime(2026, 12, 2),
+        ),
+      );
+      await db.insertSleep(
+        SleepRecord(
+          durationMinutes: 450,
+          quality: 4,
+          recordedAt: DateTime(2026, 12, 3),
+        ),
+      );
+      await db.insertWaist(
+        WaistRecord(circumferenceCm: 86, recordedAt: DateTime(2026, 12, 4)),
+      );
+      await db.saveBpReminderSetting(
+        const BpReminderSetting(
+          enabled: true,
+          mode: BpReminderMode.hbpm7d,
+          morningTime: '06:30',
+          eveningTime: '20:30',
+        ),
+      );
+
+      expect((await db.getHba1cRecords()).first.valuePercent, 6.1);
+      expect((await db.getSpo2TempRecords()).first.spo2Percent, 98);
+      expect((await db.getSleepRecords()).first.formattedDuration, '7 jam 30 mnt');
+      expect((await db.getWaistRecords()).first.circumferenceCm, 86);
+      expect((await db.getBpReminderSetting()).morningTime, '06:30');
+
+      expect(HealthClassifier.classifyHba1c(6.1).label, 'Pradiabetes');
+      expect(HealthClassifier.classifySpo2Temp(98, 36.6).label, 'Normal');
+      expect(HealthClassifier.classifySleep(450).label, 'Optimal');
+      expect(HealthClassifier.classifyWaist(86, Gender.male).label, 'Normal');
+      expect(HealthClassifier.classifyWaist(86, Gender.female).label, 'Berisiko');
+    });
+  });
+
+  group('Fase 4: TrendAnalyzer, PDF v2, CSV Export & Backup v15', () {
+    test('TrendAnalyzer computes morning vs evening BP and medication adherence', () {
+      final now = DateTime(2026, 12, 11, 12, 0);
+      final summary = TrendAnalyzer.analyze(
+        bpRecords: [
+          BloodPressureRecord(
+            systolic: 140,
+            diastolic: 88,
+            recordedAt: DateTime(2026, 12, 10, 7, 30),
+          ),
+          BloodPressureRecord(
+            systolic: 124,
+            diastolic: 78,
+            recordedAt: DateTime(2026, 12, 10, 20, 30),
+          ),
+        ],
+        bsRecords: const [],
+        bmiRecords: const [],
+        schedules: [
+          MedicationSchedule(
+            id: 1,
+            name: 'Candesartan',
+            dosage: '8 mg',
+            form: 'Tablet',
+            rule: 'Sesudah makan',
+            times: const ['07:00'],
+            createdAt: DateTime(2026, 12, 10, 0, 0),
+          ),
+        ],
+        medLogs: [
+          MedicationLog(
+            scheduleId: 1,
+            medicationName: 'Candesartan',
+            scheduledTime: '07:00',
+            dateKey: '2026-12-10',
+            takenAt: DateTime(2026, 12, 10, 7, 5),
+          ),
+        ],
+        prnLogs: [
+          PrnMedicationLog(
+            medicationName: 'Parasetamol',
+            dosage: '500 mg',
+            form: 'Tablet',
+            reason: 'Pusing',
+            dateKey: '2026-12-10',
+            takenAt: DateTime(2026, 12, 10, 14, 15),
+          ),
+        ],
+        checkups: const [],
+        now: now,
+      );
+
+      expect(summary.morningAvgSys, 140);
+      expect(summary.eveningAvgSys, 124);
+      expect(summary.prnCount, 1);
+      expect(summary.medAdherencePercent, isNotNull);
+      expect(summary.insights.length, greaterThanOrEqualTo(2));
+    });
+
+    test('PDF v2, CSV export, and backup v15 include optional metrics and PRN logs', () async {
+      final dbPath = p.join(tempDir.path, 'fase4.db');
+      await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+      final db = DatabaseHelper.instance;
+
+      await db.insertBloodPressure(
+        BloodPressureRecord(
+          systolic: 132,
+          diastolic: 84,
+          recordedAt: DateTime.now().subtract(const Duration(days: 2)),
+        ),
+      );
+      await db.insertBloodPressure(
+        BloodPressureRecord(
+          systolic: 126,
+          diastolic: 80,
+          recordedAt: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      );
+      await db.insertHba1c(
+        Hba1cRecord(valuePercent: 5.5, recordedAt: DateTime.now()),
+      );
+      await db.insertPrnMedicationLog(
+        PrnMedicationLog(
+          medicationName: 'Parasetamol',
+          dosage: '500 mg',
+          form: 'Tablet',
+          reason: 'Pusing',
+          dateKey: '2026-12-10',
+          takenAt: DateTime.now(),
+        ),
+      );
+
+      final pdfBytes = await PdfReportService.buildSummaryPdf(lastDays: 30);
+      expect(pdfBytes.length, greaterThan(1000));
+
+      final csv = await CsvExportService.buildCsvString();
+      expect(csv, contains('HbA1c'));
+      expect(csv, contains('Parasetamol'));
+      expect(csv, contains('Pusing'));
+
+      final backup = await db.exportAllProfilesBackupMap();
+      expect(backup['schema_version'], 15);
+      expect((backup['hba1c_records'] as List).length, 1);
+      expect((backup['prn_medication_logs'] as List).length, 1);
+
+      final dstPath = p.join(tempDir.path, 'fase4_restored.db');
+      await db.useCustomDbPathForTest(dstPath);
+      await db.importBackupMap(backup, mode: RestoreMode.overwrite);
+      expect((await db.getHba1cRecords()).length, 1);
+      expect((await db.getPrnMedicationLogs()).length, 1);
+    });
+  });
+}

@@ -28,6 +28,53 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.4.0',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Catat Obat Insidental & Riwayat Obat Harian Gabungan',
+          description:
+              'Catat obat yang diminum mendadak tanpa jadwal rutin lengkap dengan dosis, jam minum, dan alasan/keluhan (misal pusing atau demam). Tab Riwayat kini mengelompokkan gabungan obat rutin dan insidental per tanggal.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Lewati Notifikasi Obat Bila Sudah Diminum Lebih Awal',
+          description:
+              'Jika jadwal obat sudah dicentang sebelum jam pengingat hari itu, notifikasi hari ini otomatis dilewati dan langsung dijadwalkan untuk besok pada jam yang sama.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)',
+          description:
+              'Jadwal pengingat cek tekanan darah berkala (2x/hari pagi & malam, 3x/minggu, atau 1x/minggu), dilengkapi checklist sebelum ukur, timer jeda 1 menit, dan hitung rata-rata otomatis 2x pengukuran.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Lampiran Foto Lembar Lab & Resep (Lokal)',
+          description:
+              'Simpan foto lembar hasil lab atau resep terkompresi dari kamera maupun galeri ke penyimpanan internal aplikasi tanpa memenuhi galeri utama HP, lengkap dengan filter kategori dan penampil zoom.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: '4 Metrik Opsional Tambahan (HbA1c, SpO2 & Suhu, Tidur, Lingkar Perut)',
+          description:
+              'Nonaktif secara default dan dapat dinyalakan melalui menu Atur di Beranda, lengkap dengan klasifikasi klinis, grafik tren, serta dukungan penuh cadangan .catatsehat.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pengingat Kontrol Dokter & Cek Lab Berkala',
+          description:
+              'Atur pengingat kontrol dokter atau pemeriksaan lab rutin tiap 1, 3, 6, atau 12 bulan dengan hitung mundur hari dan geser jadwal otomatis saat ditandai selesai.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Ringkasan Tren Otomatis Lokal, Laporan PDF Dokter v2 & Ekspor CSV',
+          description:
+              'Perbandingan tensi pagi vs malam dan kepatuhan obat secara lokal, laporan PDF dokter v2 dengan grafik tren ringkas + obat rutin/insidental + metrik opsional, serta ekspor CSV/Spreadsheet dari tab Profil.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.2.2',
       items: [
         ChangelogEntry(

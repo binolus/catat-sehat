@@ -5,6 +5,7 @@ import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/trend_chart.dart';
+import 'hbpm_screen.dart';
 
 class BpDetailScreen extends StatefulWidget {
   final BpStandard initialStandard;
@@ -403,6 +404,19 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
       appBar: AppBar(
         title: const Text('Tekanan Darah'),
         actions: [
+          IconButton(
+            tooltip: 'Mode HBPM & Pengingat',
+            onPressed: () async {
+              final changed = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => HbpmScreen(bpStandard: _standard),
+                ),
+              );
+              if (changed == true) _load();
+            },
+            icon: Icon(Icons.timer_outlined, color: cs.primary),
+          ),
           IconButton(
             tooltip: 'Tambah Pencatatan',
             onPressed: () => _openForm(),

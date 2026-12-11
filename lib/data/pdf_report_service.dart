@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../domain/health_classifier.dart';
+import '../domain/trend_analyzer.dart';
 import 'database_helper.dart';
 
 class _PdfCellSpec {
@@ -299,6 +300,34 @@ class PdfReportService {
     final meds = (await db.getMedicationSchedules(profileId: activeProfileId))
         .where((m) => m.active)
         .toList();
+    final medLogs = (await db.getMedicationLogs(profileId: activeProfileId))
+        .where((l) => inRange(l.takenAt))
+        .toList();
+    final prnLogs = (await db.getPrnMedicationLogs(profileId: activeProfileId))
+        .where((l) => inRange(l.takenAt))
+        .toList();
+    final hba1c = (await db.getHba1cRecords(profileId: activeProfileId))
+        .where((r) => inRange(r.recordedAt))
+        .toList();
+    final spo2Temp = (await db.getSpo2TempRecords(profileId: activeProfileId))
+        .where((r) => inRange(r.recordedAt))
+        .toList();
+    final sleep = (await db.getSleepRecords(profileId: activeProfileId))
+        .where((r) => inRange(r.recordedAt))
+        .toList();
+    final waist = (await db.getWaistRecords(profileId: activeProfileId))
+        .where((r) => inRange(r.recordedAt))
+        .toList();
+    final trendSummary = TrendAnalyzer.analyze(
+      bpRecords: bp,
+      bsRecords: bs,
+      bmiRecords: bmi,
+      schedules: meds,
+      medLogs: medLogs,
+      prnLogs: prnLogs,
+      checkups: const [],
+      windowDays: lastDays ?? 30,
+    );
 
     final theme = await _loadUnicodeTheme();
     final doc = pw.Document(
@@ -745,11 +774,222 @@ class PdfReportService {
               ],
             ),
           ],
+          if (bp.length >= 2 || bs.length >= 2) ...[
+            sectionTitle('Grafik Tren Ringkas'),
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (bp.length >= 2)
+                  pw.Expanded(
+                    child: _buildMiniTrendChart(
+                      title: 'Tekanan Darah (mmHg)',
+                      primaryValues: bp.reversed.map((e) => e.systolic.toDouble()).toList(),
+                      secondaryValues: bp.reversed.map((e) => e.diastolic.toDouble()).toList(),
+                      primaryColor: _primary,
+                      secondaryColor: const PdfColor.fromInt(0xFF00897B),
+                    ),
+                  ),
+                if (bp.length >= 2 && bs.length >= 2) pw.SizedBox(width: 10),
+                if (bs.length >= 2)
+                  pw.Expanded(
+                    child: _buildMiniTrendChart(
+                      title: 'Gula Darah (mg/dL)',
+                      primaryValues: bs.reversed.map((e) => e.valueMgDl).toList(),
+                      primaryColor: const PdfColor.fromInt(0xFFD84315),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (trendSummary.medAdherencePercent != null || prnLogs.isNotEmpty) ...[
+            sectionTitle('Kepatuhan Obat & Obat Insidental'),
+            if (trendSummary.medAdherencePercent != null)
+              pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 8),
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(
+                  color: _oddRowBg,
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+                  border: pw.Border.all(color: _borderColor, width: 0.6),
+                ),
+                child: pw.Text(
+                  'Kepatuhan obat rutin: ${trendSummary.medAdherencePercent!.round()}% '
+                  '(${trendSummary.routineTakenCount}/${trendSummary.routineExpectedCount} dosis tercatat).',
+                  style: pw.TextStyle(
+                    fontSize: 8.8,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _textDark,
+                  ),
+                ),
+              ),
+            if (prnLogs.isNotEmpty)
+              _buildStyledTable(
+                headers: ['Tanggal', 'Obat Insidental', 'Dosis', 'Alasan / Keluhan'],
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(1.6),
+                  1: pw.FlexColumnWidth(2.0),
+                  2: pw.FlexColumnWidth(1.2),
+                  3: pw.FlexColumnWidth(2.8),
+                },
+                rows: prnLogs.take(15).map((p) {
+                  return [
+                    _PdfCellSpec.text(dateFmt.format(p.takenAt)),
+                    _PdfCellSpec.text(p.medicationName),
+                    _PdfCellSpec.text('${p.dosage} (${p.form})'),
+                    _PdfCellSpec.text(p.reason, subtext: p.notes),
+                  ];
+                }).toList(),
+              ),
+          ],
+          if (hba1c.isNotEmpty ||
+              spo2Temp.isNotEmpty ||
+              sleep.isNotEmpty ||
+              waist.isNotEmpty) ...[
+            sectionTitle('Metrik Opsional Tambahan'),
+            _buildStyledTable(
+              headers: ['Tanggal', 'Metrik', 'Hasil', 'Status', 'Keterangan'],
+              columnWidths: const {
+                0: pw.FlexColumnWidth(1.4),
+                1: pw.FlexColumnWidth(1.5),
+                2: pw.FlexColumnWidth(1.6),
+                3: pw.FlexColumnWidth(1.4),
+                4: pw.FlexColumnWidth(3.0),
+              },
+              rows: [
+                ...hba1c.take(8).map((r) {
+                  final st = HealthClassifier.classifyHba1c(r.valuePercent);
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('HbA1c'),
+                    _PdfCellSpec.text('${r.valuePercent.toStringAsFixed(1)} %'),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+                ...spo2Temp.take(8).map((r) {
+                  final st = HealthClassifier.classifySpo2Temp(
+                    r.spo2Percent,
+                    r.tempCelsius,
+                  );
+                  final parts = [
+                    if (r.spo2Percent != null) '${r.spo2Percent!.toStringAsFixed(0)}%',
+                    if (r.tempCelsius != null) '${r.tempCelsius!.toStringAsFixed(1)} C',
+                  ];
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('SpO2 / Suhu'),
+                    _PdfCellSpec.text(parts.join(' / ')),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+                ...sleep.take(8).map((r) {
+                  final st = HealthClassifier.classifySleep(r.durationMinutes);
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('Durasi Tidur'),
+                    _PdfCellSpec.text(r.formattedDuration),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+                ...waist.take(8).map((r) {
+                  final st = HealthClassifier.classifyWaist(
+                    r.circumferenceCm,
+                    profile.gender,
+                  );
+                  return [
+                    _PdfCellSpec.text(shortFmt.format(r.recordedAt)),
+                    const _PdfCellSpec.text('Lingkar Perut'),
+                    _PdfCellSpec.text('${r.circumferenceCm.toStringAsFixed(1)} cm'),
+                    _PdfCellSpec.badge(st),
+                    _reasonCell(st, r.notes),
+                  ];
+                }),
+              ],
+            ),
+          ],
         ],
       ),
     );
 
     return doc.save();
+  }
+
+  static pw.Widget _buildMiniTrendChart({
+    required String title,
+    required List<double> primaryValues,
+    List<double>? secondaryValues,
+    required PdfColor primaryColor,
+    PdfColor? secondaryColor,
+  }) {
+    final allVals = [...primaryValues, ...?secondaryValues];
+    final minVal = allVals.reduce((a, b) => a < b ? a : b);
+    final maxVal = allVals.reduce((a, b) => a > b ? a : b);
+    final span = (maxVal - minVal).abs() < 1 ? 10.0 : (maxVal - minVal) * 1.15;
+    final baseMin = minVal - span * 0.08;
+
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(8),
+      decoration: pw.BoxDecoration(
+        color: _oddRowBg,
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+        border: pw.Border.all(color: _borderColor, width: 0.6),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                title,
+                style: pw.TextStyle(
+                  fontSize: 8.3,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _textDark,
+                ),
+              ),
+              pw.Text(
+                '${minVal.round()} - ${maxVal.round()}',
+                style: const pw.TextStyle(fontSize: 7.4, color: _textMuted),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 6),
+          pw.SizedBox(
+            height: 54,
+            width: double.infinity,
+            child: pw.CustomPaint(
+              painter: (canvas, size) {
+                void drawSeries(List<double> vals, PdfColor color) {
+                  if (vals.length < 2) return;
+                  canvas
+                    ..setStrokeColor(color)
+                    ..setLineWidth(1.3);
+                  final stepX = size.x / (vals.length - 1);
+                  for (var i = 0; i < vals.length; i++) {
+                    final x = i * stepX;
+                    final y = ((vals[i] - baseMin) / span).clamp(0.05, 0.95) * size.y;
+                    if (i == 0) {
+                      canvas.moveTo(x, y);
+                    } else {
+                      canvas.lineTo(x, y);
+                    }
+                  }
+                  canvas.strokePath();
+                }
+
+                drawSeries(primaryValues, primaryColor);
+                if (secondaryValues != null && secondaryColor != null) {
+                  drawSeries(secondaryValues, secondaryColor);
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   static Future<Uri?> exportPdfViaSaf({

@@ -222,11 +222,16 @@ enum MetricCardType {
   cholesterol('cholesterol', 'Kolesterol & Lipid'),
   uricAcid('uric_acid', 'Asam Urat'),
   liver('liver', 'SGOT & SGPT'),
-  kidney('kidney', 'Ureum & Kreatinin');
+  kidney('kidney', 'Ureum & Kreatinin'),
+  hba1c('hba1c', 'HbA1c', isOptional: true),
+  spo2Temp('spo2_temp', 'SpO2 & Suhu Tubuh', isOptional: true),
+  sleep('sleep', 'Durasi & Pola Tidur', isOptional: true),
+  waist('waist', 'Lingkar Perut', isOptional: true);
 
   final String key;
   final String title;
-  const MetricCardType(this.key, this.title);
+  final bool isOptional;
+  const MetricCardType(this.key, this.title, {this.isOptional = false});
 
   static MetricCardType? fromKey(String key) {
     for (final v in values) {
@@ -863,6 +868,7 @@ class MedicationSchedule {
         : csv.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     return MedicationSchedule(
       id: map['id'] as int?,
+      profileId: (map['profile_id'] as num?)?.toInt(),
       name: map['name'] as String,
       dosage: map['dosage'] as String,
       form: map['form'] as String? ?? 'Tablet',
@@ -920,5 +926,412 @@ class MedicationLog {
         scheduledTime: map['scheduled_time'] as String,
         dateKey: map['date_key'] as String,
         takenAt: DateTime.fromMillisecondsSinceEpoch(map['taken_at'] as int),
+      );
+}
+
+class PrnMedicationLog {
+  final int? id;
+  final String medicationName;
+  final String dosage;
+  final String form;
+  final String reason;
+  final String dateKey;
+  final DateTime takenAt;
+  final String? notes;
+
+  const PrnMedicationLog({
+    this.id,
+    required this.medicationName,
+    required this.dosage,
+    required this.form,
+    required this.reason,
+    required this.dateKey,
+    required this.takenAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'medication_name': medicationName,
+        'dosage': dosage,
+        'form': form,
+        'reason': reason,
+        'date_key': dateKey,
+        'taken_at': takenAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory PrnMedicationLog.fromMap(Map<String, dynamic> map) => PrnMedicationLog(
+        id: map['id'] as int?,
+        medicationName: map['medication_name'] as String,
+        dosage: map['dosage'] as String? ?? '',
+        form: map['form'] as String? ?? 'Tablet',
+        reason: map['reason'] as String? ?? '',
+        dateKey: map['date_key'] as String,
+        takenAt: DateTime.fromMillisecondsSinceEpoch(map['taken_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+enum CheckupCategory {
+  dokter('dokter', 'Kontrol Dokter'),
+  lab('lab', 'Cek Lab Berkala'),
+  lainnya('lainnya', 'Lainnya');
+
+  final String key;
+  final String label;
+  const CheckupCategory(this.key, this.label);
+
+  static CheckupCategory fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return CheckupCategory.dokter;
+  }
+}
+
+class CheckupReminder {
+  final int? id;
+  final int? profileId;
+  final String title;
+  final CheckupCategory category;
+  final DateTime nextDate;
+  final int intervalMonths;
+  final String? location;
+  final String? notes;
+  final bool active;
+  final DateTime createdAt;
+
+  const CheckupReminder({
+    this.id,
+    this.profileId,
+    required this.title,
+    required this.category,
+    required this.nextDate,
+    this.intervalMonths = 0,
+    this.location,
+    this.notes,
+    this.active = true,
+    required this.createdAt,
+  });
+
+  CheckupReminder copyWith({
+    int? id,
+    int? profileId,
+    String? title,
+    CheckupCategory? category,
+    DateTime? nextDate,
+    int? intervalMonths,
+    String? location,
+    String? notes,
+    bool? active,
+    DateTime? createdAt,
+  }) =>
+      CheckupReminder(
+        id: id ?? this.id,
+        profileId: profileId ?? this.profileId,
+        title: title ?? this.title,
+        category: category ?? this.category,
+        nextDate: nextDate ?? this.nextDate,
+        intervalMonths: intervalMonths ?? this.intervalMonths,
+        location: location ?? this.location,
+        notes: notes ?? this.notes,
+        active: active ?? this.active,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'title': title,
+        'category': category.key,
+        'next_date': nextDate.millisecondsSinceEpoch,
+        'interval_months': intervalMonths,
+        'location': location,
+        'notes': notes,
+        'active': active ? 1 : 0,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+
+  factory CheckupReminder.fromMap(Map<String, dynamic> map) => CheckupReminder(
+        id: map['id'] as int?,
+        profileId: (map['profile_id'] as num?)?.toInt(),
+        title: map['title'] as String,
+        category: CheckupCategory.fromKey(map['category'] as String?),
+        nextDate: DateTime.fromMillisecondsSinceEpoch(map['next_date'] as int),
+        intervalMonths: (map['interval_months'] as num?)?.toInt() ?? 0,
+        location: map['location'] as String?,
+        notes: map['notes'] as String?,
+        active: (map['active'] as int? ?? 1) == 1,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+      );
+}
+
+enum BpReminderMode {
+  hbpm7d('hbpm_7d', 'Mode HBPM (2x/hari: Pagi & Malam)'),
+  weekly3x('weekly_3x', 'Stabil (3x/minggu: Sen, Rab, Jum)'),
+  weekly1x('weekly_1x', 'Rutin Ringan (1x/minggu: Minggu)');
+
+  final String key;
+  final String label;
+  const BpReminderMode(this.key, this.label);
+
+  static BpReminderMode fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return BpReminderMode.hbpm7d;
+  }
+}
+
+class BpReminderSetting {
+  final int profileId;
+  final bool enabled;
+  final BpReminderMode mode;
+  final String morningTime;
+  final String eveningTime;
+  final DateTime? hbpmStartAt;
+  final int hbpmDays;
+
+  const BpReminderSetting({
+    this.profileId = 1,
+    this.enabled = false,
+    this.mode = BpReminderMode.hbpm7d,
+    this.morningTime = '07:00',
+    this.eveningTime = '20:00',
+    this.hbpmStartAt,
+    this.hbpmDays = 7,
+  });
+
+  BpReminderSetting copyWith({
+    int? profileId,
+    bool? enabled,
+    BpReminderMode? mode,
+    String? morningTime,
+    String? eveningTime,
+    DateTime? hbpmStartAt,
+    bool clearHbpmStart = false,
+    int? hbpmDays,
+  }) =>
+      BpReminderSetting(
+        profileId: profileId ?? this.profileId,
+        enabled: enabled ?? this.enabled,
+        mode: mode ?? this.mode,
+        morningTime: morningTime ?? this.morningTime,
+        eveningTime: eveningTime ?? this.eveningTime,
+        hbpmStartAt: clearHbpmStart ? null : (hbpmStartAt ?? this.hbpmStartAt),
+        hbpmDays: hbpmDays ?? this.hbpmDays,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'profile_id': profileId,
+        'enabled': enabled ? 1 : 0,
+        'mode': mode.key,
+        'morning_time': morningTime,
+        'evening_time': eveningTime,
+        'hbpm_start_at': hbpmStartAt?.millisecondsSinceEpoch,
+        'hbpm_days': hbpmDays,
+      };
+
+  factory BpReminderSetting.fromMap(Map<String, dynamic> map) =>
+      BpReminderSetting(
+        profileId: (map['profile_id'] as num?)?.toInt() ?? 1,
+        enabled: (map['enabled'] as int? ?? 0) == 1,
+        mode: BpReminderMode.fromKey(map['mode'] as String?),
+        morningTime: map['morning_time'] as String? ?? '07:00',
+        eveningTime: map['evening_time'] as String? ?? '20:00',
+        hbpmStartAt: map['hbpm_start_at'] != null
+            ? DateTime.fromMillisecondsSinceEpoch(map['hbpm_start_at'] as int)
+            : null,
+        hbpmDays: (map['hbpm_days'] as num?)?.toInt() ?? 7,
+      );
+}
+
+enum AttachmentCategory {
+  lab('lab', 'Lembar Lab'),
+  resep('resep', 'Resep Dokter'),
+  lainnya('lainnya', 'Dokumen Lain');
+
+  final String key;
+  final String label;
+  const AttachmentCategory(this.key, this.label);
+
+  static AttachmentCategory fromKey(String? key) {
+    for (final v in values) {
+      if (v.key == key) return v;
+    }
+    return AttachmentCategory.lab;
+  }
+}
+
+class LabAttachment {
+  final int? id;
+  final String title;
+  final AttachmentCategory category;
+  final String filePath;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const LabAttachment({
+    this.id,
+    required this.title,
+    required this.category,
+    required this.filePath,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'title': title,
+        'category': category.key,
+        'file_path': filePath,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory LabAttachment.fromMap(Map<String, dynamic> map) => LabAttachment(
+        id: map['id'] as int?,
+        title: map['title'] as String,
+        category: AttachmentCategory.fromKey(map['category'] as String?),
+        filePath: map['file_path'] as String,
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class Hba1cRecord {
+  final int? id;
+  final double valuePercent;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const Hba1cRecord({
+    this.id,
+    required this.valuePercent,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'value_percent': valuePercent,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory Hba1cRecord.fromMap(Map<String, dynamic> map) => Hba1cRecord(
+        id: map['id'] as int?,
+        valuePercent: (map['value_percent'] as num).toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class Spo2TempRecord {
+  final int? id;
+  final double? spo2Percent;
+  final double? tempCelsius;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const Spo2TempRecord({
+    this.id,
+    this.spo2Percent,
+    this.tempCelsius,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'spo2_percent': spo2Percent,
+        'temp_celsius': tempCelsius,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory Spo2TempRecord.fromMap(Map<String, dynamic> map) => Spo2TempRecord(
+        id: map['id'] as int?,
+        spo2Percent: (map['spo2_percent'] as num?)?.toDouble(),
+        tempCelsius: (map['temp_celsius'] as num?)?.toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class SleepRecord {
+  final int? id;
+  final int durationMinutes;
+  final int quality; // 1 = Kurang, 2 = Cukup, 3 = Baik, 4 = Sangat Baik
+  final String? bedTime;
+  final String? wakeTime;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const SleepRecord({
+    this.id,
+    required this.durationMinutes,
+    this.quality = 3,
+    this.bedTime,
+    this.wakeTime,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  double get durationHours => durationMinutes / 60.0;
+
+  String get formattedDuration {
+    final h = durationMinutes ~/ 60;
+    final m = durationMinutes % 60;
+    if (m == 0) return '$h jam';
+    return '$h jam $m mnt';
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'duration_minutes': durationMinutes,
+        'quality': quality,
+        'bed_time': bedTime,
+        'wake_time': wakeTime,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory SleepRecord.fromMap(Map<String, dynamic> map) => SleepRecord(
+        id: map['id'] as int?,
+        durationMinutes: (map['duration_minutes'] as num).toInt(),
+        quality: (map['quality'] as num?)?.toInt() ?? 3,
+        bedTime: map['bed_time'] as String?,
+        wakeTime: map['wake_time'] as String?,
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
+      );
+}
+
+class WaistRecord {
+  final int? id;
+  final double circumferenceCm;
+  final DateTime recordedAt;
+  final String? notes;
+
+  const WaistRecord({
+    this.id,
+    required this.circumferenceCm,
+    required this.recordedAt,
+    this.notes,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'circumference_cm': circumferenceCm,
+        'recorded_at': recordedAt.millisecondsSinceEpoch,
+        'notes': notes,
+      };
+
+  factory WaistRecord.fromMap(Map<String, dynamic> map) => WaistRecord(
+        id: map['id'] as int?,
+        circumferenceCm: (map['circumference_cm'] as num).toDouble(),
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(map['recorded_at'] as int),
+        notes: map['notes'] as String?,
       );
 }

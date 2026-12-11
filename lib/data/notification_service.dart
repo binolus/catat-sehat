@@ -103,8 +103,9 @@ class NotificationService {
   static tz.TZDateTime computeNextScheduleDate(
     tz.TZDateTime now,
     int hour,
-    int minute,
-  ) {
+    int minute, {
+    bool skipToday = false,
+  }) {
     var target = tz.TZDateTime(
       now.location,
       now.year,
@@ -113,8 +114,15 @@ class NotificationService {
       hour,
       minute,
     );
-    if (!target.isAfter(now)) {
-      target = target.add(const Duration(days: 1));
+    if (skipToday || !target.isAfter(now)) {
+      target = tz.TZDateTime(
+        now.location,
+        now.year,
+        now.month,
+        now.day + 1,
+        hour,
+        minute,
+      );
     }
     return target;
   }
@@ -308,6 +316,12 @@ class NotificationService {
     const details = NotificationDetails(android: androidDetails);
 
     final now = tz.TZDateTime.now(tz.local);
+    final todayKey =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final todayLogs = await db.getMedicationLogsForDateAllProfiles(todayKey);
+    final takenTodayKeys = {
+      for (final l in todayLogs) '${l.scheduleId}|${l.scheduledTime}',
+    };
     var scheduleMode = canExact
         ? AndroidScheduleMode.alarmClock
         : AndroidScheduleMode.inexactAllowWhileIdle;
@@ -324,7 +338,13 @@ class NotificationService {
         final hour = int.tryParse(parts[0]) ?? 8;
         final minute = int.tryParse(parts[1]) ?? 0;
 
-        final target = computeNextScheduleDate(now, hour, minute);
+        final alreadyTakenToday = takenTodayKeys.contains('${s.id}|${s.times[i]}');
+        final target = computeNextScheduleDate(
+          now,
+          hour,
+          minute,
+          skipToday: alreadyTakenToday,
+        );
         final notifId = s.id! * 100 + i;
 
         try {
@@ -391,5 +411,185 @@ class NotificationService {
       body: body,
       notificationDetails: details,
     );
+  }
+
+  /// Syncs BP / HBPM reminders across all profiles using notification IDs 60000..69999.
+  Future<void> syncBpReminders() async {
+    if (!Platform.isAndroid) return;
+    await init();
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id >= 60000 && req.id < 70000) {
+        await _plugin.cancel(id: req.id);
+      }
+    }
+
+    final db = DatabaseHelper.instance;
+    final profiles = await db.getProfiles();
+    final settingsList = await db.getAllBpReminderSettings();
+    final profileNames = {
+      for (final p in profiles)
+        if (p.id != null) p.id!: p.name,
+    };
+    final showPrefix = profiles.length > 1;
+
+    bool canExact = false;
+    try {
+      canExact = (await _androidPlugin?.canScheduleExactNotifications()) ?? false;
+    } catch (_) {}
+    var scheduleMode = canExact
+        ? AndroidScheduleMode.alarmClock
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'catat_sehat_bp',
+        'Pengingat Cek Tekanan Darah',
+        channelDescription: 'Pengingat cek tensi rutin dan mode HBPM Catat Sehat',
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+      ),
+    );
+
+    final now = tz.TZDateTime.now(tz.local);
+    int offset = 0;
+
+    for (final cfg in settingsList) {
+      if (!cfg.enabled) continue;
+      final owner = profileNames[cfg.profileId];
+      final prefix = (showPrefix && owner != null && owner.isNotEmpty)
+          ? ' ($owner)'
+          : '';
+      final morningParts = cfg.morningTime.split(':');
+      final eveningParts = cfg.eveningTime.split(':');
+      final mHour = morningParts.length == 2 ? (int.tryParse(morningParts[0]) ?? 7) : 7;
+      final mMin = morningParts.length == 2 ? (int.tryParse(morningParts[1]) ?? 0) : 0;
+      final eHour = eveningParts.length == 2 ? (int.tryParse(eveningParts[0]) ?? 20) : 20;
+      final eMin = eveningParts.length == 2 ? (int.tryParse(eveningParts[1]) ?? 0) : 0;
+
+      if (cfg.mode == BpReminderMode.hbpm7d) {
+        final slots = [
+          (mHour, mMin, 'Waktunya Cek Tensi Pagi$prefix', 'Mode HBPM: duduk tenang 5 menit lalu ukur 2x jeda 1 menit.'),
+          (eHour, eMin, 'Waktunya Cek Tensi Malam$prefix', 'Mode HBPM: ukur 2x jeda 1 menit sebelum tidur.'),
+        ];
+        for (final slot in slots) {
+          final id = 60000 + offset++;
+          final target = computeNextScheduleDate(now, slot.$1, slot.$2);
+          try {
+            await _plugin.zonedSchedule(
+              id: id,
+              title: slot.$3,
+              body: slot.$4,
+              scheduledDate: target,
+              notificationDetails: details,
+              androidScheduleMode: scheduleMode,
+              matchDateTimeComponents: DateTimeComponents.time,
+            );
+          } on PlatformException {
+            scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+            await _plugin.zonedSchedule(
+              id: id,
+              title: slot.$3,
+              body: slot.$4,
+              scheduledDate: target,
+              notificationDetails: details,
+              androidScheduleMode: scheduleMode,
+              matchDateTimeComponents: DateTimeComponents.time,
+            );
+          }
+        }
+      } else {
+        final weekdays = cfg.mode == BpReminderMode.weekly3x
+            ? const [DateTime.monday, DateTime.wednesday, DateTime.friday]
+            : const [DateTime.sunday];
+        for (final wd in weekdays) {
+          var target = tz.TZDateTime(now.location, now.year, now.month, now.day, mHour, mMin);
+          while (target.weekday != wd || !target.isAfter(now)) {
+            target = target.add(const Duration(days: 1));
+          }
+          final id = 60000 + offset++;
+          try {
+            await _plugin.zonedSchedule(
+              id: id,
+              title: 'Waktunya Cek Tekanan Darah$prefix',
+              body: 'Catat hasil tekanan darah rutin Anda di Catat Sehat.',
+              scheduledDate: target,
+              notificationDetails: details,
+              androidScheduleMode: scheduleMode,
+              matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+            );
+          } on PlatformException {
+            scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+          }
+        }
+      }
+    }
+  }
+
+  /// Syncs doctor checkup and periodic lab reminders using notification IDs 70000..79999.
+  Future<void> syncCheckupReminders() async {
+    if (!Platform.isAndroid) return;
+    await init();
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id >= 70000 && req.id < 80000) {
+        await _plugin.cancel(id: req.id);
+      }
+    }
+
+    final db = DatabaseHelper.instance;
+    final profiles = await db.getProfiles();
+    final reminders = await db.getAllCheckupReminders();
+    final profileNames = {
+      for (final p in profiles)
+        if (p.id != null) p.id!: p.name,
+    };
+    final showPrefix = profiles.length > 1;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'catat_sehat_checkup',
+        'Pengingat Kontrol & Cek Lab',
+        channelDescription: 'Pengingat jadwal kontrol dokter dan cek lab berkala',
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+      ),
+    );
+
+    final now = tz.TZDateTime.now(tz.local);
+    for (final r in reminders) {
+      if (!r.active || r.id == null) continue;
+      final owner = r.profileId != null ? profileNames[r.profileId] : null;
+      final prefix = (showPrefix && owner != null && owner.isNotEmpty)
+          ? ' ($owner)'
+          : '';
+      // Notify at 08:00 on the reminder date (and H-1 at 19:00 if still in the future).
+      final dayOf = tz.TZDateTime(
+        now.location,
+        r.nextDate.year,
+        r.nextDate.month,
+        r.nextDate.day,
+        8,
+        0,
+      );
+      if (dayOf.isAfter(now)) {
+        try {
+          await _plugin.zonedSchedule(
+            id: 70000 + r.id!,
+            title: '${r.category.label}$prefix: ${r.title}',
+            body: (r.location != null && r.location!.trim().isNotEmpty)
+                ? 'Jadwal hari ini di ${r.location}.'
+                : 'Jadwal hari ini. Jangan lupa siapkan ringkasan PDF Catat Sehat.',
+            scheduledDate: dayOf,
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        } catch (_) {}
+      }
+    }
   }
 }

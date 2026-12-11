@@ -31,6 +31,8 @@ Future<void> main() async {
       const [],
       enabled: profile.medReminderEnabled,
     );
+    await NotificationService.instance.syncBpReminders();
+    await NotificationService.instance.syncCheckupReminders();
   });
 }
 

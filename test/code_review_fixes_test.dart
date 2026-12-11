@@ -320,6 +320,7 @@ void main() {
         home: const ChangelogScreen(currentVersion: '1.2.2'),
       ),
     );
+    await tester.scrollUntilVisible(find.textContaining('v1.2.2'), 300);
     expect(find.textContaining('v1.2.2'), findsWidgets);
   });
 }

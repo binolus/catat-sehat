@@ -29,6 +29,10 @@ class _CustomizeCardsScreenState extends State<CustomizeCardsScreen> {
         MetricCardType.uricAcid => Icons.biotech_outlined,
         MetricCardType.liver => Icons.medical_information_outlined,
         MetricCardType.kidney => Icons.health_and_safety_outlined,
+        MetricCardType.hba1c => Icons.bloodtype_outlined,
+        MetricCardType.spo2Temp => Icons.air_rounded,
+        MetricCardType.sleep => Icons.bedtime_outlined,
+        MetricCardType.waist => Icons.straighten_rounded,
       };
 
   Future<void> _save() async {
@@ -88,6 +92,12 @@ class _CustomizeCardsScreenState extends State<CustomizeCardsScreen> {
                         color: cs.textPrimary,
                       ),
                     ),
+                    subtitle: item.type.isOptional
+                        ? Text(
+                            'Metrik opsional',
+                            style: TextStyle(fontSize: 11.5, color: cs.textMuted),
+                          )
+                        : null,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

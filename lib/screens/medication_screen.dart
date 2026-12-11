@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../data/notification_service.dart';
@@ -18,6 +19,7 @@ class _MedicationScreenState extends State<MedicationScreen>
   List<MedicationSchedule> _schedules = [];
   List<MedicationLog> _todayLogs = [];
   List<MedicationLog> _allLogs = [];
+  List<PrnMedicationLog> _prnLogs = [];
   bool _loading = true;
 
   String get _todayKey => formatDateKey(DateTime.now());
@@ -36,15 +38,18 @@ class _MedicationScreenState extends State<MedicationScreen>
   }
 
   Future<void> _load() async {
-    final schedules = await DatabaseHelper.instance.getMedicationSchedules();
-    final todayLogs =
-        await DatabaseHelper.instance.getMedicationLogs(dateKey: _todayKey);
-    final allLogs = await DatabaseHelper.instance.getMedicationLogs();
+    final results = await Future.wait([
+      DatabaseHelper.instance.getMedicationSchedules(),
+      DatabaseHelper.instance.getMedicationLogs(dateKey: _todayKey),
+      DatabaseHelper.instance.getMedicationLogs(),
+      DatabaseHelper.instance.getPrnMedicationLogs(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _schedules = schedules;
-      _todayLogs = todayLogs;
-      _allLogs = allLogs;
+      _schedules = results[0] as List<MedicationSchedule>;
+      _todayLogs = results[1] as List<MedicationLog>;
+      _allLogs = results[2] as List<MedicationLog>;
+      _prnLogs = results[3] as List<PrnMedicationLog>;
       _loading = false;
     });
   }
@@ -113,7 +118,399 @@ class _MedicationScreenState extends State<MedicationScreen>
         );
       }
     }
+    // Resync so taking a dose early skips today's pending alarm, or unticking restores it.
+    await NotificationService.instance.syncMedicationNotifications(_schedules);
     _load();
+  }
+
+  Future<void> _openPrnForm() async {
+    final nameCtrl = TextEditingController();
+    final dosageCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    String form = 'Tablet';
+    DateTime takenAt = DateTime.now();
+
+    const forms = ['Tablet', 'Kapsul', 'Sirup', 'Tetes', 'Lainnya'];
+    const quickReasons = ['Pusing', 'Demam', 'Nyeri Lambung', 'Alergi', 'Batuk / Flu'];
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.cs.sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final cs = ctx.cs;
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 14,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: cs.dragHandle,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Catat Obat Insidental (Sesuai Kebutuhan)',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: cs.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Catat obat yang diminum mendadak tanpa membuat jadwal pengingat rutin.',
+                    style: TextStyle(fontSize: 12.5, color: cs.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: nameCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Obat',
+                      hintText: 'Contoh: Parasetamol',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: dosageCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Dosis',
+                            hintText: 'Contoh: 500 mg',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: form,
+                          decoration: const InputDecoration(labelText: 'Bentuk'),
+                          items: forms
+                              .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setModalState(() => form = v);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Alasan / Keluhan',
+                      hintText: 'Contoh: Pusing, demam',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: quickReasons
+                        .map(
+                          (r) => ActionChip(
+                            label: Text(r, style: const TextStyle(fontSize: 12)),
+                            onPressed: () {
+                              setModalState(() => reasonCtrl.text = r);
+                            },
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.schedule_rounded, color: cs.primary),
+                    title: Text(
+                      'Waktu Minum: ${formatDateTime(takenAt)}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: cs.textPrimary,
+                      ),
+                    ),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        final pickedTime = await showTimePicker(
+                          context: ctx,
+                          initialTime: TimeOfDay.fromDateTime(takenAt),
+                        );
+                        if (pickedTime != null) {
+                          setModalState(() {
+                            takenAt = DateTime(
+                              takenAt.year,
+                              takenAt.month,
+                              takenAt.day,
+                              pickedTime.hour,
+                              pickedTime.minute,
+                            );
+                          });
+                        }
+                      },
+                      child: const Text('Ubah Jam'),
+                    ),
+                  ),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan Tambahan (Opsional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      final medName = nameCtrl.text.trim();
+                      if (medName.isEmpty) return;
+                      await DatabaseHelper.instance.insertPrnMedicationLog(
+                        PrnMedicationLog(
+                          medicationName: medName,
+                          dosage: dosageCtrl.text.trim().isEmpty
+                              ? '1 dosis'
+                              : dosageCtrl.text.trim(),
+                          form: form,
+                          reason: reasonCtrl.text.trim().isEmpty
+                              ? 'Sesuai kebutuhan'
+                              : reasonCtrl.text.trim(),
+                          dateKey: formatDateKey(takenAt),
+                          takenAt: takenAt,
+                          notes: notesCtrl.text.trim().isEmpty
+                              ? null
+                              : notesCtrl.text.trim(),
+                        ),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx, true);
+                    },
+                    child: const Text('Simpan Catatan Obat'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    nameCtrl.dispose();
+    dosageCtrl.dispose();
+    reasonCtrl.dispose();
+    notesCtrl.dispose();
+
+    if (saved == true) {
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Catatan obat insidental tersimpan.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deletePrnLog(PrnMedicationLog log) async {
+    if (log.id == null) return;
+    await DatabaseHelper.instance.deletePrnMedicationLog(log.id!);
+    await _load();
+  }
+
+  Widget _buildCombinedHistoryTab(AppPalette cs, Color greenFg, Color greenBg) {
+    if (_allLogs.isEmpty && _prnLogs.isEmpty) {
+      return Center(
+        child: Text(
+          'Belum ada riwayat minum obat.',
+          style: TextStyle(color: cs.textMuted),
+        ),
+      );
+    }
+
+    final grouped = <String, List<({DateTime takenAt, MedicationLog? routine, PrnMedicationLog? prn})>>{};
+    for (final l in _allLogs) {
+      grouped.putIfAbsent(l.dateKey, () => []).add((takenAt: l.takenAt, routine: l, prn: null));
+    }
+    for (final p in _prnLogs) {
+      grouped.putIfAbsent(p.dateKey, () => []).add((takenAt: p.takenAt, routine: null, prn: p));
+    }
+    final sortedDates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final prnFg = cs.statusFg(AppColors.riskOrange);
+    final prnBg = cs.statusBg(prnFg, AppColors.riskOrangeBg);
+
+    String formatDayHeader(String dateKey) {
+      final parsed = DateTime.tryParse(dateKey);
+      if (parsed == null) return dateKey;
+      return DateFormat('d MMMM yyyy', 'id_ID').format(parsed);
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
+      itemCount: sortedDates.length,
+      itemBuilder: (ctx, idx) {
+        final dateKey = sortedDates[idx];
+        final entries = grouped[dateKey]!
+          ..sort((a, b) => b.takenAt.compareTo(a.takenAt));
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cs.cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cs.border, width: cs.borderWidth),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.calendar_today_rounded, size: 15, color: cs.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    formatDayHeader(dateKey),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: cs.textPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${entries.length} obat',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final item in entries)
+                if (item.routine != null)
+                  ListTile(
+                    onTap: () => _editTakenTime(item.routine!),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: greenBg,
+                      child: Icon(Icons.check_rounded, color: greenFg, size: 18),
+                    ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.routine!.medicationName,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: cs.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: greenBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Rutin',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: greenFg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      'Jadwal ${item.routine!.scheduledTime} • Diminum ${DateFormat('HH:mm').format(item.routine!.takenAt)}',
+                      style: TextStyle(fontSize: 12, color: cs.textSecondary),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Ubah jam minum',
+                      onPressed: () => _editTakenTime(item.routine!),
+                      icon: Icon(Icons.edit_outlined, size: 18, color: cs.primary),
+                    ),
+                  )
+                else if (item.prn != null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: prnBg,
+                      child: Icon(Icons.medication_liquid_rounded, color: prnFg, size: 18),
+                    ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${item.prn!.medicationName} (${item.prn!.dosage})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: cs.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: prnBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Insidental',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: prnFg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      'Jam ${DateFormat('HH:mm').format(item.prn!.takenAt)} • ${item.prn!.reason}',
+                      style: TextStyle(fontSize: 12, color: cs.textSecondary),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Hapus catatan obat insidental',
+                      onPressed: () => _deletePrnLog(item.prn!),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: cs.statusFg(AppColors.highRed),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openRefillDialog(MedicationSchedule s) async {
@@ -920,62 +1317,31 @@ class _MedicationScreenState extends State<MedicationScreen>
                         ],
                       ),
 
-                // Tab 3: History
-                _allLogs.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Belum ada riwayat minum obat.',
-                          style: TextStyle(color: cs.textMuted),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
-                        itemCount: _allLogs.length,
-                        itemBuilder: (ctx, i) {
-                          final l = _allLogs[i];
-                          return ListTile(
-                            onTap: () => _editTakenTime(l),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 2),
-                            leading: CircleAvatar(
-                              backgroundColor: greenBg,
-                              child: Icon(Icons.check_rounded, color: greenFg),
-                            ),
-                            title: Text(
-                              l.medicationName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: cs.textPrimary,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Jadwal ${l.scheduledTime} • Diminum ${formatDateTime(l.takenAt)}',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: cs.textSecondary,
-                              ),
-                            ),
-                            trailing: IconButton(
-                              tooltip: 'Ubah jam minum',
-                              onPressed: () => _editTakenTime(l),
-                              icon: Icon(
-                                Icons.edit_outlined,
-                                size: 19,
-                                color: cs.primary,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                // Tab 3: Combined Daily History (Rutin + Insidental)
+                _buildCombinedHistoryTab(cs, greenFg, greenBg),
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-          child: FilledButton.icon(
-            onPressed: () => _openForm(),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Buat Pengingat Minum Obat'),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _openPrnForm,
+                  icon: const Icon(Icons.bolt_rounded, size: 18),
+                  label: const Text('Catat Sekarang'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _openForm(),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Buat Jadwal'),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -13,13 +13,17 @@ import 'bmi_detail_screen.dart';
 import 'bp_detail_screen.dart';
 import 'bs_detail_screen.dart';
 import 'cholesterol_detail_screen.dart';
+import 'checkup_reminders_screen.dart';
 import 'customize_cards_screen.dart';
 import 'kidney_detail_screen.dart';
+import 'lab_attachments_screen.dart';
 import 'liver_detail_screen.dart';
 import 'medication_screen.dart';
+import 'optional_metrics_screen.dart';
 import 'family_profiles_screen.dart';
 import 'profile_tab.dart';
 import 'settings_tab.dart';
+import 'trend_summary_screen.dart';
 import 'uric_acid_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -43,6 +47,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   UricAcidRecord? _latestUric;
   LiverRecord? _latestLiver;
   KidneyRecord? _latestKidney;
+  Hba1cRecord? _latestHba1c;
+  Spo2TempRecord? _latestSpo2Temp;
+  SleepRecord? _latestSleep;
+  WaistRecord? _latestWaist;
   List<MedicationSchedule> _medSchedules = [];
   List<MedicationLog> _todayMedLogs = [];
   ProfileStats _stats = const ProfileStats(totalRecords: 0, activeMedications: 0);
@@ -91,6 +99,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       db.getMedicationSchedules(),
       db.getMedicationLogs(dateKey: todayKey),
       db.getProfileStats(),
+      db.getHba1cRecords(limit: 1),
+      db.getSpo2TempRecords(limit: 1),
+      db.getSleepRecords(limit: 1),
+      db.getWaistRecords(limit: 1),
     ]);
 
     if (!mounted) return;
@@ -101,6 +113,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final uricList = results[7] as List<UricAcidRecord>;
     final liverList = results[8] as List<LiverRecord>;
     final kidneyList = results[9] as List<KidneyRecord>;
+    final hba1cList = results[13] as List<Hba1cRecord>;
+    final spo2List = results[14] as List<Spo2TempRecord>;
+    final sleepList = results[15] as List<SleepRecord>;
+    final waistList = results[16] as List<WaistRecord>;
     final loadedProfile = results[0] as UserProfile;
     final familyProfiles = results[1] as List<FamilyProfile>;
     final activeProfileId = familyProfiles.isNotEmpty
@@ -123,6 +139,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _latestUric = uricList.isNotEmpty ? uricList.first : null;
       _latestLiver = liverList.isNotEmpty ? liverList.first : null;
       _latestKidney = kidneyList.isNotEmpty ? kidneyList.first : null;
+      _latestHba1c = hba1cList.isNotEmpty ? hba1cList.first : null;
+      _latestSpo2Temp = spo2List.isNotEmpty ? spo2List.first : null;
+      _latestSleep = sleepList.isNotEmpty ? sleepList.first : null;
+      _latestWaist = waistList.isNotEmpty ? waistList.first : null;
       _medSchedules = results[10] as List<MedicationSchedule>;
       _todayMedLogs = results[11] as List<MedicationLog>;
       _stats = results[12] as ProfileStats;
@@ -294,7 +314,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           // Pengingat Minum Obat + Stok Alert
           _buildMedicationSummaryCard(),
-          const SizedBox(height: 22),
+          const SizedBox(height: 12),
+
+          // Quick access strip: Tren, Kontrol & Lab, Foto Lab/Resep
+          Row(
+            children: [
+              Expanded(
+                child: _quickActionTile(
+                  cs: cs,
+                  icon: Icons.insights_rounded,
+                  label: 'Ringkasan Tren',
+                  onTap: () => _openAndRefresh(const TrendSummaryScreen()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickActionTile(
+                  cs: cs,
+                  icon: Icons.event_note_rounded,
+                  label: 'Kontrol & Lab',
+                  onTap: () => _openAndRefresh(const CheckupRemindersScreen()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickActionTile(
+                  cs: cs,
+                  icon: Icons.photo_library_outlined,
+                  label: 'Foto Lab/Resep',
+                  onTap: () => _openAndRefresh(const LabAttachmentsScreen()),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
 
           // Section Header: Status Kesehatan Anda + Atur
           Row(
@@ -560,8 +613,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
         }
+        await NotificationService.instance.syncMedicationNotifications(
+          _medSchedules,
+        );
         _loadAll();
       },
+    );
+  }
+
+  Widget _quickActionTile({
+    required AppPalette cs,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: cs.cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cs.border, width: cs.borderWidth),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 19, color: cs.primary),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.2,
+                fontWeight: FontWeight.w700,
+                color: cs.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -574,7 +668,136 @@ class _DashboardScreenState extends State<DashboardScreen> {
       MetricCardType.uricAcid => _buildUricAcidCard(),
       MetricCardType.liver => _buildLiverCard(),
       MetricCardType.kidney => _buildKidneyCard(),
+      MetricCardType.hba1c => _buildHba1cCard(),
+      MetricCardType.spo2Temp => _buildSpo2TempCard(),
+      MetricCardType.sleep => _buildSleepCard(),
+      MetricCardType.waist => _buildWaistCard(),
     };
+  }
+
+  Widget _buildOptionalSimpleCard({
+    required String title,
+    required VoidCallback onTap,
+    required String? valueText,
+    required String? unitText,
+    required HealthStatusResult? status,
+    required String? dateText,
+  }) {
+    final cs = context.cs;
+    return _cardFrame(
+      title: title,
+      onTap: onTap,
+      child: valueText == null || status == null
+          ? Center(
+              child: Text(
+                'Belum ada data',
+                style: TextStyle(fontSize: 12.5, color: cs.textMuted),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  valueText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                if (unitText != null && unitText.isNotEmpty)
+                  Text(
+                    unitText,
+                    style: TextStyle(fontSize: 11.5, color: cs.textMuted),
+                  ),
+                const SizedBox(height: 8),
+                StatusRangeBar.fourZones(position: status.position),
+                const SizedBox(height: 6),
+                Text(
+                  status.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: cs.statusFg(status.color),
+                  ),
+                ),
+                if (dateText != null)
+                  Text(
+                    dateText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: cs.textMuted),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildHba1cCard() {
+    final r = _latestHba1c;
+    return _buildOptionalSimpleCard(
+      title: 'HbA1c',
+      onTap: () => _openAndRefresh(const Hba1cDetailScreen()),
+      valueText: r != null ? '${r.valuePercent.toStringAsFixed(1)}%' : null,
+      unitText: 'Rata-rata 3 bln',
+      status: r != null ? HealthClassifier.classifyHba1c(r.valuePercent) : null,
+      dateText: r != null ? formatDateTime(r.recordedAt) : null,
+    );
+  }
+
+  Widget _buildSpo2TempCard() {
+    final r = _latestSpo2Temp;
+    String? val;
+    if (r != null) {
+      if (r.spo2Percent != null && r.tempCelsius != null) {
+        val = '${r.spo2Percent!.round()}% • ${r.tempCelsius!.toStringAsFixed(1)}°';
+      } else if (r.spo2Percent != null) {
+        val = '${r.spo2Percent!.round()}%';
+      } else if (r.tempCelsius != null) {
+        val = '${r.tempCelsius!.toStringAsFixed(1)} °C';
+      }
+    }
+    return _buildOptionalSimpleCard(
+      title: 'SpO2 & Suhu',
+      onTap: () => _openAndRefresh(const Spo2TempDetailScreen()),
+      valueText: val,
+      unitText: 'Oksigen / Suhu',
+      status: r != null
+          ? HealthClassifier.classifySpo2Temp(r.spo2Percent, r.tempCelsius)
+          : null,
+      dateText: r != null ? formatDateTime(r.recordedAt) : null,
+    );
+  }
+
+  Widget _buildSleepCard() {
+    final r = _latestSleep;
+    return _buildOptionalSimpleCard(
+      title: 'Durasi Tidur',
+      onTap: () => _openAndRefresh(const SleepDetailScreen()),
+      valueText: r?.formattedDuration,
+      unitText: 'Pola tidur',
+      status: r != null ? HealthClassifier.classifySleep(r.durationMinutes) : null,
+      dateText: r != null ? formatDateTime(r.recordedAt) : null,
+    );
+  }
+
+  Widget _buildWaistCard() {
+    final r = _latestWaist;
+    return _buildOptionalSimpleCard(
+      title: 'Lingkar Perut',
+      onTap: () => _openAndRefresh(WaistDetailScreen(gender: _profile.gender)),
+      valueText: r != null ? '${r.circumferenceCm.toStringAsFixed(1)} cm' : null,
+      unitText: 'Acuan Kemenkes',
+      status: r != null
+          ? HealthClassifier.classifyWaist(r.circumferenceCm, _profile.gender)
+          : null,
+      dateText: r != null ? formatDateTime(r.recordedAt) : null,
+    );
   }
 
   Widget _cardFrame({

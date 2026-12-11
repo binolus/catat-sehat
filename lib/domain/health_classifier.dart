@@ -815,4 +815,192 @@ class HealthClassifier {
           position: 0.37,
         );
   }
+
+  static HealthStatusResult classifyHba1c(double percent) {
+    if (percent < 5.7) {
+      final t = ((percent - 4.0) / 1.7).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Normal',
+        summary: 'HbA1c normal (< 5,7%, acuan PERKENI / ADA).',
+        color: AppColors.normalGreen,
+        bgColor: AppColors.normalGreenBg,
+        position: 0.15 + t * 0.28,
+      );
+    }
+    if (percent < 6.5) {
+      final t = ((percent - 5.7) / 0.8).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Pradiabetes',
+        summary: 'HbA1c dalam rentang pradiabetes (5,7 - 6,4%). Jaga pola makan dan pantau rutin.',
+        color: AppColors.riskOrange,
+        bgColor: AppColors.riskOrangeBg,
+        position: 0.50 + t * 0.24,
+      );
+    }
+    final t = ((percent - 6.5) / 4.5).clamp(0.15, 0.95);
+    return HealthStatusResult(
+      label: 'Tinggi',
+      summary: 'HbA1c tinggi (>= 6,5%, ambang diabetes PERKENI / ADA). Diskusikan evaluasi terapi dengan dokter.',
+      color: AppColors.highRed,
+      bgColor: AppColors.highRedBg,
+      position: 0.76 + t * 0.22,
+    );
+  }
+
+  static HealthStatusResult classifySpo2(double spo2) {
+    if (spo2 >= 95.0) {
+      final t = ((spo2 - 95.0) / 5.0).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Normal',
+        summary: 'Saturasi oksigen normal (95 - 100%).',
+        color: AppColors.normalGreen,
+        bgColor: AppColors.normalGreenBg,
+        position: 0.25 + t * 0.25,
+      );
+    }
+    if (spo2 >= 92.0) {
+      final t = ((95.0 - spo2) / 3.0).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Perlu Perhatian',
+        summary: 'Saturasi oksigen sedikit turun (92 - 94%). Ukur ulang saat istirahat dan pantau keluhan sesak.',
+        color: AppColors.riskOrange,
+        bgColor: AppColors.riskOrangeBg,
+        position: 0.55 + t * 0.18,
+      );
+    }
+    return const HealthStatusResult(
+      label: 'Rendah',
+      summary: 'Saturasi oksigen rendah (< 92%). Segera cari evaluasi medis bila disertai sesak atau pusing.',
+      color: AppColors.highRed,
+      bgColor: AppColors.highRedBg,
+      position: 0.88,
+    );
+  }
+
+  static HealthStatusResult classifyTemperature(double tempC) {
+    if (tempC < 36.0) {
+      return const HealthStatusResult(
+        label: 'Rendah',
+        summary: 'Suhu tubuh di bawah normal (< 36,0 °C). Hangatkan tubuh dan ukur ulang bila perlu.',
+        color: AppColors.lowYellow,
+        bgColor: AppColors.lowYellowBg,
+        position: 0.15,
+      );
+    }
+    if (tempC <= 37.5) {
+      final t = ((tempC - 36.0) / 1.5).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Normal',
+        summary: 'Suhu tubuh normal (36,0 - 37,5 °C).',
+        color: AppColors.normalGreen,
+        bgColor: AppColors.normalGreenBg,
+        position: 0.25 + t * 0.25,
+      );
+    }
+    if (tempC <= 38.0) {
+      return const HealthStatusResult(
+        label: 'Hangat',
+        summary: 'Suhu tubuh sedikit meningkat / subfebris (37,6 - 38,0 °C). Istirahat dan cukupi cairan.',
+        color: AppColors.riskOrange,
+        bgColor: AppColors.riskOrangeBg,
+        position: 0.65,
+      );
+    }
+    return const HealthStatusResult(
+      label: 'Demam',
+      summary: 'Suhu tubuh tinggi / demam (> 38,0 °C). Pantau berkala dan konsultasikan bila berlanjut.',
+      color: AppColors.highRed,
+      bgColor: AppColors.highRedBg,
+      position: 0.88,
+    );
+  }
+
+  static HealthStatusResult classifySpo2Temp(double? spo2, double? tempC) {
+    final sRes = spo2 != null ? classifySpo2(spo2) : null;
+    final tRes = tempC != null ? classifyTemperature(tempC) : null;
+    if (sRes != null && tRes != null) {
+      final r1 = _severityRank(sRes.color);
+      final r2 = _severityRank(tRes.color);
+      if (r2 > r1) return tRes;
+      if (r1 > r2) return sRes;
+      return sRes;
+    }
+    return sRes ??
+        tRes ??
+        const HealthStatusResult(
+          label: 'Normal',
+          summary: 'Belum ada nilai.',
+          color: AppColors.normalGreen,
+          bgColor: AppColors.normalGreenBg,
+          position: 0.37,
+        );
+  }
+
+  static HealthStatusResult classifySleep(int durationMinutes) {
+    if (durationMinutes < 360) {
+      return const HealthStatusResult(
+        label: 'Kurang Tidur',
+        summary: 'Durasi tidur kurang dari 6 jam. Usahakan tidur 7 - 9 jam untuk pemulihan optimal.',
+        color: AppColors.highRed,
+        bgColor: AppColors.highRedBg,
+        position: 0.82,
+      );
+    }
+    if (durationMinutes < 420) {
+      return const HealthStatusResult(
+        label: 'Cukup Ringan',
+        summary: 'Durasi tidur 6 - 7 jam. Sedikit di bawah anjuran ideal dewasa (7 - 9 jam).',
+        color: AppColors.riskOrange,
+        bgColor: AppColors.riskOrangeBg,
+        position: 0.60,
+      );
+    }
+    if (durationMinutes <= 540) {
+      return const HealthStatusResult(
+        label: 'Optimal',
+        summary: 'Durasi tidur ideal dewasa (7 - 9 jam per malam).',
+        color: AppColors.normalGreen,
+        bgColor: AppColors.normalGreenBg,
+        position: 0.38,
+      );
+    }
+    return const HealthStatusResult(
+      label: 'Berlebih',
+      summary: 'Durasi tidur lebih dari 9 jam. Evaluasi kualitas tidur bila tetap merasa lelah.',
+      color: AppColors.lowYellow,
+      bgColor: AppColors.lowYellowBg,
+      position: 0.20,
+    );
+  }
+
+  static HealthStatusResult classifyWaist(double cm, Gender gender) {
+    final limit = gender == Gender.female ? 80.0 : 90.0;
+    if (cm <= limit) {
+      final t = ((cm - 55.0) / (limit - 55.0)).clamp(0.1, 0.9);
+      return HealthStatusResult(
+        label: 'Normal',
+        summary: 'Lingkar perut normal untuk ${gender.label.toLowerCase()} (<= ${limit.toStringAsFixed(0)} cm, acuan Kemenkes RI).',
+        color: AppColors.normalGreen,
+        bgColor: AppColors.normalGreenBg,
+        position: 0.22 + t * 0.26,
+      );
+    }
+    final excess = cm - limit;
+    if (excess <= 10.0) {
+      return HealthStatusResult(
+        label: 'Berisiko',
+        summary: 'Lingkar perut melebihi batas Kemenkes RI (> ${limit.toStringAsFixed(0)} cm untuk ${gender.label.toLowerCase()}). Risiko sindrom metabolik meningkat.',
+        color: AppColors.riskOrange,
+        bgColor: AppColors.riskOrangeBg,
+        position: 0.65,
+      );
+    }
+    return HealthStatusResult(
+      label: 'Tinggi',
+      summary: 'Lingkar perut jauh di atas batas Kemenkes RI (> ${(limit + 10).toStringAsFixed(0)} cm). Disarankan pengaturan pola makan dan aktivitas fisik.',
+      color: AppColors.highRed,
+      bgColor: AppColors.highRedBg,
+      position: 0.88,
+    );
+  }
 }

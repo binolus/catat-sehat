@@ -44,7 +44,7 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 14,
+        version: 15,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
@@ -85,6 +85,7 @@ class DatabaseHelper {
       }
 
       await _createV2Tables(db);
+    await _createV15Tables(db);
       final existing = await db.query('card_settings');
       final existingKeys =
           existing.map((r) => r['card_key'] as String? ?? '').toSet();
@@ -188,6 +189,109 @@ class DatabaseHelper {
     if (oldVersion < 14) {
       await _upgradeToV14(db);
     }
+    if (oldVersion < 15) {
+      await _createV15Tables(db);
+      await _createIndexes(db);
+    }
+  }
+
+  Future<void> _createV15Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS prn_medication_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        medication_name TEXT NOT NULL,
+        dosage TEXT NOT NULL,
+        form TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        date_key TEXT NOT NULL,
+        taken_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS checkup_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        next_date INTEGER NOT NULL,
+        interval_months INTEGER NOT NULL DEFAULT 0,
+        location TEXT,
+        notes TEXT,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS bp_reminder_settings (
+        profile_id INTEGER PRIMARY KEY,
+        enabled INTEGER NOT NULL DEFAULT 0,
+        mode TEXT NOT NULL DEFAULT 'hbpm_7d',
+        morning_time TEXT NOT NULL DEFAULT '07:00',
+        evening_time TEXT NOT NULL DEFAULT '20:00',
+        hbpm_start_at INTEGER,
+        hbpm_days INTEGER NOT NULL DEFAULT 7
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lab_attachments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS hba1c_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        value_percent REAL NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS spo2_temp_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        spo2_percent REAL,
+        temp_celsius REAL,
+        recorded_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sleep_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        duration_minutes INTEGER NOT NULL,
+        quality INTEGER NOT NULL DEFAULT 3,
+        bed_time TEXT,
+        wake_time TEXT,
+        recorded_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS waist_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        circumference_cm REAL NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        notes TEXT
+      )
+    ''');
   }
 
   Future<void> _upgradeToV14(Database db) async {
@@ -276,6 +380,11 @@ class DatabaseHelper {
       'uric_acid_records',
       'liver_records',
       'kidney_records',
+      'hba1c_records',
+      'spo2_temp_records',
+      'sleep_records',
+      'waist_records',
+      'lab_attachments',
     ];
     for (final t in metricTables) {
       if (!existingTables.contains(t)) continue;
@@ -294,6 +403,16 @@ class DatabaseHelper {
       );
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_med_logs_sched_date ON medication_logs (schedule_id, date_key)',
+      );
+    }
+    if (existingTables.contains('prn_medication_logs')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_prn_med_logs_profile_date ON prn_medication_logs (profile_id, date_key)',
+      );
+    }
+    if (existingTables.contains('checkup_reminders')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_checkup_reminders_profile_date ON checkup_reminders (profile_id, next_date ASC)',
       );
     }
   }
@@ -581,6 +700,7 @@ class DatabaseHelper {
     ''');
 
     await _createV2Tables(db);
+    await _createV15Tables(db);
 
     await db.insert('user_profile', {
       'id': 1,
@@ -622,10 +742,11 @@ class DatabaseHelper {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     for (var i = 0; i < MetricCardType.values.length; i++) {
+      final t = MetricCardType.values[i];
       await db.insert('card_settings', {
-        'card_key': MetricCardType.values[i].key,
+        'card_key': t.key,
         'profile_id': seededProfileId,
-        'visible': 1,
+        'visible': t.isOptional ? 0 : 1,
         'sort_order': i,
       });
     }
@@ -776,8 +897,15 @@ class DatabaseHelper {
       'uric_acid_records',
       'liver_records',
       'kidney_records',
+      'hba1c_records',
+      'spo2_temp_records',
+      'sleep_records',
+      'waist_records',
       'medication_schedules',
       'medication_logs',
+      'prn_medication_logs',
+      'checkup_reminders',
+      'lab_attachments',
     ];
     final union = tables
         .map((t) => 'SELECT COUNT(*) AS cnt FROM $t WHERE profile_id = ?')
@@ -804,6 +932,14 @@ class DatabaseHelper {
         'uric_acid_records',
         'liver_records',
         'kidney_records',
+        'hba1c_records',
+        'spo2_temp_records',
+        'sleep_records',
+        'waist_records',
+        'prn_medication_logs',
+        'checkup_reminders',
+        'bp_reminder_settings',
+        'lab_attachments',
       ]) {
         await txn.delete(t, where: 'profile_id = ?', whereArgs: [profileId]);
       }
@@ -952,7 +1088,13 @@ class DatabaseHelper {
     final existingTypes = parsed.map((e) => e.type).toSet();
     for (final t in MetricCardType.values) {
       if (!existingTypes.contains(t)) {
-        parsed.add(CardSetting(type: t, visible: true, sortOrder: parsed.length));
+        parsed.add(
+          CardSetting(
+            type: t,
+            visible: !t.isOptional,
+            sortOrder: parsed.length,
+          ),
+        );
       }
     }
     return parsed;
@@ -1295,6 +1437,296 @@ class DatabaseHelper {
     return rows.map(MedicationLog.fromMap).toList();
   }
 
+  Future<List<MedicationLog>> getMedicationLogsForDateAllProfiles(
+    String dateKey,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'medication_logs',
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+      orderBy: 'taken_at DESC',
+    );
+    return rows.map(MedicationLog.fromMap).toList();
+  }
+
+  Future<List<PrnMedicationLog>> getPrnMedicationLogs({
+    String? dateKey,
+    int? profileId,
+  }) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final whereClauses = <String>['profile_id = ?'];
+    final whereArgs = <Object?>[pid];
+    if (dateKey != null) {
+      whereClauses.add('date_key = ?');
+      whereArgs.add(dateKey);
+    }
+    final rows = await db.query(
+      'prn_medication_logs',
+      where: whereClauses.join(' AND '),
+      whereArgs: whereArgs,
+      orderBy: 'taken_at DESC',
+    );
+    return rows.map(PrnMedicationLog.fromMap).toList();
+  }
+
+  Future<int> insertPrnMedicationLog(
+    PrnMedicationLog log, {
+    int? profileId,
+  }) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('prn_medication_logs', {...log.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> deletePrnMedicationLog(int id) async {
+    final db = await database;
+    await db.delete('prn_medication_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<CheckupReminder>> getCheckupReminders({int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'checkup_reminders',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'next_date ASC',
+    );
+    return rows.map(CheckupReminder.fromMap).toList();
+  }
+
+  Future<List<CheckupReminder>> getAllCheckupReminders() async {
+    final db = await database;
+    final rows = await db.query('checkup_reminders', orderBy: 'next_date ASC');
+    return rows.map(CheckupReminder.fromMap).toList();
+  }
+
+  Future<int> insertCheckupReminder(
+    CheckupReminder reminder, {
+    int? profileId,
+  }) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('checkup_reminders', {...reminder.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> updateCheckupReminder(CheckupReminder reminder) async {
+    if (reminder.id == null) return;
+    final db = await database;
+    await db.update(
+      'checkup_reminders',
+      reminder.toMap(),
+      where: 'id = ?',
+      whereArgs: [reminder.id],
+    );
+  }
+
+  Future<void> deleteCheckupReminder(int id) async {
+    final db = await database;
+    await db.delete('checkup_reminders', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<BpReminderSetting> getBpReminderSetting({int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'bp_reminder_settings',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+    );
+    if (rows.isEmpty) return BpReminderSetting(profileId: pid);
+    return BpReminderSetting.fromMap(rows.first);
+  }
+
+  Future<List<BpReminderSetting>> getAllBpReminderSettings() async {
+    final db = await database;
+    final rows = await db.query('bp_reminder_settings');
+    return rows.map(BpReminderSetting.fromMap).toList();
+  }
+
+  Future<void> saveBpReminderSetting(BpReminderSetting setting) async {
+    final db = await database;
+    final pid = setting.profileId > 0
+        ? setting.profileId
+        : await _resolveActiveProfileId(db);
+    await db.insert(
+      'bp_reminder_settings',
+      setting.copyWith(profileId: pid).toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<LabAttachment>> getLabAttachments({int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'lab_attachments',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'recorded_at DESC',
+    );
+    return rows.map(LabAttachment.fromMap).toList();
+  }
+
+  Future<int> insertLabAttachment(
+    LabAttachment attachment, {
+    int? profileId,
+  }) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('lab_attachments', {...attachment.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> deleteLabAttachment(int id) async {
+    final db = await database;
+    await db.delete('lab_attachments', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Hba1cRecord>> getHba1cRecords({int? profileId, int? limit}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'hba1c_records',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'recorded_at DESC',
+      limit: limit,
+    );
+    return rows.map(Hba1cRecord.fromMap).toList();
+  }
+
+  Future<int> insertHba1c(Hba1cRecord record, {int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('hba1c_records', {...record.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> updateHba1c(Hba1cRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'hba1c_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
+  Future<void> deleteHba1c(int id) async {
+    final db = await database;
+    await db.delete('hba1c_records', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Spo2TempRecord>> getSpo2TempRecords({
+    int? profileId,
+    int? limit,
+  }) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'spo2_temp_records',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'recorded_at DESC',
+      limit: limit,
+    );
+    return rows.map(Spo2TempRecord.fromMap).toList();
+  }
+
+  Future<int> insertSpo2Temp(Spo2TempRecord record, {int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('spo2_temp_records', {...record.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> updateSpo2Temp(Spo2TempRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'spo2_temp_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
+  Future<void> deleteSpo2Temp(int id) async {
+    final db = await database;
+    await db.delete('spo2_temp_records', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<SleepRecord>> getSleepRecords({int? profileId, int? limit}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'sleep_records',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'recorded_at DESC',
+      limit: limit,
+    );
+    return rows.map(SleepRecord.fromMap).toList();
+  }
+
+  Future<int> insertSleep(SleepRecord record, {int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('sleep_records', {...record.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> updateSleep(SleepRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'sleep_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
+  Future<void> deleteSleep(int id) async {
+    final db = await database;
+    await db.delete('sleep_records', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<WaistRecord>> getWaistRecords({int? profileId, int? limit}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    final rows = await db.query(
+      'waist_records',
+      where: 'profile_id = ?',
+      whereArgs: [pid],
+      orderBy: 'recorded_at DESC',
+      limit: limit,
+    );
+    return rows.map(WaistRecord.fromMap).toList();
+  }
+
+  Future<int> insertWaist(WaistRecord record, {int? profileId}) async {
+    final db = await database;
+    final pid = profileId ?? await _resolveActiveProfileId(db);
+    return db.insert('waist_records', {...record.toMap(), 'profile_id': pid});
+  }
+
+  Future<void> updateWaist(WaistRecord record) async {
+    if (record.id == null) return;
+    final db = await database;
+    await db.update(
+      'waist_records',
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
+  }
+
+  Future<void> deleteWaist(int id) async {
+    final db = await database;
+    await db.delete('waist_records', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> updateMedicationLogTakenAt(int id, DateTime takenAt) async {
     final db = await database;
     await db.update(
@@ -1402,6 +1834,10 @@ class DatabaseHelper {
       'uric_acid_records',
       'liver_records',
       'kidney_records',
+      'hba1c_records',
+      'spo2_temp_records',
+      'sleep_records',
+      'waist_records',
     ];
     final union = metricTables
         .map(
@@ -1441,7 +1877,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 14,
+      'schema_version': 15,
       'exported_at': DateTime.now().toIso8601String(),
       'user_profile': await db.query('user_profile'),
       'card_settings': await db.query('card_settings',
@@ -1464,9 +1900,23 @@ class DatabaseHelper {
           where: 'profile_id = ?', whereArgs: [pid]),
       'kidney_records': await db.query('kidney_records',
           where: 'profile_id = ?', whereArgs: [pid]),
+      'hba1c_records': await db.query('hba1c_records',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'spo2_temp_records': await db.query('spo2_temp_records',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'sleep_records': await db.query('sleep_records',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'waist_records': await db.query('waist_records',
+          where: 'profile_id = ?', whereArgs: [pid]),
       'medication_schedules': await db.query('medication_schedules',
           where: 'profile_id = ?', whereArgs: [pid]),
       'medication_logs': await db.query('medication_logs',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'prn_medication_logs': await db.query('prn_medication_logs',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'checkup_reminders': await db.query('checkup_reminders',
+          where: 'profile_id = ?', whereArgs: [pid]),
+      'bp_reminder_settings': await db.query('bp_reminder_settings',
           where: 'profile_id = ?', whereArgs: [pid]),
     };
   }
@@ -1476,7 +1926,7 @@ class DatabaseHelper {
     return {
       'app': 'Catat Sehat',
       'format': 'catatsehat',
-      'schema_version': 14,
+      'schema_version': 15,
       'exported_at': DateTime.now().toIso8601String(),
       'export_mode': 'all_profiles',
       'user_profile': await db.query('user_profile'),
@@ -1490,8 +1940,15 @@ class DatabaseHelper {
       'uric_acid_records': await db.query('uric_acid_records'),
       'liver_records': await db.query('liver_records'),
       'kidney_records': await db.query('kidney_records'),
+      'hba1c_records': await db.query('hba1c_records'),
+      'spo2_temp_records': await db.query('spo2_temp_records'),
+      'sleep_records': await db.query('sleep_records'),
+      'waist_records': await db.query('waist_records'),
       'medication_schedules': await db.query('medication_schedules'),
       'medication_logs': await db.query('medication_logs'),
+      'prn_medication_logs': await db.query('prn_medication_logs'),
+      'checkup_reminders': await db.query('checkup_reminders'),
+      'bp_reminder_settings': await db.query('bp_reminder_settings'),
     };
   }
 
@@ -1521,6 +1978,16 @@ class DatabaseHelper {
       'liver_records' => '$ts|${_numKey(r['sgot'])}|${_numKey(r['sgpt'])}',
       'kidney_records' =>
         '$ts|${_numKey(r['ureum'])}|${_numKey(r['creatinine'])}',
+      'hba1c_records' => '$ts|${_numKey(r['value_percent'])}',
+      'spo2_temp_records' =>
+        '$ts|${_numKey(r['spo2_percent'])}|${_numKey(r['temp_celsius'])}',
+      'sleep_records' =>
+        '$ts|${r['duration_minutes']}|${r['quality'] ?? 3}',
+      'waist_records' => '$ts|${_numKey(r['circumference_cm'])}',
+      'prn_medication_logs' =>
+        '${r['taken_at']}|${(r['medication_name'] ?? '').toString().trim().toLowerCase()}|${r['dosage'] ?? ''}',
+      'checkup_reminders' =>
+        '${r['next_date']}|${(r['title'] ?? '').toString().trim().toLowerCase()}|${r['category'] ?? ''}',
       _ => '$ts|${jsonEncode(r)}',
     };
   }
@@ -1580,6 +2047,9 @@ class DatabaseHelper {
           for (final t in const [
             'medication_logs',
             'medication_schedules',
+            'prn_medication_logs',
+            'checkup_reminders',
+            'bp_reminder_settings',
             'bmi_records',
             'blood_pressure_records',
             'blood_sugar_records',
@@ -1587,6 +2057,10 @@ class DatabaseHelper {
             'uric_acid_records',
             'liver_records',
             'kidney_records',
+            'hba1c_records',
+            'spo2_temp_records',
+            'sleep_records',
+            'waist_records',
             'card_settings',
             'profile_settings',
             'profiles',
@@ -1931,6 +2405,49 @@ class DatabaseHelper {
         'kidney_records',
         ['id', 'ureum', 'creatinine', 'recorded_at', 'notes'],
       );
+      await importMetricTable(
+        'hba1c_records',
+        ['id', 'value_percent', 'recorded_at', 'notes'],
+      );
+      await importMetricTable(
+        'spo2_temp_records',
+        ['id', 'spo2_percent', 'temp_celsius', 'recorded_at', 'notes'],
+      );
+      await importMetricTable(
+        'sleep_records',
+        ['id', 'duration_minutes', 'quality', 'bed_time', 'wake_time', 'recorded_at', 'notes'],
+      );
+      await importMetricTable(
+        'waist_records',
+        ['id', 'circumference_cm', 'recorded_at', 'notes'],
+      );
+      await importMetricTable(
+        'prn_medication_logs',
+        ['id', 'medication_name', 'dosage', 'form', 'reason', 'date_key', 'taken_at', 'notes'],
+      );
+      await importMetricTable(
+        'checkup_reminders',
+        ['id', 'title', 'category', 'next_date', 'interval_months', 'location', 'notes', 'active', 'created_at'],
+      );
+
+      for (final row in rowsOf('bp_reminder_settings')) {
+        final targetPid = resolveTargetPid(row);
+        if (mode == RestoreMode.overwrite || newlyCreatedProfileIds.contains(targetPid)) {
+          await txn.insert(
+            'bp_reminder_settings',
+            {
+              'profile_id': targetPid,
+              'enabled': row['enabled'] ?? 0,
+              'mode': row['mode'] ?? 'hbpm_7d',
+              'morning_time': row['morning_time'] ?? '07:00',
+              'evening_time': row['evening_time'] ?? '20:00',
+              'hbpm_start_at': row['hbpm_start_at'],
+              'hbpm_days': row['hbpm_days'] ?? 7,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
 
       const medScheduleCols = [
         'id',
