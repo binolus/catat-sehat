@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:catat_sehat/data/csv_export_service.dart';
 import 'package:catat_sehat/data/database_helper.dart';
 import 'package:catat_sehat/data/notification_service.dart';
@@ -6,7 +7,12 @@ import 'package:catat_sehat/data/pdf_report_service.dart';
 import 'package:catat_sehat/domain/health_classifier.dart';
 import 'package:catat_sehat/domain/trend_analyzer.dart';
 import 'package:catat_sehat/models/health_models.dart';
+import 'package:catat_sehat/screens/dashboard_screen.dart';
+import 'package:catat_sehat/screens/medication_screen.dart';
+import 'package:catat_sehat/screens/pdf_preview_screen.dart';
+import 'package:catat_sehat/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -260,6 +266,88 @@ void main() {
       await db.importBackupMap(backup, mode: RestoreMode.overwrite);
       expect((await db.getHba1cRecords()).length, 1);
       expect((await db.getPrnMedicationLogs()).length, 1);
+    });
+  });
+
+  group('v1.4.1 UI: 4-tab Obat, tombol Obat Insidental & Pratinjau PDF', () {
+    testWidgets('DashboardScreen displays 4 bottom tabs including Obat', (tester) async {
+      final dbPath = p.join(tempDir.path, 'dash_4tabs.db');
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+        await DatabaseHelper.instance.database;
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const DashboardScreen(checkUpdateOnInit: false),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+          break;
+        }
+      }
+
+      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Obat'), findsOneWidget);
+      expect(find.text('Profil'), findsWidgets);
+      expect(find.text('Pengaturan'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await DatabaseHelper.instance.closeForTest();
+      });
+    });
+
+    testWidgets('MedicationScreen shows Obat Insidental and Jadwal Rutin buttons', (tester) async {
+      final dbPath = p.join(tempDir.path, 'med_btns.db');
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+        await DatabaseHelper.instance.database;
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const MedicationScreen(embedded: true),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+
+      expect(find.text('Obat Insidental'), findsOneWidget);
+      expect(find.text('Jadwal Rutin'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.closeForTest();
+      });
+    });
+
+    testWidgets('PdfPreviewScreen renders title, period label, and Simpan PDF action', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PdfPreviewScreen(
+            pdfBytes: Uint8List.fromList(List<int>.filled(2048, 65)),
+            periodLabel: '30 Hari Terakhir',
+            suggestedFileName: 'ringkasan_test.pdf',
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Pratinjau Laporan PDF'), findsOneWidget);
+      expect(find.textContaining('30 Hari Terakhir'), findsOneWidget);
+      expect(find.text('Simpan PDF'), findsOneWidget);
     });
   });
 }

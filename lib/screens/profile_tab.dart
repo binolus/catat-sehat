@@ -10,6 +10,7 @@ import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'family_profiles_screen.dart';
+import 'pdf_preview_screen.dart';
 import 'reference_standards_screen.dart';
 
 class ProfileTab extends StatefulWidget {
@@ -526,23 +527,37 @@ class _ProfileTabState extends State<ProfileTab> {
 
     setState(() => _busyPdf = true);
     try {
-      final uri = await PdfReportService.exportPdfViaSaf(
+      final bytes = await PdfReportService.buildSummaryPdf(
         lastDays: lastDays,
         startDate: startDate,
         endDate: endDate,
       );
-      if (uri == null) {
-        _snack('Ekspor PDF dibatalkan.');
-      } else {
-        _snack(
-          'Ringkasan PDF berhasil disimpan!',
-          duration: const Duration(seconds: 4),
-        );
-      }
+      final periodLabel = PdfReportService.buildPeriodLabel(
+        lastDays: lastDays,
+        startDate: startDate,
+        endDate: endDate,
+      );
+      final fileName = PdfReportService.buildFileName(
+        lastDays: lastDays,
+        startDate: startDate,
+        endDate: endDate,
+      );
+      if (!mounted) return;
+      setState(() => _busyPdf = false);
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PdfPreviewScreen(
+            pdfBytes: bytes,
+            periodLabel: periodLabel,
+            suggestedFileName: fileName,
+          ),
+        ),
+      );
     } catch (e) {
       _snack('Gagal membuat PDF: $e');
     } finally {
-      if (mounted) setState(() => _busyPdf = false);
+      if (mounted && _busyPdf) setState(() => _busyPdf = false);
     }
   }
 
@@ -818,7 +833,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   ),
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Ekspor Ringkasan PDF untuk Dokter'),
+                label: Text(_busyPdf ? 'Menyiapkan PDF...' : 'Lihat & Ekspor PDF untuk Dokter'),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(

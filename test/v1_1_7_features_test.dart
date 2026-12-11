@@ -296,7 +296,7 @@ void main() {
       final statsY = tester.getTopLeft(find.text('Total Catatan')).dy;
       final pdfY = tester.getTopLeft(find.text('Laporan PDF untuk Dokter')).dy;
       expect(pdfY, greaterThan(statsY));
-      expect(find.text('Ekspor Ringkasan PDF untuk Dokter'), findsOneWidget);
+      expect(find.text('Lihat & Ekspor PDF untuk Dokter'), findsOneWidget);
     });
 
     testWidgets('SettingsTab displays Tampilan, Notifikasi, Kunci Aplikasi, Cadangan, and Pembaruan', (tester) async {

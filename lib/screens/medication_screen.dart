@@ -7,7 +7,14 @@ import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
 class MedicationScreen extends StatefulWidget {
-  const MedicationScreen({super.key});
+  final bool embedded;
+  final VoidCallback? onDataChanged;
+
+  const MedicationScreen({
+    super.key,
+    this.embedded = false,
+    this.onDataChanged,
+  });
 
   @override
   State<MedicationScreen> createState() => _MedicationScreenState();
@@ -120,6 +127,7 @@ class _MedicationScreenState extends State<MedicationScreen>
     }
     // Resync so taking a dose early skips today's pending alarm, or unticking restores it.
     await NotificationService.instance.syncMedicationNotifications(_schedules);
+    widget.onDataChanged?.call();
     _load();
   }
 
@@ -318,6 +326,7 @@ class _MedicationScreenState extends State<MedicationScreen>
 
     if (saved == true) {
       await _load();
+      widget.onDataChanged?.call();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Catatan obat insidental tersimpan.')),
@@ -1039,7 +1048,8 @@ class _MedicationScreenState extends State<MedicationScreen>
     return Scaffold(
       backgroundColor: cs.pageBg,
       appBar: AppBar(
-        title: const Text('Pengingat Minum Obat'),
+        automaticallyImplyLeading: !widget.embedded,
+        title: Text(widget.embedded ? 'Minum Obat' : 'Pengingat Minum Obat'),
         actions: [
           IconButton(
             tooltip: 'Buat Pengingat Minum Obat',
@@ -1070,6 +1080,75 @@ class _MedicationScreenState extends State<MedicationScreen>
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
                         children: [
+                          Builder(
+                            builder: (_) {
+                              final totalCount = todayItems.length;
+                              final takenCount = todayItems
+                                  .where((pair) => _findTodayLog(pair.$1.id!, pair.$2) != null)
+                                  .length;
+                              final pct = totalCount == 0
+                                  ? 0
+                                  : ((takenCount / totalCount) * 100).round();
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: cs.cardBg,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: cs.border,
+                                    width: cs.borderWidth,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Progres Obat Rutin Hari Ini',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '$takenCount dari $totalCount dosis diminum',
+                                            style: TextStyle(
+                                              fontSize: 15.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: cs.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: greenBg,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        '$pct%',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: greenFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                           _buildLowStockBanner(cs, lowStockMeds),
                           ...todayItems.map((pair) {
                             final (s, time) = pair;
@@ -1323,22 +1402,48 @@ class _MedicationScreenState extends State<MedicationScreen>
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
           child: Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _openPrnForm,
-                  icon: const Icon(Icons.bolt_rounded, size: 18),
-                  label: const Text('Catat Sekarang'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: const Text(
+                    'Obat Insidental',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: () => _openForm(),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Buat Jadwal'),
+                  label: const Text(
+                    'Jadwal Rutin',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],

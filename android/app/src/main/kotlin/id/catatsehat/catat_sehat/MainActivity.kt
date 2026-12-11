@@ -3,15 +3,21 @@ package id.catatsehat.catat_sehat
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.TimeZone
 
@@ -55,6 +61,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "requestIgnoreBatteryOptimizations" -> {
                         handleRequestIgnoreBatteryOptimizations(result)
                     }
+                    "renderPdfPages" -> handleRenderPdfPages(call.arguments, result)
                     else -> result.notImplemented()
                 }
             }
@@ -346,6 +353,51 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(deleted)
         } catch (_: Exception) {
             result.success(deleted)
+        }
+    }
+
+    private fun handleRenderPdfPages(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val path = args?.get("path") as? String
+        val scale = ((args?.get("scale") as? Number)?.toDouble() ?: 2.0).coerceIn(1.0, 3.0)
+        if (path.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "Path PDF kosong.", null)
+            return
+        }
+        val file = File(path)
+        if (!file.exists()) {
+            result.error("NOT_FOUND", "File PDF tidak ditemukan.", null)
+            return
+        }
+        var pfd: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
+        try {
+            pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            renderer = PdfRenderer(pfd)
+            val pages = ArrayList<ByteArray>(renderer.pageCount)
+            for (i in 0 until renderer.pageCount) {
+                val page = renderer.openPage(i)
+                try {
+                    val width = (page.width * scale).toInt().coerceAtLeast(1)
+                    val height = (page.height * scale).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val out = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    bitmap.recycle()
+                    pages.add(out.toByteArray())
+                } finally {
+                    page.close()
+                }
+            }
+            result.success(pages)
+        } catch (e: Exception) {
+            result.error("PDF_RENDER_ERROR", e.message ?: "Gagal merender PDF.", null)
+        } finally {
+            try { renderer?.close() } catch (_: Exception) {}
+            try { pfd?.close() } catch (_: Exception) {}
         }
     }
 }

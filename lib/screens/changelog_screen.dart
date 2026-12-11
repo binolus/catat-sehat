@@ -28,6 +28,29 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.4.1',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Navigasi 4 Tab dengan Dasbor Obat Tersendiri',
+          description:
+              'Pengelolaan minum obat kini memiliki tab Obat tersendiri di navigasi bawah (Beranda, Obat, Profil, Pengaturan) lengkap dengan kartu progres harian, sementara Beranda cukup menampilkan strip pengingat ringkas 1 baris.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pratinjau Laporan PDF di Dalam Aplikasi',
+          description:
+              'Laporan PDF Dokter kini bisa langsung dilihat dan diperbesar di layar HP tanpa harus menyimpan file terlebih dahulu, disertai tombol Simpan PDF bila diperlukan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan Tombol Obat Insidental & Jadwal Rutin',
+          description:
+              'Memperbaiki label, ikon, dan tinggi tombol di halaman Obat agar tetap 1 baris dan sejajar rapi pada layar HP sempit maupun saat Mode Huruf Besar aktif.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.4.0',
       items: [
         ChangelogEntry(

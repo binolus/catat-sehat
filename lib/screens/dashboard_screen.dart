@@ -55,7 +55,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<MedicationLog> _todayMedLogs = [];
   ProfileStats _stats = const ProfileStats(totalRecords: 0, activeMedications: 0);
   UpdateInfo? _availableUpdate;
-  int _currentTab = 0; // 0 = Beranda, 1 = Profil, 2 = Pengaturan
+  int _currentTab = 0; // 0 = Beranda, 1 = Obat, 2 = Profil, 3 = Pengaturan
+  int _medTabVersion = 0;
   bool _loading = true;
 
 
@@ -156,7 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _goToProfileTab() {
-    setState(() => _currentTab = 1);
+    setState(() => _currentTab = 2);
   }
 
   Future<void> _openFamilyProfiles() async {
@@ -519,12 +520,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               navItem(
                 index: 1,
+                label: 'Obat',
+                icon: Icons.medication_outlined,
+                activeIcon: Icons.medication_rounded,
+                showBadge: _medSchedules.any((s) => s.active && s.isLowStock),
+              ),
+              navItem(
+                index: 2,
                 label: 'Profil',
                 icon: Icons.person_outline_rounded,
                 activeIcon: Icons.person_rounded,
               ),
               navItem(
-                index: 2,
+                index: 3,
                 label: 'Pengaturan',
                 icon: Icons.settings_outlined,
                 activeIcon: Icons.settings_rounded,
@@ -560,6 +568,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   index: _currentTab,
                   children: [
                     _buildHomeTab(visibleCards),
+                    MedicationScreen(
+                      key: ValueKey('med_tab_${_activeProfileId}_$_medTabVersion'),
+                      embedded: true,
+                      onDataChanged: _loadAll,
+                    ),
                     ProfileTab(
                       profile: _profile,
                       stats: _stats,
@@ -586,38 +599,166 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMedicationSummaryCard() {
+    final cs = context.cs;
+    final greenFg = cs.statusFg(AppColors.normalGreen);
+    final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
     final todayKey = formatDateKey(DateTime.now());
-    return DashboardMedicationCard(
-      medications: _medSchedules,
-      todayMedLogs: _todayMedLogs,
-      onOpenMedications: () => _openAndRefresh(const MedicationScreen()),
-      onToggleSlot: (med, scheduledTime) async {
-        final res = await DatabaseHelper.instance.toggleMedicationTaken(
-          schedule: med,
-          scheduledTime: scheduledTime,
-          dateKey: todayKey,
-        );
-        if (res.taken && res.isLowStock && res.remainingStock != null) {
-          await NotificationService.instance
-              .showLowStockNotification(med, res.remainingStock!);
-          if (mounted) {
-            final unit = med.form.toLowerCase();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  res.remainingStock! <= 0
-                      ? 'Stok ${med.name} habis (0 $unit)!'
-                      : 'Stok ${med.name} menipis: sisa ${res.remainingStock} $unit.',
+    final activeSchedules = _medSchedules.where((s) => s.active).toList();
+    if (activeSchedules.isEmpty) return const SizedBox.shrink();
+
+    final slots = <(MedicationSchedule, String)>[];
+    for (final s in activeSchedules) {
+      for (final t in s.times) {
+        slots.add((s, t));
+      }
+    }
+    slots.sort((a, b) => a.$2.compareTo(b.$2));
+    final takenKeys = {
+      for (final l in _todayMedLogs) '${l.scheduleId}|${l.scheduledTime}',
+    };
+    final totalSlots = slots.length;
+    final takenSlots =
+        slots.where((p) => takenKeys.contains('${p.$1.id}|${p.$2}')).length;
+    final nextDue = slots
+        .where((p) => !takenKeys.contains('${p.$1.id}|${p.$2}'))
+        .firstOrNull;
+
+    if (nextDue == null) {
+      return InkWell(
+        onTap: () => setState(() => _currentTab = 1),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: greenBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: greenFg.withValues(alpha: 0.35),
+              width: cs.borderWidth,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.check_circle_rounded, size: 18, color: greenFg),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Semua obat rutin hari ini sudah diminum ($takenSlots/$totalSlots)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: greenFg,
+                  ),
                 ),
               ),
-            );
-          }
-        }
-        await NotificationService.instance.syncMedicationNotifications(
-          _medSchedules,
-        );
-        _loadAll();
-      },
+              Text(
+                'Detail',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: greenFg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return InkWell(
+      onTap: () => setState(() => _currentTab = 1),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: cs.cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: cs.border, width: cs.borderWidth),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: cs.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                nextDue.$2,
+                style: TextStyle(
+                  color: cs.isDark ? const Color(0xFF061526) : Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${nextDue.$1.name} ${nextDue.$1.dosage}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      color: cs.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '${nextDue.$1.rule} ($takenSlots/$totalSlots)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.8, color: cs.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              onPressed: () async {
+                final res = await DatabaseHelper.instance.toggleMedicationTaken(
+                  schedule: nextDue.$1,
+                  scheduledTime: nextDue.$2,
+                  dateKey: todayKey,
+                );
+                if (res.taken && res.isLowStock && res.remainingStock != null) {
+                  await NotificationService.instance
+                      .showLowStockNotification(nextDue.$1, res.remainingStock!);
+                  if (mounted) {
+                    final unit = nextDue.$1.form.toLowerCase();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          res.remainingStock! <= 0
+                              ? 'Stok ${nextDue.$1.name} habis (0 $unit)!'
+                              : 'Stok ${nextDue.$1.name} menipis: sisa ${res.remainingStock} $unit.',
+                        ),
+                      ),
+                    );
+                  }
+                }
+                await NotificationService.instance.syncMedicationNotifications(
+                  _medSchedules,
+                );
+                if (mounted) {
+                  setState(() => _medTabVersion++);
+                }
+                _loadAll();
+              },
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: const Text('Minum', style: TextStyle(fontSize: 12.5)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
