@@ -85,6 +85,7 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 ---
 
 ## v1.3.0 *(Direncanakan)*
+- [ ] **Lewati Notifikasi Obat Bila Sudah Diminum Lebih Awal**: jika obat sudah dicentang sebelum jam pengingat hari itu, notifikasi hari ini otomatis dilewati dan langsung dijadwalkan untuk besok pada jam yang sama (aktif lagi bila centang dibatalkan)
 - [ ] **Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)** — jadwal pengingat cek tekanan darah 2x sehari (pagi & malam) selama 3–7 hari jelang kontrol dokter atau 1–3x seminggu saat tensi stabil, lengkap dengan timer jeda 1 menit untuk 2x ukur otomatis dirata-rata dan checklist singkat sebelum tensi
 - [ ] **Lampiran Foto Lembar Lab & Resep (Lokal)** — simpan foto terkompresi di penyimpanan internal aplikasi tanpa memenuhi galeri utama
 - [ ] **Metrik Opsional Tambahan** *(nonaktif secara default, bisa dinyalakan di `Atur`)*:
@@ -102,6 +103,7 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 ---
 
 ## v1.4.0 *(Direncanakan)*
+- [ ] **Catat Obat Insidental (Sesuai Kebutuhan) & Riwayat Obat Harian Gabungan**: catat obat yang diminum mendadak saat itu juga tanpa jadwal rutin (misal *Parasetamol 500 mg* karena pusing) lengkap dengan dosis, jam minum, dan alasan/keluhan, lalu tampilkan riwayat gabungan obat rutin dan insidental per tanggal (serta masuk ke Laporan PDF Dokter v2)
 - [ ] **Ringkasan Tren Otomatis Lokal** — perbandingan berbasis aturan klinis (misal selisih rata-rata tensi pagi vs malam dan persentase kepatuhan minum obat bulanan)
 - [ ] **Laporan PDF Dokter v2** — menyertakan grafik tren ringkas, daftar obat rutin aktif, dan ringkasan kepatuhan minum obat
 - [ ] **Ekspor CSV / Spreadsheet** — bagi pengguna yang ingin mengolah data lebih lanjut di komputer
