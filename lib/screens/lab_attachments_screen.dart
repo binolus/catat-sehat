@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../data/database_helper.dart';
+import '../data/ocr_health_parser.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 
@@ -197,6 +198,92 @@ class _LabAttachmentsScreenState extends State<LabAttachmentsScreen> {
     await _load();
   }
 
+  Future<void> _scanAttachmentOcr(BuildContext viewerCtx, LabAttachment item) async {
+    try {
+      final rawText = await OcrService.recognizeTextFromFile(item.filePath);
+      final lab = OcrHealthParser.parseLabText(rawText);
+      final bp = OcrHealthParser.parseBloodPressure(rawText);
+      final rows = lab.toSummaryRows();
+      if (bp != null) {
+        rows.insert(
+          0,
+          (
+            'Tekanan Darah',
+            '${bp.systolic}/${bp.diastolic} mmHg${bp.pulse != null ? ' (Nadi ${bp.pulse})' : ''}',
+          ),
+        );
+      }
+      if (!viewerCtx.mounted) return;
+      await showDialog<void>(
+        context: viewerCtx,
+        builder: (dCtx) {
+          final dcs = dCtx.cs;
+          return AlertDialog(
+            title: const Text('Hasil Baca Foto (OCR Offline)'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Periksa kembali angka di bawah ini dengan lembar asli sebelum dicatat:',
+                    style: TextStyle(fontSize: 12.2, color: dcs.textSecondary),
+                  ),
+                  const SizedBox(height: 10),
+                  if (rows.isEmpty)
+                    Text(
+                      'Tidak ada angka metrik lab/tensi yang terdeteksi otomatis.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: dcs.textPrimary,
+                      ),
+                    )
+                  else
+                    for (final r in rows)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              r.$1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: dcs.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              r.$2,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: dcs.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dCtx),
+                child: const Text('Tutup'),
+              ),
+            ],
+          );
+        },
+      );
+    } catch (e) {
+      if (!viewerCtx.mounted) return;
+      ScaffoldMessenger.of(viewerCtx).showSnackBar(
+        SnackBar(content: Text('Gagal membaca angka dari foto: $e')),
+      );
+    }
+  }
+
   void _openViewer(LabAttachment item) {
     Navigator.push(
       context,
@@ -207,6 +294,23 @@ class _LabAttachmentsScreenState extends State<LabAttachmentsScreen> {
             backgroundColor: Colors.black,
             foregroundColor: Colors.white,
             title: Text(item.title),
+            actions: [
+              TextButton.icon(
+                onPressed: () => _scanAttachmentOcr(ctx, item),
+                icon: const Icon(
+                  Icons.document_scanner_outlined,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                label: const Text(
+                  'Baca Angka',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
           body: Center(
             child: File(item.filePath).existsSync()

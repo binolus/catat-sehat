@@ -1,5 +1,7 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
+import '../data/ocr_health_parser.dart';
 import '../domain/health_classifier.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
@@ -130,6 +132,8 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
     final notesCtrl = TextEditingController(text: editing?.notes ?? '');
     final formKey = GlobalKey<FormState>();
     DateTime selected = editing?.recordedAt ?? DateTime.now();
+    bool scanningOcr = false;
+    String? ocrNotice;
     final cs = context.cs;
 
     final saved = await showModalBottomSheet<bool>(
@@ -177,7 +181,113 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                         color: pcs.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: scanningOcr
+                          ? null
+                          : () async {
+                              final src = await showModalBottomSheet<ImageSource>(
+                                context: ctx,
+                                backgroundColor: pcs.sheetBg,
+                                builder: (sCtx) => SafeArea(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.camera_alt_outlined),
+                                        title: const Text('Foto Layar Alat Tensi (Kamera)'),
+                                        onTap: () => Navigator.pop(sCtx, ImageSource.camera),
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(Icons.photo_library_outlined),
+                                        title: const Text('Pilih Foto dari Galeri'),
+                                        onTap: () => Navigator.pop(sCtx, ImageSource.gallery),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (src == null) return;
+                              final picked = await ImagePicker().pickImage(
+                                source: src,
+                                imageQuality: 85,
+                                maxWidth: 1600,
+                              );
+                              if (picked == null) return;
+                              setModalState(() {
+                                scanningOcr = true;
+                                ocrNotice = null;
+                              });
+                              try {
+                                final text = await OcrService.recognizeTextFromFile(picked.path);
+                                final parsed = OcrHealthParser.parseBloodPressure(text);
+                                if (parsed != null) {
+                                  sysCtrl.text = '${parsed.systolic}';
+                                  diaCtrl.text = '${parsed.diastolic}';
+                                  if (parsed.pulse != null) {
+                                    hrCtrl.text = '${parsed.pulse}';
+                                  }
+                                  setModalState(() {
+                                    ocrNotice =
+                                        'Angka terbaca (${parsed.systolic}/${parsed.diastolic}'
+                                        '${parsed.pulse != null ? ', nadi ${parsed.pulse}' : ''}). '
+                                        'Periksa kembali sebelum menyimpan.';
+                                  });
+                                } else {
+                                  setModalState(() {
+                                    ocrNotice =
+                                        'Angka tensi tidak terbaca jelas dari foto. Silakan ketik manual.';
+                                  });
+                                }
+                              } catch (e) {
+                                setModalState(() {
+                                  ocrNotice = 'Gagal membaca foto: $e';
+                                });
+                              } finally {
+                                setModalState(() => scanningOcr = false);
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: scanningOcr
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.document_scanner_outlined, size: 18),
+                      label: Text(
+                        scanningOcr
+                            ? 'Membaca angka (OCR offline)...'
+                            : 'Baca Angka dari Foto (OCR Offline)',
+                      ),
+                    ),
+                    if (ocrNotice != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pcs.infoBannerBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          ocrNotice!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: pcs.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(

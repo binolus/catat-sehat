@@ -3,7 +3,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../data/csv_export_service.dart';
 import '../data/database_helper.dart';
 import '../data/pdf_report_service.dart';
 import '../models/health_models.dart';
@@ -53,7 +52,6 @@ class _ProfileTabState extends State<ProfileTab> {
   String? _photoPath;
   bool _saving = false;
   bool _busyPdf = false;
-  bool _busyCsv = false;
 
   @override
   void initState() {
@@ -561,25 +559,6 @@ class _ProfileTabState extends State<ProfileTab> {
     }
   }
 
-  Future<void> _exportCsv() async {
-    setState(() => _busyCsv = true);
-    try {
-      final uri = await CsvExportService.exportCsvViaSaf();
-      if (uri == null) {
-        _snack('Ekspor CSV dibatalkan.');
-      } else {
-        _snack(
-          'File CSV berhasil disimpan! Siap dibuka di Excel atau Google Sheets.',
-          duration: const Duration(seconds: 4),
-        );
-      }
-    } catch (e) {
-      _snack('Gagal mengekspor CSV: $e');
-    } finally {
-      if (mounted) setState(() => _busyCsv = false);
-    }
-  }
-
   Widget _statBox({
     required AppPalette cs,
     required IconData icon,
@@ -834,18 +813,6 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                 label: Text(_busyPdf ? 'Menyiapkan PDF...' : 'Lihat & Ekspor PDF untuk Dokter'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: _busyCsv ? null : _exportCsv,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.table_chart_outlined, size: 18),
-                label: Text(_busyCsv ? 'Menyiapkan CSV...' : 'Ekspor CSV / Spreadsheet'),
               ),
             ],
           ),

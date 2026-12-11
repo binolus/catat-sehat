@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
@@ -24,6 +25,26 @@ import java.util.TimeZone
 class MainActivity : FlutterFragmentActivity() {
     private val channelName = "id.catatsehat/updater"
     private val systemChannelName = "id.catatsehat/system"
+    private val healthConnectChannelName = "id.catatsehat/health_connect"
+    private val widgetChannelName = "id.catatsehat/widget"
+    private val ocrChannelName = "id.catatsehat/ocr"
+
+    private lateinit var healthConnectBridge: HealthConnectBridge
+    private lateinit var ocrBridge: OcrBridge
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        healthConnectBridge = HealthConnectBridge(this)
+        healthConnectBridge.registerLauncher()
+        ocrBridge = OcrBridge(this)
+    }
+
+    override fun onDestroy() {
+        if (::healthConnectBridge.isInitialized) {
+            healthConnectBridge.dispose()
+        }
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -64,6 +85,30 @@ class MainActivity : FlutterFragmentActivity() {
                     "renderPdfPages" -> handleRenderPdfPages(call.arguments, result)
                     else -> result.notImplemented()
                 }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, healthConnectChannelName)
+            .setMethodCallHandler { call, result ->
+                healthConnectBridge.onMethodCall(call, result)
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "updateWidgetSnapshot" -> {
+                        val args = call.arguments as? Map<*, *>
+                        if (args != null) {
+                            CatatSehatWidgetProvider.saveSnapshotAndRefresh(this, args)
+                        }
+                        result.success(true)
+                    }
+                    "consumePendingMedToggles" -> {
+                        result.success(CatatSehatWidgetProvider.consumePendingToggles(this))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ocrChannelName)
+            .setMethodCallHandler { call, result ->
+                ocrBridge.onMethodCall(call, result)
             }
     }
 

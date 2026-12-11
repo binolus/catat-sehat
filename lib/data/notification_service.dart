@@ -592,4 +592,57 @@ class NotificationService {
       }
     }
   }
+
+  /// Syncs periodic backup reminder using dedicated notification ID 75000.
+  Future<void> syncBackupReminder(BackupReminderConfig config) async {
+    if (!Platform.isAndroid) return;
+    await init();
+    const int backupNotifId = 75000;
+    await _plugin.cancel(id: backupNotifId);
+    if (!config.enabled) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    final due = config.nextDueDate(now);
+    var target = tz.TZDateTime(
+      now.location,
+      due.year,
+      due.month,
+      due.day,
+      9,
+      0,
+    );
+    if (!target.isAfter(now)) {
+      target = tz.TZDateTime(
+        now.location,
+        now.year,
+        now.month,
+        now.day + 1,
+        9,
+        0,
+      );
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'catat_sehat_backup',
+        'Pengingat Cadangan Data',
+        channelDescription: 'Pengingat berkala untuk mencadangkan file .catatsehat',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+      ),
+    );
+
+    try {
+      await _plugin.zonedSchedule(
+        id: backupNotifId,
+        title: 'Waktunya Cadangkan Data Catat Sehat',
+        body: 'Simpan file .catatsehat ke Google Drive atau memori HP agar riwayat kesehatan tetap aman.',
+        scheduledDate: target,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (_) {}
+  }
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/backup_service.dart';
@@ -9,6 +10,7 @@ import '../data/update_service.dart';
 import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 import 'changelog_screen.dart';
+import 'health_connect_screen.dart';
 
 class SettingsTab extends StatefulWidget {
   final UserProfile profile;
@@ -88,8 +90,9 @@ class _ScopeChip extends StatelessWidget {
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.2.1';
+  String _appVersion = '1.5.0';
   NotificationStatus? _notifStatus;
+  BackupReminderConfig _backupConfig = const BackupReminderConfig();
 
   @override
   void initState() {
@@ -97,6 +100,41 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _loadAppVersion();
     _refreshNotificationStatus();
+    _loadBackupConfig();
+  }
+
+  Future<void> _loadBackupConfig() async {
+    try {
+      final cfg = await DatabaseHelper.instance.getBackupReminderConfig();
+      if (!mounted) return;
+      setState(() => _backupConfig = cfg);
+    } catch (_) {}
+  }
+
+  Future<void> _updateBackupReminder({
+    required bool enabled,
+    required int intervalDays,
+  }) async {
+    if (enabled) {
+      await NotificationService.instance.requestNotificationPermission();
+    }
+    await DatabaseHelper.instance.saveBackupReminderConfig(
+      enabled: enabled,
+      intervalDays: intervalDays,
+    );
+    final updated = _backupConfig.copyWith(
+      enabled: enabled,
+      intervalDays: intervalDays,
+    );
+    await NotificationService.instance.syncBackupReminder(updated);
+    if (!mounted) return;
+    setState(() => _backupConfig = updated);
+    await _refreshNotificationStatus();
+    _snack(
+      enabled
+          ? 'Pengingat cadangan berkala aktif (tiap $intervalDays hari).'
+          : 'Pengingat cadangan berkala dimatikan.',
+    );
   }
 
   @override
@@ -435,6 +473,10 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
       if (savedUri == null) {
         _snack('Penyimpanan backup dibatalkan.');
       } else {
+        await DatabaseHelper.instance.recordBackupCompleted();
+        final cfg = await DatabaseHelper.instance.getBackupReminderConfig();
+        await NotificationService.instance.syncBackupReminder(cfg);
+        if (mounted) setState(() => _backupConfig = cfg);
         final lockNote =
             result.password != null ? ' (terenkripsi AES-256)' : '';
         _snack(
@@ -1155,6 +1197,48 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 14),
 
+        // 3b. Sinkronisasi Perangkat Lokal (Android Health Connect)
+        settingsCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: ListTile(
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const HealthConnectScreen(),
+                ),
+              );
+              await widget.onDataRestored();
+            },
+            leading: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(Icons.watch_rounded, size: 20, color: cs.primary),
+            ),
+            title: Text(
+              'Android Health Connect (Lokal)',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14.5,
+                color: cs.textPrimary,
+              ),
+            ),
+            subtitle: Text(
+              'Sinkronkan Detak Jantung, SpO2 & Tidur dari smartwatch tanpa cloud',
+              style: TextStyle(fontSize: 12, color: cs.textSecondary),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: cs.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
         // 4. Cadangan Data (.catatsehat)
         settingsCard(
           padding: const EdgeInsets.all(18),
@@ -1202,6 +1286,61 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                 icon: const Icon(Icons.restore_rounded, size: 18),
                 label: const Text('Pulihkan Backup (.catatsehat)'),
               ),
+              const SizedBox(height: 14),
+              Divider(height: 1, color: cs.border),
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _backupConfig.enabled,
+                onChanged: (v) => _updateBackupReminder(
+                  enabled: v,
+                  intervalDays: _backupConfig.intervalDays,
+                ),
+                title: Text(
+                  'Pengingat Cadangan Berkala',
+                  style: TextStyle(
+                    fontSize: 13.8,
+                    fontWeight: FontWeight.w700,
+                    color: cs.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  _backupConfig.lastBackupAt == null
+                      ? 'Belum pernah mencadangkan data.'
+                      : 'Cadangan terakhir: ${DateFormat('dd MMM yyyy').format(_backupConfig.lastBackupAt!)}'
+                          '${_backupConfig.isOverdue() ? ' (sudah waktunya cadangkan lagi)' : ''}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _backupConfig.isOverdue()
+                        ? cs.statusFg(AppColors.riskOrange)
+                        : cs.textSecondary,
+                    fontWeight: _backupConfig.isOverdue()
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                  ),
+                ),
+              ),
+              if (_backupConfig.enabled) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: const [7, 14, 30, 60, 90].map((days) {
+                    return ChoiceChip(
+                      label: Text('$days hari'),
+                      selected: _backupConfig.intervalDays == days,
+                      onSelected: (sel) {
+                        if (sel) {
+                          _updateBackupReminder(
+                            enabled: true,
+                            intervalDays: days,
+                          );
+                        }
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
             ],
           ),
         ),

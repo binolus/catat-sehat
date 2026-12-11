@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "id.catatsehat.catat_sehat"
-        minSdk = mathMax(23, flutter.minSdkVersion)
+        minSdk = mathMax(26, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -67,4 +67,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

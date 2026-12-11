@@ -112,15 +112,23 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
-## v1.4.5 *(Direncanakan)*
-- [ ] **Sinkronisasi Lokal Android Health Connect (Detak Jantung, SpO2 & Tidur)**: baca data smartwatch/gelang pintar (seperti Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara lokal dari **Android Health Connect** di perangkat tanpa akun dan tanpa server cloud
+## v1.4.2 *(Digabung ke v1.5.0)*
+- [x] **Navigasi Tombol Kembali (Back) ke Beranda Dulu**: menekan tombol kembali dari tab **Obat**, **Profil**, atau **Pengaturan** kini mengembalikan ke tab **Beranda** terlebih dahulu sebelum keluar dari aplikasi
+- [x] **Perbaikan Strip Obat Selesai di Beranda**: teks centang hijau dipersingkat menjadi `Obat rutin hari ini selesai (X/Y)` tanpa pemotongan elipsis (`...`)
+- [x] **Hapus Ekspor CSV**: menghapus tombol dan layanan ekspor CSV dari tab Profil agar fokus pada pratinjau & ekspor PDF Dokter
+- [x] **Perbaikan Tombol & Form Catat Obat**: tombol diubah menjadi **Catat Obat**, dan form pencatatan obat kini mendukung ubah **tanggal** sekaligus **jam** minum
 
 ---
 
-## v1.5.0 *(Direncanakan)*
-- [ ] **Widget Layar Utama Android** — tampilkan jadwal minum obat berikutnya (centang langsung dari layar depan) dan ringkasan tensi/gula terakhir
-- [ ] **Pengingat Cadangan Berkala** — pengingat berkala (misal tiap 30 hari) untuk menyimpan file `.catatsehat` ke Google Drive atau memori HP
-- [ ] **Bantu Baca Angka dari Foto (OCR Offline di Perangkat)** — baca angka alat tensi digital atau lembar lab langsung di perangkat tanpa internet, tetap dengan konfirmasi manual sebelum disimpan
+## v1.4.5 *(Digabung ke v1.5.0)*
+- [x] **Sinkronisasi Lokal Android Health Connect (Detak Jantung, SpO2 & Tidur)**: baca data smartwatch/gelang pintar (seperti Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara lokal dari **Android Health Connect** di perangkat tanpa akun dan tanpa server cloud
+
+---
+
+## v1.5.0 *(Dirilis)*
+- [x] **Widget Layar Utama Android**: tampilkan jadwal minum obat berikutnya (centang langsung dari layar depan) dan ringkasan tensi/gula terakhir
+- [x] **Pengingat Cadangan Berkala**: pengingat berkala (7, 14, 30, 60, atau 90 hari) untuk menyimpan file `.catatsehat` ke Google Drive atau memori HP
+- [x] **Bantu Baca Angka dari Foto (OCR Offline di Perangkat)**: baca angka alat tensi digital atau lembar lab langsung di perangkat tanpa internet, tetap dengan konfirmasi manual sebelum disimpan
 
 ---
 

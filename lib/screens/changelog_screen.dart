@@ -28,6 +28,41 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.5.0',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Sinkronisasi Lokal Android Health Connect',
+          description:
+              'Tarik data Detak Jantung, SpO2, dan Durasi Tidur dari smartwatch/gelang pintar (Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara 100% lokal di perangkat tanpa akun dan tanpa server cloud.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Widget Layar Utama Android',
+          description:
+              'Tampilkan jadwal minum obat berikutnya dengan tombol centang Minum langsung dari layar depan beserta ringkasan tekanan darah dan gula darah terakhir.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Pengingat Cadangan Berkala (.catatsehat)',
+          description:
+              'Atur pengingat cadangan otomatis tiap 7, 14, 30, 60, atau 90 hari beserta catatan waktu cadangan terakhir di menu Pengaturan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Bantu Baca Angka dari Foto (OCR Offline di Perangkat)',
+          description:
+              'Baca angka layar alat tensi digital maupun lembar hasil lab langsung di perangkat tanpa internet (ML Kit on-device), tetap dengan konfirmasi manual sebelum disimpan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Penyempurnaan Navigasi, Beranda & Form Catat Obat',
+          description:
+              'Tombol kembali dari tab Obat/Profil/Pengaturan kembali ke Beranda dulu, teks strip obat selesai di Beranda tidak lagi terpotong elipsis, tombol diubah menjadi Catat Obat dengan pilihan ubah tanggal & jam, serta ekspor CSV dihapus agar lebih ringkas.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.4.1',
       items: [
         ChangelogEntry(

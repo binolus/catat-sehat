@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:catat_sehat/data/csv_export_service.dart';
 import 'package:catat_sehat/data/database_helper.dart';
 import 'package:catat_sehat/data/notification_service.dart';
 import 'package:catat_sehat/data/pdf_report_service.dart';
@@ -11,6 +10,7 @@ import 'package:catat_sehat/screens/dashboard_screen.dart';
 import 'package:catat_sehat/screens/medication_screen.dart';
 import 'package:catat_sehat/screens/pdf_preview_screen.dart';
 import 'package:catat_sehat/theme/app_theme.dart';
+import 'package:catat_sehat/widgets/common_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -156,7 +156,7 @@ void main() {
     });
   });
 
-  group('Fase 4: TrendAnalyzer, PDF v2, CSV Export & Backup v15', () {
+  group('Fase 4: TrendAnalyzer, PDF v2 & Backup v15', () {
     test('TrendAnalyzer computes morning vs evening BP and medication adherence', () {
       final now = DateTime(2026, 12, 11, 12, 0);
       final summary = TrendAnalyzer.analyze(
@@ -215,7 +215,7 @@ void main() {
       expect(summary.insights.length, greaterThanOrEqualTo(2));
     });
 
-    test('PDF v2, CSV export, and backup v15 include optional metrics and PRN logs', () async {
+    test('PDF v2 and backup v15 include optional metrics and PRN logs', () async {
       final dbPath = p.join(tempDir.path, 'fase4.db');
       await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
       final db = DatabaseHelper.instance;
@@ -250,11 +250,6 @@ void main() {
 
       final pdfBytes = await PdfReportService.buildSummaryPdf(lastDays: 30);
       expect(pdfBytes.length, greaterThan(1000));
-
-      final csv = await CsvExportService.buildCsvString();
-      expect(csv, contains('HbA1c'));
-      expect(csv, contains('Parasetamol'));
-      expect(csv, contains('Pusing'));
 
       final backup = await db.exportAllProfilesBackupMap();
       expect(backup['schema_version'], 15);
@@ -305,7 +300,7 @@ void main() {
       });
     });
 
-    testWidgets('MedicationScreen shows Obat Insidental and Jadwal Rutin buttons', (tester) async {
+    testWidgets('MedicationScreen shows Catat Obat (with date & time pickers) and Jadwal Rutin buttons', (tester) async {
       final dbPath = p.join(tempDir.path, 'med_btns.db');
       await tester.runAsync(() async {
         await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
@@ -323,8 +318,13 @@ void main() {
       });
       await tester.pump();
 
-      expect(find.text('Obat Insidental'), findsOneWidget);
+      expect(find.text('Catat Obat'), findsOneWidget);
       expect(find.text('Jadwal Rutin'), findsOneWidget);
+
+      await tester.tap(find.text('Catat Obat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah Tanggal'), findsOneWidget);
+      expect(find.text('Ubah Jam'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {
@@ -348,6 +348,71 @@ void main() {
       expect(find.text('Pratinjau Laporan PDF'), findsOneWidget);
       expect(find.textContaining('30 Hari Terakhir'), findsOneWidget);
       expect(find.text('Simpan PDF'), findsOneWidget);
+    });
+
+    testWidgets('Back button from Obat tab returns to Beranda & green banner fits without ellipsis', (tester) async {
+      final dbPath = p.join(tempDir.path, 'dash_back_banner.db');
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+        final db = DatabaseHelper.instance;
+        final id = await db.insertMedicationSchedule(
+          MedicationSchedule(
+            name: 'Candesartan',
+            dosage: '8 mg',
+            form: 'Tablet',
+            rule: 'Sesudah makan',
+            times: const ['08:00'],
+            active: true,
+            createdAt: DateTime.now(),
+          ),
+        );
+        final sched = (await db.getMedicationSchedules())
+            .firstWhere((s) => s.id == id);
+        await db.toggleMedicationTaken(
+          schedule: sched,
+          scheduledTime: '08:00',
+          dateKey: formatDateKey(DateTime.now()),
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const DashboardScreen(checkUpdateOnInit: false),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+        if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+          break;
+        }
+      }
+
+      // Check green completion banner text without ellipsis overflow
+      final bannerFinder = find.text('Obat rutin hari ini selesai (1/1)');
+      expect(bannerFinder, findsOneWidget);
+      final bannerWidget = tester.widget<Text>(bannerFinder);
+      expect(bannerWidget.overflow, isNot(TextOverflow.ellipsis));
+
+      // Switch to Obat tab
+      await tester.tap(find.text('Obat'));
+      await tester.pump();
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 1);
+
+      // Simulate Android back press: should return to Beranda (index 0)
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await DatabaseHelper.instance.closeForTest();
+      });
     });
   });
 }

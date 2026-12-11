@@ -5,6 +5,45 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/health_models.dart';
 
+class BackupReminderConfig {
+  final bool enabled;
+  final int intervalDays;
+  final DateTime? lastBackupAt;
+
+  const BackupReminderConfig({
+    this.enabled = false,
+    this.intervalDays = 30,
+    this.lastBackupAt,
+  });
+
+  bool isOverdue([DateTime? now]) {
+    if (!enabled) return false;
+    final ref = now ?? DateTime.now();
+    if (lastBackupAt == null) return true;
+    return ref.difference(lastBackupAt!).inDays >= intervalDays;
+  }
+
+  DateTime nextDueDate([DateTime? now]) {
+    final ref = now ?? DateTime.now();
+    final base = lastBackupAt ?? ref;
+    final candidate = base.add(Duration(days: intervalDays));
+    if (candidate.isAfter(ref)) return candidate;
+    return ref.add(const Duration(days: 1));
+  }
+
+  BackupReminderConfig copyWith({
+    bool? enabled,
+    int? intervalDays,
+    DateTime? lastBackupAt,
+  }) {
+    return BackupReminderConfig(
+      enabled: enabled ?? this.enabled,
+      intervalDays: intervalDays ?? this.intervalDays,
+      lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+    );
+  }
+}
+
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
   DatabaseHelper._();
@@ -44,7 +83,7 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 15,
+        version: 16,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
@@ -192,6 +231,34 @@ class DatabaseHelper {
     if (oldVersion < 15) {
       await _createV15Tables(db);
       await _createIndexes(db);
+    }
+    if (oldVersion < 16) {
+      await _upgradeToV16(db);
+    }
+  }
+
+  Future<void> _upgradeToV16(Database db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(app_settings)');
+    final colNames = cols.map((c) => c['name'] as String?).toSet();
+    if (!colNames.contains('backup_reminder_enabled')) {
+      await db.execute(
+        'ALTER TABLE app_settings ADD COLUMN backup_reminder_enabled INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+    if (!colNames.contains('backup_reminder_interval_days')) {
+      await db.execute(
+        'ALTER TABLE app_settings ADD COLUMN backup_reminder_interval_days INTEGER NOT NULL DEFAULT 30',
+      );
+    }
+    if (!colNames.contains('last_backup_at')) {
+      await db.execute(
+        'ALTER TABLE app_settings ADD COLUMN last_backup_at INTEGER',
+      );
+    }
+    if (!colNames.contains('health_connect_last_sync_at')) {
+      await db.execute(
+        'ALTER TABLE app_settings ADD COLUMN health_connect_last_sync_at INTEGER',
+      );
     }
   }
 
@@ -560,7 +627,11 @@ class DatabaseHelper {
       CREATE TABLE app_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         active_profile_id INTEGER,
-        last_notified_update_version TEXT
+        last_notified_update_version TEXT,
+        backup_reminder_enabled INTEGER NOT NULL DEFAULT 0,
+        backup_reminder_interval_days INTEGER NOT NULL DEFAULT 30,
+        last_backup_at INTEGER,
+        health_connect_last_sync_at INTEGER
       )
     ''');
     await db.execute('''
@@ -832,6 +903,78 @@ class DatabaseHelper {
         });
       }
     }
+  }
+
+  Future<BackupReminderConfig> getBackupReminderConfig() async {
+    final db = await database;
+    final rows = await db.query(
+      'app_settings',
+      columns: [
+        'backup_reminder_enabled',
+        'backup_reminder_interval_days',
+        'last_backup_at',
+      ],
+      where: 'id = 1',
+    );
+    if (rows.isEmpty) return const BackupReminderConfig();
+    final r = rows.first;
+    final lastMs = r['last_backup_at'] as int?;
+    return BackupReminderConfig(
+      enabled: ((r['backup_reminder_enabled'] as int?) ?? 0) == 1,
+      intervalDays: (r['backup_reminder_interval_days'] as int?) ?? 30,
+      lastBackupAt: lastMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(lastMs)
+          : null,
+    );
+  }
+
+  Future<void> _updateAppSettingsFields(Map<String, Object?> fields) async {
+    final db = await database;
+    final updated = await db.update('app_settings', fields, where: 'id = 1');
+    if (updated == 0) {
+      final pid = await _resolveActiveProfileId(db);
+      final retry = await db.update('app_settings', fields, where: 'id = 1');
+      if (retry == 0) {
+        await db.insert('app_settings', {
+          'id': 1,
+          'active_profile_id': pid,
+          ...fields,
+        });
+      }
+    }
+  }
+
+  Future<void> saveBackupReminderConfig({
+    required bool enabled,
+    required int intervalDays,
+  }) async {
+    await _updateAppSettingsFields({
+      'backup_reminder_enabled': enabled ? 1 : 0,
+      'backup_reminder_interval_days': intervalDays,
+    });
+  }
+
+  Future<void> recordBackupCompleted([DateTime? at]) async {
+    final ts = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    await _updateAppSettingsFields({'last_backup_at': ts});
+  }
+
+  Future<DateTime?> getHealthConnectLastSyncAt() async {
+    final db = await database;
+    final rows = await db.query(
+      'app_settings',
+      columns: ['health_connect_last_sync_at'],
+      where: 'id = 1',
+    );
+    if (rows.isEmpty) return null;
+    final ms = rows.first['health_connect_last_sync_at'] as int?;
+    return ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+  }
+
+  Future<void> setHealthConnectLastSyncAt(DateTime at) async {
+    await _updateAppSettingsFields({
+      'health_connect_last_sync_at': at.millisecondsSinceEpoch,
+    });
   }
 
   Future<int> ensureActiveProfileId() async {

@@ -248,38 +248,119 @@ class _MedicationScreenState extends State<MedicationScreen>
                         .toList(),
                   ),
                   const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.schedule_rounded, color: cs.primary),
-                    title: Text(
-                      'Waktu Minum: ${formatDateTime(takenAt)}',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: cs.textPrimary,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.cardBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: cs.border,
+                        width: cs.borderWidth,
                       ),
                     ),
-                    trailing: TextButton(
-                      onPressed: () async {
-                        final pickedTime = await showTimePicker(
-                          context: ctx,
-                          initialTime: TimeOfDay.fromDateTime(takenAt),
-                        );
-                        if (pickedTime != null) {
-                          setModalState(() {
-                            takenAt = DateTime(
-                              takenAt.year,
-                              takenAt.month,
-                              takenAt.day,
-                              pickedTime.hour,
-                              pickedTime.minute,
-                            );
-                          });
-                        }
-                      },
-                      child: const Text('Ubah Jam'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 18,
+                              color: cs.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Waktu Minum: ${formatDateTime(takenAt)}',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final now = DateTime.now();
+                                  final pickedDate = await showDatePicker(
+                                    context: ctx,
+                                    initialDate: takenAt,
+                                    firstDate: DateTime(now.year - 5),
+                                    lastDate: DateTime(now.year + 1),
+                                  );
+                                  if (pickedDate != null) {
+                                    setModalState(() {
+                                      takenAt = DateTime(
+                                        pickedDate.year,
+                                        pickedDate.month,
+                                        pickedDate.day,
+                                        takenAt.hour,
+                                        takenAt.minute,
+                                      );
+                                    });
+                                  }
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Ubah Tanggal'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final pickedTime = await showTimePicker(
+                                    context: ctx,
+                                    initialTime: TimeOfDay.fromDateTime(takenAt),
+                                  );
+                                  if (pickedTime != null) {
+                                    setModalState(() {
+                                      takenAt = DateTime(
+                                        takenAt.year,
+                                        takenAt.month,
+                                        takenAt.day,
+                                        pickedTime.hour,
+                                        pickedTime.minute,
+                                      );
+                                    });
+                                  }
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Ubah Jam'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: notesCtrl,
                     decoration: const InputDecoration(
@@ -1417,7 +1498,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                   ),
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
                   label: const Text(
-                    'Obat Insidental',
+                    'Catat Obat',
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,

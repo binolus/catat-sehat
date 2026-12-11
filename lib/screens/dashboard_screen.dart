@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../data/background_update_checker.dart';
+import '../data/home_widget_service.dart';
 import '../data/notification_service.dart';
 import '../data/update_service.dart';
 import '../domain/health_classifier.dart';
@@ -35,7 +36,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
   UserProfile _profile = const UserProfile(name: 'Pengguna', gender: Gender.male);
   List<FamilyProfile> _familyProfiles = [];
   int _activeProfileId = 1;
@@ -64,11 +66,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadAll();
     if (widget.checkUpdateOnInit) {
       _checkUpdateSilently();
     }
     UpdateService.cleanupOldApks();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadAll();
+    }
   }
 
   Future<void> _checkUpdateSilently() async {
@@ -84,6 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadAll() async {
+    await HomeWidgetService.syncPendingToggles();
     final db = DatabaseHelper.instance;
     final todayKey = formatDateKey(DateTime.now());
     final results = await Future.wait([
@@ -149,6 +166,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _stats = results[12] as ProfileStats;
       _loading = false;
     });
+
+    HomeWidgetService.pushSnapshot(
+      profileName: loadedProfile.name,
+      schedules: _medSchedules,
+      todayLogs: _todayMedLogs,
+      latestBp: _latestBp,
+      latestBs: _latestBs,
+    );
   }
 
   Future<void> _openAndRefresh(Widget page) async {
@@ -550,7 +575,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final cs = context.cs;
     final visibleCards = _cardSettings.where((c) => c.visible).toList();
 
-    return Scaffold(
+    return PopScope(
+      canPop: _currentTab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentTab != 0) {
+          setState(() => _currentTab = 0);
+        }
+      },
+      child: Scaffold(
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -595,6 +627,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomNav(),
+      ),
     );
   }
 
@@ -643,9 +676,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Semua obat rutin hari ini sudah diminum ($takenSlots/$totalSlots)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'Obat rutin hari ini selesai ($takenSlots/$totalSlots)',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -653,6 +684,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 'Detail',
                 style: TextStyle(
