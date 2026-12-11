@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../data/health_connect_service.dart';
+import '../models/health_models.dart';
 import '../theme/app_theme.dart';
 
 class HealthConnectScreen extends StatefulWidget {
@@ -20,6 +21,41 @@ class _HealthConnectScreenState extends State<HealthConnectScreen> {
   int _selectedDays = 14;
   DateTime? _lastSyncAt;
   HealthConnectSyncResult? _lastResult;
+  bool _hasHiddenSyncedCards = false;
+
+  Future<void> _checkHiddenSyncedCards(HealthConnectSyncResult res) async {
+    final cards = await DatabaseHelper.instance.getCardSettings();
+    final needSpo2 = res.spo2Imported > 0 &&
+        cards.any((c) => c.type == MetricCardType.spo2Temp && !c.visible);
+    final needSleep = res.sleepImported > 0 &&
+        cards.any((c) => c.type == MetricCardType.sleep && !c.visible);
+    if (!mounted) return;
+    setState(() => _hasHiddenSyncedCards = needSpo2 || needSleep);
+  }
+
+  Future<void> _enableSyncedCardsOnHome() async {
+    final res = _lastResult;
+    if (res == null) return;
+    final db = DatabaseHelper.instance;
+    final cards = await db.getCardSettings();
+    final updated = cards.map((c) {
+      if (c.type == MetricCardType.spo2Temp && res.spo2Imported > 0) {
+        return CardSetting(type: c.type, visible: true, sortOrder: c.sortOrder);
+      }
+      if (c.type == MetricCardType.sleep && res.sleepImported > 0) {
+        return CardSetting(type: c.type, visible: true, sortOrder: c.sortOrder);
+      }
+      return c;
+    }).toList();
+    await db.saveCardSettings(updated);
+    if (!mounted) return;
+    setState(() => _hasHiddenSyncedCards = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Kartu SpO2/Tidur sekarang ditampilkan di Beranda.'),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -69,6 +105,8 @@ class _HealthConnectScreenState extends State<HealthConnectScreen> {
         _lastResult = res;
         _lastSyncAt = lastSync;
       });
+      await _checkHiddenSyncedCards(res);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -286,10 +324,51 @@ class _HealthConnectScreenState extends State<HealthConnectScreen> {
                             color: cs.textPrimary,
                           ),
                         ),
+                        if (_hasHiddenSyncedCards) ...[
+                          const SizedBox(height: 10),
+                          FilledButton.tonalIcon(
+                            onPressed: _enableSyncedCardsOnHome,
+                            icon: const Icon(Icons.visibility_outlined, size: 18),
+                            label: const Text('Tampilkan Kartu di Beranda'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cs.cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: cs.border, width: cs.borderWidth),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Panduan Singkat Hubungkan Smartwatch',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: cs.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '1. Buka aplikasi jam/gelang pintar Anda (Samsung Health, Mi Fitness, Zepp, Fitbit, atau Realme Link melalui Google Fit).\n'
+                        '2. Aktifkan sinkronisasi ke Android Health Connect di pengaturan aplikasi jam tersebut.\n'
+                        '3. Kembali ke layar ini, berikan izin baca, lalu ketuk Sinkronkan Sekarang.',
+                        style: TextStyle(
+                          fontSize: 12.4,
+                          height: 1.5,
+                          color: cs.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
     );

@@ -4,6 +4,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/backup_service.dart';
 import '../data/database_helper.dart';
+import '../data/home_widget_service.dart';
 import '../data/notification_service.dart';
 import '../data/refresh_rate_service.dart';
 import '../data/update_service.dart';
@@ -90,7 +91,7 @@ class _ScopeChip extends StatelessWidget {
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.5.0';
+  String _appVersion = '1.5.1';
   NotificationStatus? _notifStatus;
   BackupReminderConfig _backupConfig = const BackupReminderConfig();
 
@@ -174,6 +175,9 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   Future<void> _updateAppearance(UserProfile next) async {
     await DatabaseHelper.instance.saveProfile(next);
     AppSettingsController.instance.applyProfile(next);
+    if (next.themeMode != widget.profile.themeMode) {
+      await HomeWidgetService.updateThemeMode(next.themeMode);
+    }
     if (next.preferredRefreshRate != widget.profile.preferredRefreshRate) {
       await RefreshRateService.applyPreferredRate(next.preferredRefreshRate);
     }
@@ -801,6 +805,19 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
 
     final status = _notifStatus;
 
+    Widget sectionLabel(String label) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11.2,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: cs.textMuted,
+            ),
+          ),
+        );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
@@ -812,8 +829,9 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
             color: cs.textPrimary,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
+        sectionLabel('Tampilan & Layar'),
         // 1. Tampilan & Aksesibilitas
         settingsCard(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -1103,7 +1121,7 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                         label: 'Izin Notifikasi Android',
                         ok: status.notificationsEnabled,
                         okText: 'Diizinkan',
-                        warnText: 'Belum diizinkan — notifikasi tidak akan tampil',
+                        warnText: 'Belum diizinkan, notifikasi tidak akan tampil',
                         actionLabel: 'Izinkan',
                         onAction: _requestNotifPerm,
                       ),
@@ -1111,8 +1129,8 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
                         cs: cs,
                         label: 'Alarm Tepat Waktu (Tahan Doze)',
                         ok: status.exactAlarmsAllowed,
-                        okText: 'Aktif — jadwal tepat waktu walau layar terkunci',
-                        warnText: 'Belum aktif — jadwal bisa tertunda mode Doze',
+                        okText: 'Aktif, jadwal tepat waktu walau layar terkunci',
+                        warnText: 'Belum aktif, jadwal bisa tertunda mode Doze',
                         actionLabel: 'Aktifkan',
                         onAction: _requestExactAlarmPerm,
                       ),
@@ -1166,6 +1184,7 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 14),
 
+        sectionLabel('Privasi & Perangkat'),
         // 3. Keamanan & Privasi (Kunci Aplikasi)
         settingsCard(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1239,6 +1258,7 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 14),
 
+        sectionLabel('Cadangan Data'),
         // 4. Cadangan Data (.catatsehat)
         settingsCard(
           padding: const EdgeInsets.all(18),
@@ -1346,6 +1366,7 @@ class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 14),
 
+        sectionLabel('Aplikasi'),
         // 5. Pembaruan & Catatan Rilis
         settingsCard(
           padding: const EdgeInsets.symmetric(vertical: 6),

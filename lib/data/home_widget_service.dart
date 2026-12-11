@@ -1,12 +1,38 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import '../domain/health_classifier.dart';
 import '../models/health_models.dart';
+import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'database_helper.dart';
 import 'notification_service.dart';
 
 class HomeWidgetService {
   static const MethodChannel _channel = MethodChannel('id.catatsehat/widget');
+
+  static String _themeModeString(AppThemeMode mode) => switch (mode) {
+        AppThemeMode.light => 'light',
+        AppThemeMode.dark => 'dark',
+        AppThemeMode.system => 'system',
+      };
+
+  static String _statusLevelOf(Color color) {
+    if (color == AppColors.highRed) return 'high';
+    if (color == AppColors.riskOrange || color == AppColors.lowYellow) {
+      return 'warn';
+    }
+    return 'ok';
+  }
+
+  /// Immediately updates the Android home screen widget theme when changed in Settings.
+  static Future<void> updateThemeMode(AppThemeMode mode) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('updateWidgetTheme', {
+        'themeMode': _themeModeString(mode),
+      });
+    } catch (_) {}
+  }
 
   /// Drains any 1-tap medication completions tapped on the Android home screen
   /// widget while the app was closed, applying them into local SQLite.
@@ -56,10 +82,10 @@ class HomeWidgetService {
     }
   }
 
-  /// Pushes the latest medication + BP + Blood Sugar snapshot to the Android
-  /// home screen widget.
+  /// Pushes the latest medication + BP + Blood Sugar snapshot + theme mode +
+  /// remaining slots to the Android home screen widget (Opsi B).
   static Future<void> pushSnapshot({
-    required String profileName,
+    required UserProfile profile,
     required List<MedicationSchedule> schedules,
     required List<MedicationLog> todayLogs,
     required BloodPressureRecord? latestBp,
@@ -79,13 +105,16 @@ class HomeWidgetService {
       final takenKeys = {
         for (final l in todayLogs) '${l.scheduleId}|${l.scheduledTime}',
       };
-      final nextDue = slots
+      final remaining = slots
           .where((p) => !takenKeys.contains('${p.$1.id}|${p.$2}'))
-          .firstOrNull;
+          .toList();
+      final takenCount = slots.length - remaining.length;
+      final nextDue = remaining.firstOrNull;
 
       final String medLabel;
       final String medValue;
       final bool hasDue;
+      final bool allDone;
       int scheduleId = -1;
       String scheduledTime = '';
 
@@ -93,35 +122,76 @@ class HomeWidgetService {
         medLabel = 'Pengingat Obat';
         medValue = 'Belum ada jadwal obat aktif';
         hasDue = false;
+        allDone = false;
       } else if (nextDue == null) {
-        medLabel = 'Obat Rutin Hari Ini';
-        medValue = 'Selesai (${slots.length}/${slots.length})';
+        medLabel = '✓ Obat Rutin Hari Ini';
+        medValue = 'Semua dosis selesai ($takenCount/${slots.length})';
         hasDue = false;
+        allDone = true;
       } else {
         medLabel = 'Obat Berikutnya • ${nextDue.$2}';
         medValue = '${nextDue.$1.name} ${nextDue.$1.dosage}'.trim();
         hasDue = true;
+        allDone = false;
         scheduleId = nextDue.$1.id ?? -1;
         scheduledTime = nextDue.$2;
       }
 
-      final bpValue = latestBp != null
-          ? '${latestBp.systolic}/${latestBp.diastolic} mmHg'
-          : 'Belum ada data';
-      final bsValue = latestBs != null
-          ? '${latestBs.valueMgDl.round()} mg/dL'
-          : 'Belum ada data';
+      String bpValue = 'Belum ada data';
+      String bpStatus = '';
+      String bpStatusLevel = '';
+      if (latestBp != null) {
+        bpValue = '${latestBp.systolic}/${latestBp.diastolic} mmHg';
+        final res = HealthClassifier.classifyBloodPressure(
+          latestBp.systolic,
+          latestBp.diastolic,
+          profile.bpStandard,
+        );
+        bpStatus = res.label;
+        bpStatusLevel = _statusLevelOf(res.color);
+      }
+
+      String bsValue = 'Belum ada data';
+      String bsStatus = '';
+      String bsStatusLevel = '';
+      if (latestBs != null) {
+        bsValue = '${latestBs.valueMgDl.round()} mg/dL';
+        final res = HealthClassifier.classifyBloodSugar(
+          latestBs.valueMgDl,
+          latestBs.type,
+          profile.bloodSugarStandard,
+        );
+        bsStatus = res.label;
+        bsStatusLevel = _statusLevelOf(res.color);
+      }
 
       await _channel.invokeMethod('updateWidgetSnapshot', {
-        'profileName': profileName,
+        'profileName': profile.name,
+        'themeMode': _themeModeString(profile.themeMode),
         'medLabel': medLabel,
         'medValue': medValue,
         'hasDueMed': hasDue,
+        'allDone': allDone,
         'scheduleId': scheduleId,
         'scheduledTime': scheduledTime,
         'dateKey': todayKey,
+        'totalSlots': slots.length,
+        'takenCount': takenCount,
+        'remainingSlots': remaining
+            .map(
+              (p) => {
+                'scheduleId': p.$1.id ?? -1,
+                'scheduledTime': p.$2,
+                'title': '${p.$1.name} ${p.$1.dosage}'.trim(),
+              },
+            )
+            .toList(),
         'bpValue': bpValue,
+        'bpStatus': bpStatus,
+        'bpStatusLevel': bpStatusLevel,
         'bsValue': bsValue,
+        'bsStatus': bsStatus,
+        'bsStatusLevel': bsStatusLevel,
       });
     } catch (_) {}
   }

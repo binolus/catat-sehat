@@ -28,6 +28,35 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.5.1',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan OCR Offline di Build Rilis Android',
+          description:
+              'Memperbaiki error OCR_ERROR (NullPointerException) saat membaca foto alat tensi dan lembar lab dengan pembacaan Bitmap + rotasi EXIF langsung serta aturan ProGuard/R8 untuk ML Kit.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Widget Layar Utama Desain Baru (Aksen Medis Kontras) & Tema Otomatis',
+          description:
+              'Tampilan widget diperbarui dengan pita header teal khas Catat Sehat, lencana status klinis Tensi & Gula, dukungan otomatis Mode Terang / Gelap / Ikuti Sistem, serta tombol Minum yang langsung lanjut ke jadwal obat berikutnya di layar depan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Simpan Langsung Hasil OCR Lembar Lab (Setelah Konfirmasi)',
+          description:
+              'Angka yang terbaca dari foto lembar lab kini bisa langsung diedit, dicentang per metrik, dan disimpan otomatis ke catatan kesehatan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Auto-Tampilkan Kartu Health Connect & Perapian Menu Pengaturan',
+          description:
+              'Menambahkan tombol 1-ketuk untuk menampilkan kartu SpO2/Tidur setelah sinkronisasi Health Connect, panduan singkat menghubungkan smartwatch, serta label kelompok di halaman Pengaturan.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.5.0',
       items: [
         ChangelogEntry(

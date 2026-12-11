@@ -168,7 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     });
 
     HomeWidgetService.pushSnapshot(
-      profileName: loadedProfile.name,
+      profile: loadedProfile,
       schedules: _medSchedules,
       todayLogs: _todayMedLogs,
       latestBp: _latestBp,

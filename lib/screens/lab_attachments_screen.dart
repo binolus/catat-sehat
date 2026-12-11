@@ -203,69 +203,15 @@ class _LabAttachmentsScreenState extends State<LabAttachmentsScreen> {
       final rawText = await OcrService.recognizeTextFromFile(item.filePath);
       final lab = OcrHealthParser.parseLabText(rawText);
       final bp = OcrHealthParser.parseBloodPressure(rawText);
-      final rows = lab.toSummaryRows();
-      if (bp != null) {
-        rows.insert(
-          0,
-          (
-            'Tekanan Darah',
-            '${bp.systolic}/${bp.diastolic} mmHg${bp.pulse != null ? ' (Nadi ${bp.pulse})' : ''}',
-          ),
-        );
-      }
       if (!viewerCtx.mounted) return;
-      await showDialog<void>(
-        context: viewerCtx,
-        builder: (dCtx) {
-          final dcs = dCtx.cs;
-          return AlertDialog(
+
+      if (lab.isEmpty && bp == null) {
+        await showDialog<void>(
+          context: viewerCtx,
+          builder: (dCtx) => AlertDialog(
             title: const Text('Hasil Baca Foto (OCR Offline)'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Periksa kembali angka di bawah ini dengan lembar asli sebelum dicatat:',
-                    style: TextStyle(fontSize: 12.2, color: dcs.textSecondary),
-                  ),
-                  const SizedBox(height: 10),
-                  if (rows.isEmpty)
-                    Text(
-                      'Tidak ada angka metrik lab/tensi yang terdeteksi otomatis.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: dcs.textPrimary,
-                      ),
-                    )
-                  else
-                    for (final r in rows)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              r.$1,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: dcs.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              r.$2,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: dcs.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                ],
-              ),
+            content: const Text(
+              'Tidak ada angka metrik lab atau tensi yang terdeteksi otomatis dari foto ini.',
             ),
             actions: [
               TextButton(
@@ -273,9 +219,437 @@ class _LabAttachmentsScreenState extends State<LabAttachmentsScreen> {
                 child: const Text('Tutup'),
               ),
             ],
-          );
-        },
+          ),
+        );
+        return;
+      }
+
+      bool saveBp = bp != null;
+      final sysCtrl = TextEditingController(text: bp != null ? '${bp.systolic}' : '');
+      final diaCtrl = TextEditingController(text: bp != null ? '${bp.diastolic}' : '');
+      final hrCtrl = TextEditingController(text: bp?.pulse != null ? '${bp!.pulse}' : '');
+
+      bool saveBs = lab.bloodSugar != null;
+      final bsCtrl = TextEditingController(
+        text: lab.bloodSugar != null ? lab.bloodSugar!.toStringAsFixed(0) : '',
       );
+
+      bool saveHba1c = lab.hba1c != null;
+      final hba1cCtrl = TextEditingController(
+        text: lab.hba1c != null ? lab.hba1c!.toStringAsFixed(1) : '',
+      );
+
+      bool saveChol = lab.totalCholesterol != null;
+      final cholTotalCtrl = TextEditingController(
+        text: lab.totalCholesterol != null ? lab.totalCholesterol!.toStringAsFixed(0) : '',
+      );
+      final ldlCtrl = TextEditingController(
+        text: lab.ldl != null ? lab.ldl!.toStringAsFixed(0) : '',
+      );
+      final hdlCtrl = TextEditingController(
+        text: lab.hdl != null ? lab.hdl!.toStringAsFixed(0) : '',
+      );
+      final tgCtrl = TextEditingController(
+        text: lab.triglycerides != null ? lab.triglycerides!.toStringAsFixed(0) : '',
+      );
+
+      bool saveUric = lab.uricAcid != null;
+      final uricCtrl = TextEditingController(
+        text: lab.uricAcid != null ? lab.uricAcid!.toStringAsFixed(1) : '',
+      );
+
+      bool saveLiver = lab.sgot != null || lab.sgpt != null;
+      final sgotCtrl = TextEditingController(
+        text: lab.sgot != null ? lab.sgot!.toStringAsFixed(0) : '',
+      );
+      final sgptCtrl = TextEditingController(
+        text: lab.sgpt != null ? lab.sgpt!.toStringAsFixed(0) : '',
+      );
+
+      bool saveKidney = lab.creatinine != null;
+      final creatCtrl = TextEditingController(
+        text: lab.creatinine != null ? lab.creatinine!.toStringAsFixed(2) : '',
+      );
+
+      double? parseNum(TextEditingController c) {
+        final t = c.text.trim().replaceAll(',', '.');
+        return t.isEmpty ? null : double.tryParse(t);
+      }
+
+      int? parseInt(TextEditingController c) {
+        final t = c.text.trim();
+        return t.isEmpty ? null : int.tryParse(t);
+      }
+
+      final savedCount = await showModalBottomSheet<int>(
+        context: viewerCtx,
+        isScrollControlled: true,
+        backgroundColor: viewerCtx.cs.sheetBg,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (sCtx) => StatefulBuilder(
+          builder: (sCtx, setSheetState) {
+            final scs = sCtx.cs;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                14,
+                18,
+                MediaQuery.viewInsetsOf(sCtx).bottom + 18,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: scs.dragHandle,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Konfirmasi Hasil Baca Foto (OCR)',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: scs.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Periksa dan edit angka jika ada yang kurang tepat, lalu centang metrik yang ingin langsung disimpan.',
+                      style: TextStyle(fontSize: 12.2, color: scs.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    if (bp != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveBp,
+                        onChanged: (v) => setSheetState(() => saveBp = v ?? false),
+                        title: const Text('Tekanan Darah (mmHg)'),
+                      ),
+                      if (saveBp)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: sysCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'Sistolik'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: diaCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'Diastolik'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: hrCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'Nadi'),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                    if (lab.bloodSugar != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveBs,
+                        onChanged: (v) => setSheetState(() => saveBs = v ?? false),
+                        title: const Text('Gula Darah (mg/dL)'),
+                      ),
+                      if (saveBs)
+                        TextField(
+                          controller: bsCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Gula Darah',
+                            suffixText: 'mg/dL',
+                          ),
+                        ),
+                    ],
+                    if (lab.hba1c != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveHba1c,
+                        onChanged: (v) => setSheetState(() => saveHba1c = v ?? false),
+                        title: const Text('HbA1c (%)'),
+                      ),
+                      if (saveHba1c)
+                        TextField(
+                          controller: hba1cCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'HbA1c',
+                            suffixText: '%',
+                          ),
+                        ),
+                    ],
+                    if (lab.totalCholesterol != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveChol,
+                        onChanged: (v) => setSheetState(() => saveChol = v ?? false),
+                        title: const Text('Kolesterol (mg/dL)'),
+                      ),
+                      if (saveChol)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: cholTotalCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'Total'),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: ldlCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'LDL'),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: hdlCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'HDL'),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                controller: tgCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'TG'),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                    if (lab.uricAcid != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveUric,
+                        onChanged: (v) => setSheetState(() => saveUric = v ?? false),
+                        title: const Text('Asam Urat (mg/dL)'),
+                      ),
+                      if (saveUric)
+                        TextField(
+                          controller: uricCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Asam Urat',
+                            suffixText: 'mg/dL',
+                          ),
+                        ),
+                    ],
+                    if (lab.sgot != null || lab.sgpt != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveLiver,
+                        onChanged: (v) => setSheetState(() => saveLiver = v ?? false),
+                        title: const Text('Fungsi Hati (SGOT / SGPT)'),
+                      ),
+                      if (saveLiver)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: sgotCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'SGOT (U/L)'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: sgptCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'SGPT (U/L)'),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                    if (lab.creatinine != null) ...[
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: saveKidney,
+                        onChanged: (v) => setSheetState(() => saveKidney = v ?? false),
+                        title: const Text('Fungsi Ginjal (Kreatinin)'),
+                      ),
+                      if (saveKidney)
+                        TextField(
+                          controller: creatCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Kreatinin',
+                            suffixText: 'mg/dL',
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        final db = DatabaseHelper.instance;
+                        final ts = item.recordedAt;
+                        const note = 'Hasil baca foto (OCR)';
+                        int count = 0;
+
+                        if (saveBp) {
+                          final s = parseInt(sysCtrl);
+                          final d = parseInt(diaCtrl);
+                          final h = parseInt(hrCtrl);
+                          if (s != null && d != null && s > d) {
+                            await db.insertBloodPressure(
+                              BloodPressureRecord(
+                                systolic: s,
+                                diastolic: d,
+                                heartRate: h,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveBs) {
+                          final v = parseNum(bsCtrl);
+                          if (v != null && v > 0) {
+                            await db.insertBloodSugar(
+                              BloodSugarRecord(
+                                valueMgDl: v,
+                                type: BloodSugarType.puasa,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveHba1c) {
+                          final v = parseNum(hba1cCtrl);
+                          if (v != null && v > 0) {
+                            await db.insertHba1c(
+                              Hba1cRecord(
+                                valuePercent: v,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveChol) {
+                          final total = parseNum(cholTotalCtrl);
+                          if (total != null && total > 0) {
+                            await db.insertCholesterol(
+                              CholesterolRecord(
+                                totalMgDl: total,
+                                ldlMgDl: parseNum(ldlCtrl),
+                                hdlMgDl: parseNum(hdlCtrl),
+                                triglyceridesMgDl: parseNum(tgCtrl),
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveUric) {
+                          final v = parseNum(uricCtrl);
+                          if (v != null && v > 0) {
+                            await db.insertUricAcid(
+                              UricAcidRecord(
+                                valueMgDl: v,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveLiver) {
+                          final sgot = parseNum(sgotCtrl);
+                          final sgpt = parseNum(sgptCtrl);
+                          if (sgot != null || sgpt != null) {
+                            await db.insertLiver(
+                              LiverRecord(
+                                sgot: sgot,
+                                sgpt: sgpt,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+                        if (saveKidney) {
+                          final creat = parseNum(creatCtrl);
+                          if (creat != null && creat > 0) {
+                            await db.insertKidney(
+                              KidneyRecord(
+                                creatinine: creat,
+                                recordedAt: ts,
+                                notes: note,
+                              ),
+                            );
+                            count++;
+                          }
+                        }
+
+                        if (sCtx.mounted) Navigator.pop(sCtx, count);
+                      },
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('Simpan ke Catatan'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      sysCtrl.dispose();
+      diaCtrl.dispose();
+      hrCtrl.dispose();
+      bsCtrl.dispose();
+      hba1cCtrl.dispose();
+      cholTotalCtrl.dispose();
+      ldlCtrl.dispose();
+      hdlCtrl.dispose();
+      tgCtrl.dispose();
+      uricCtrl.dispose();
+      sgotCtrl.dispose();
+      sgptCtrl.dispose();
+      creatCtrl.dispose();
+
+      if (savedCount != null && savedCount > 0 && viewerCtx.mounted) {
+        ScaffoldMessenger.of(viewerCtx).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$savedCount catatan berhasil disimpan dari hasil baca foto.',
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (!viewerCtx.mounted) return;
       ScaffoldMessenger.of(viewerCtx).showSnackBar(

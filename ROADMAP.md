@@ -132,5 +132,15 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.5.1 *(Dirilis)*
+- [x] **Perbaikan Bug OCR Offline (`OCR_ERROR` / NullPointerException di Release APK)**: mengganti pembacaan gambar `InputImage.fromFilePath` ke `BitmapFactory.decodeFile` + rotasi EXIF (`InputImage.fromBitmap`), menambahkan inisialisasi aman `applicationContext`, serta aturan ProGuard/R8 untuk `com.google.mlkit.**` agar tidak terkena strip pada build rilis
+- [x] **Widget Layar Utama Mengikuti Tema (Terang / Gelap / Sistem)**: warna latar, teks, dan tombol widget otomatis menyesuaikan pilihan tema aplikasi (`Terang`, `Gelap`, atau `Ikuti Sistem` Android)
+- [x] **Desain Ulang Widget Layar Utama (Opsi B: Aksen Medis Kontras) & Lanjut Jadwal Otomatis**: pita header teal khas Catat Sehat + lencana progres obat, tombol **Minum** bentuk pil yang langsung lanjut ke jadwal obat berikutnya di layar depan tanpa harus membuka aplikasi dulu, serta 2 kolom ringkasan Tensi & Gula lengkap dengan lencana status klinis
+- [x] **Simpan Langsung Hasil OCR Lembar Lab (Setelah Konfirmasi)**: di dialog hasil baca OCR foto lembar lab, pengguna bisa mengedit angka yang terbaca, mencentang metrik yang diinginkan, lalu langsung menyimpan ke catatan lokal (Gula Darah, HbA1c, Kolesterol, Asam Urat, Hati, Ginjal)
+- [x] **Auto-Tampilkan Kartu SpO2/Tidur & Panduan Smartwatch di Health Connect**: tawaran 1-ketuk untuk menyalakan kartu `SpO2 & Suhu` atau `Tidur` di Beranda setelah sinkronisasi berhasil, dilengkapi panduan singkat menghubungkan smartwatch (Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit)
+- [x] **Perapian Pengelompokan Menu Pengaturan**: merapikan struktur kartu, label bagian, dan teks status di tab Pengaturan agar lebih ringkas dan mudah dipindai
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).

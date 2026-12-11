@@ -100,6 +100,12 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(true)
                     }
+                    "updateWidgetTheme" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val mode = (args?.get("themeMode") as? String) ?: "system"
+                        CatatSehatWidgetProvider.updateThemeModeAndRefresh(this, mode)
+                        result.success(true)
+                    }
                     "consumePendingMedToggles" -> {
                         result.success(CatatSehatWidgetProvider.consumePendingToggles(this))
                     }

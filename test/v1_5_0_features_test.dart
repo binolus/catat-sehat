@@ -171,6 +171,7 @@ void main() {
       expect(find.text('Android Health Connect'), findsOneWidget);
       expect(find.text('Rentang Data Sinkronisasi'), findsOneWidget);
       expect(find.text('14 Hari Terakhir'), findsOneWidget);
+      expect(find.text('Panduan Singkat Hubungkan Smartwatch'), findsOneWidget);
     });
 
     testWidgets('SettingsTab displays Health Connect and Periodic Backup Reminder', (tester) async {
