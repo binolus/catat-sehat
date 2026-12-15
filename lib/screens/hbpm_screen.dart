@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../data/notification_service.dart';
@@ -41,6 +43,25 @@ class _HbpmScreenState extends State<HbpmScreen> {
 
   Timer? _timer;
   int _secondsLeft = 0;
+  static const MethodChannel _systemChannel =
+      MethodChannel('id.catatsehat/system');
+
+  Future<void> _notifyTimerDone() async {
+    try {
+      await HapticFeedback.heavyImpact();
+    } catch (_) {}
+    if (Platform.isAndroid) {
+      try {
+        await _systemChannel.invokeMethod('playTimerDoneSound');
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Jeda 1 menit selesai. Silakan lanjut pengukuran ke-2.'),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -115,6 +136,7 @@ class _HbpmScreenState extends State<HbpmScreen> {
       if (_secondsLeft <= 1) {
         t.cancel();
         setState(() => _secondsLeft = 0);
+        _notifyTimerDone();
       } else {
         setState(() => _secondsLeft--);
       }

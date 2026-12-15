@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'package:catat_sehat/data/database_helper.dart';
 import 'package:catat_sehat/data/health_connect_service.dart';
-import 'package:catat_sehat/data/ocr_health_parser.dart';
 import 'package:catat_sehat/models/health_models.dart';
+import 'package:catat_sehat/screens/bp_detail_screen.dart';
 import 'package:catat_sehat/screens/health_connect_screen.dart';
+import 'package:catat_sehat/screens/medication_screen.dart';
 import 'package:catat_sehat/screens/settings_tab.dart';
 import 'package:catat_sehat/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,57 +99,6 @@ void main() {
     });
   });
 
-  group('v1.5.0 OCR Offline Parser', () {
-    test('Parses BP from slash, labeled, and stacked LCD monitor formats', () {
-      final slash = OcrHealthParser.parseBloodPressure('TD: 128/82 mmHg Nadi 74');
-      expect(slash, isNotNull);
-      expect(slash!.systolic, 128);
-      expect(slash.diastolic, 82);
-      expect(slash.pulse, 74);
-
-      final labeled = OcrHealthParser.parseBloodPressure('SYS 136\nDIA 88\nPUL 69');
-      expect(labeled, isNotNull);
-      expect(labeled!.systolic, 136);
-      expect(labeled.diastolic, 88);
-      expect(labeled.pulse, 69);
-
-      final lcd = OcrHealthParser.parseBloodPressure('122\n79\n71');
-      expect(lcd, isNotNull);
-      expect(lcd!.systolic, 122);
-      expect(lcd.diastolic, 79);
-      expect(lcd.pulse, 71);
-    });
-
-    test('Parses lab sheet numbers with dot and comma decimals', () {
-      const sample = '''
-        Hasil Pemeriksaan Laboratorium
-        Gula Darah Puasa : 104 mg/dL
-        HbA1c : 6,2 %
-        Kolesterol Total : 198 mg/dL
-        LDL : 118 mg/dL
-        HDL : 52 mg/dL
-        Trigliserida : 140 mg/dL
-        Asam Urat : 6,8 mg/dL
-        SGOT : 24 U/L
-        SGPT : 29 U/L
-        Kreatinin : 0,95 mg/dL
-      ''';
-      final lab = OcrHealthParser.parseLabText(sample);
-      expect(lab.isEmpty, isFalse);
-      expect(lab.bloodSugar, 104);
-      expect(lab.hba1c, 6.2);
-      expect(lab.totalCholesterol, 198);
-      expect(lab.ldl, 118);
-      expect(lab.hdl, 52);
-      expect(lab.triglycerides, 140);
-      expect(lab.uricAcid, 6.8);
-      expect(lab.sgot, 24);
-      expect(lab.sgpt, 29);
-      expect(lab.creatinine, 0.95);
-      expect(lab.toSummaryRows().length, 10);
-    });
-  });
-
   group('v1.5.0 UI Widgets', () {
     testWidgets('HealthConnectScreen renders status and range selector', (tester) async {
       final dbPath = p.join(tempDir.path, 'hc_ui.db');
@@ -209,6 +159,71 @@ void main() {
         300,
       );
       expect(find.text('Pengingat Cadangan Berkala'), findsOneWidget);
+    });
+
+    testWidgets('BpDetailScreen shows Mode HBPM alongside Tambah Data Baru at bottom', (tester) async {
+      final dbPath = p.join(tempDir.path, 'bp_hbpm_bottom.db');
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+        await DatabaseHelper.instance.database;
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const BpDetailScreen(),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+
+      expect(find.text('Mode HBPM'), findsOneWidget);
+      expect(find.text('Tambah Data Baru'), findsOneWidget);
+    });
+
+    testWidgets('Catat Obat remembers previous medication and filters on typing "para"', (tester) async {
+      final dbPath = p.join(tempDir.path, 'med_remember.db');
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.useCustomDbPathForTest(dbPath);
+        await DatabaseHelper.instance.insertPrnMedicationLog(
+          PrnMedicationLog(
+            medicationName: 'Parasetamol',
+            dosage: '500 mg',
+            form: 'Tablet',
+            reason: 'Pusing',
+            dateKey: '2026-12-10',
+            takenAt: DateTime(2026, 12, 10, 14, 0),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const MedicationScreen(embedded: true),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+
+      await tester.tap(find.text('Catat Obat'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Obat yang Pernah Dicatat (1x klik)'), findsOneWidget);
+      expect(find.text('Parasetamol 500 mg'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'para');
+      await tester.pump();
+      expect(find.text('Pilih'), findsOneWidget);
+
+      await tester.tap(find.text('Pilih'));
+      await tester.pump();
+      final nameField = tester.widget<TextField>(find.byType(TextField).first);
+      expect(nameField.controller?.text, 'Parasetamol');
     });
   });
 }

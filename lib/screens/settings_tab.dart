@@ -91,7 +91,7 @@ class _ScopeChip extends StatelessWidget {
 class _SettingsTabState extends State<SettingsTab> with WidgetsBindingObserver {
   bool _busyAction = false;
   bool _checkingUpdate = false;
-  String _appVersion = '1.5.1';
+  String _appVersion = '1.5.2';
   NotificationStatus? _notifStatus;
   BackupReminderConfig _backupConfig = const BackupReminderConfig();
 

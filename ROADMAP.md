@@ -142,5 +142,15 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.5.2 *(Dirilis)*
+- [x] **Hapus Fitur & Menu OCR Foto**: menghapus tombol OCR di form Tensi dan penampil Foto Lab beserta dependensi ML Kit (`text-recognition`) agar aplikasi kembali ringan dan bebas gagal baca
+- [x] **Suara & Getar Saat Timer HBPM 1 Menit Selesai**: menambahkan bunyi notifikasi/nada selesai dan getar otomatis saat hitung mundur jeda 1 menit pada Mode HBPM berakhir
+- [x] **Perbaikan Ukuran & Tata Letak Widget 4x2 Anti-Terpotong**: merapatkan padding vertikal dan meletakkan lencana status (`Normal`, dll.) sejajar di samping label Tensi/Gula (bukan menumpuk baris ke-3) agar widget muat pas di ukuran `4x2` tanpa terpotong (clipping)
+- [x] **Tombol Mode HBPM Sejajar di Bawah**: memindahkan akses Mode HBPM agar sejajar di sebelah tombol **Tambah Data Baru** di bagian bawah layar Tekanan Darah supaya tidak tersembunyi di AppBar
+- [x] **Ingat & Saran Obat Otomatis di Form Catat Obat**: menampilkan daftar cepat obat yang pernah dicatat serta saran otomatis saat mengetik (misal ketik `"para"` langsung muncul pilihan `Parasetamol 500 mg` 1x klik yang otomatis mengisi nama, dosis, dan bentuk obat)
+- [x] **Ringkas & Rapikan Seluruh Catatan Rilis (Changelog)**: menyederhanakan penjelasan seluruh versi terdahulu maupun baru agar ringkas, umum untuk publik, serta bebas dari detail pribadi, merek perangkat tertentu, atau detail teknis internal yang tidak perlu diketahui pengguna umum
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).

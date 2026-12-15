@@ -142,6 +142,40 @@ class _MedicationScreenState extends State<MedicationScreen>
     const forms = ['Tablet', 'Kapsul', 'Sirup', 'Tetes', 'Lainnya'];
     const quickReasons = ['Pusing', 'Demam', 'Nyeri Lambung', 'Alergi', 'Batuk / Flu'];
 
+    // Collect remembered medications from previous PRN logs and routine schedules
+    final seenKeys = <String>{};
+    final remembered = <({String name, String dosage, String form, String? reason})>[];
+    for (final l in _prnLogs) {
+      final n = l.medicationName.trim();
+      final d = l.dosage.trim();
+      if (n.isEmpty) continue;
+      final key = '${n.toLowerCase()}|${d.toLowerCase()}';
+      if (seenKeys.add(key)) {
+        remembered.add((
+          name: n,
+          dosage: d,
+          form: forms.contains(l.form) ? l.form : 'Tablet',
+          reason: l.reason.trim().isNotEmpty && l.reason.trim() != 'Sesuai kebutuhan'
+              ? l.reason.trim()
+              : null,
+        ));
+      }
+    }
+    for (final s in _schedules) {
+      final n = s.name.trim();
+      final d = s.dosage.trim();
+      if (n.isEmpty) continue;
+      final key = '${n.toLowerCase()}|${d.toLowerCase()}';
+      if (seenKeys.add(key)) {
+        remembered.add((
+          name: n,
+          dosage: d,
+          form: forms.contains(s.form) ? s.form : 'Tablet',
+          reason: null,
+        ));
+      }
+    }
+
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -152,6 +186,30 @@ class _MedicationScreenState extends State<MedicationScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final cs = ctx.cs;
+          final query = nameCtrl.text.trim().toLowerCase();
+          final matchedSuggestions = query.isEmpty
+              ? const <({String name, String dosage, String form, String? reason})>[]
+              : remembered.where((m) {
+                  final combined = '${m.name} ${m.dosage}'.toLowerCase();
+                  final exactMatch = m.name.toLowerCase() == query &&
+                      dosageCtrl.text.trim().toLowerCase() == m.dosage.toLowerCase();
+                  return !exactMatch && combined.contains(query);
+                }).take(5).toList();
+
+          void applyRemembered(
+            ({String name, String dosage, String form, String? reason}) m,
+          ) {
+            setModalState(() {
+              nameCtrl.text = m.name;
+              nameCtrl.selection = TextSelection.collapsed(offset: m.name.length);
+              dosageCtrl.text = m.dosage;
+              form = m.form;
+              if (m.reason != null && reasonCtrl.text.trim().isEmpty) {
+                reasonCtrl.text = m.reason!;
+              }
+            });
+          }
+
           return Padding(
             padding: EdgeInsets.only(
               left: 20,
@@ -176,7 +234,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Catat Obat Insidental (Sesuai Kebutuhan)',
+                    'Catat Obat (Sesuai Kebutuhan)',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -188,15 +246,103 @@ class _MedicationScreenState extends State<MedicationScreen>
                     'Catat obat yang diminum mendadak tanpa membuat jadwal pengingat rutin.',
                     style: TextStyle(fontSize: 12.5, color: cs.textSecondary),
                   ),
-                  const SizedBox(height: 14),
+                  if (remembered.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Obat yang Pernah Dicatat (1x klik)',
+                      style: TextStyle(
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w700,
+                        color: cs.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: remembered.take(6).map((m) {
+                        final label = m.dosage.isNotEmpty
+                            ? '${m.name} ${m.dosage}'
+                            : m.name;
+                        return ActionChip(
+                          avatar: Icon(
+                            Icons.history_rounded,
+                            size: 15,
+                            color: cs.primary,
+                          ),
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () => applyRemembered(m),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
                     textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => setModalState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Nama Obat',
                       hintText: 'Contoh: Parasetamol',
                     ),
                   ),
+                  if (matchedSuggestions.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Material(
+                      color: cs.cardBg,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: cs.primary.withValues(alpha: 0.35),
+                          width: cs.borderWidth,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: matchedSuggestions.map((m) {
+                          return ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            leading: Icon(
+                              Icons.medication_outlined,
+                              size: 18,
+                              color: cs.primary,
+                            ),
+                            title: Text(
+                              '${m.name} ${m.dosage}'.trim(),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: cs.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              m.reason != null
+                                  ? '${m.form} • ${m.reason}'
+                                  : m.form,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: cs.textSecondary,
+                              ),
+                            ),
+                            trailing: Text(
+                              'Pilih',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: cs.primary,
+                              ),
+                            ),
+                            onTap: () => applyRemembered(m),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -212,6 +358,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                       const SizedBox(width: 10),
                       Expanded(
                         child: DropdownButtonFormField<String>(
+                          key: ValueKey('prn_form_$form'),
                           initialValue: form,
                           decoration: const InputDecoration(labelText: 'Bentuk'),
                           items: forms

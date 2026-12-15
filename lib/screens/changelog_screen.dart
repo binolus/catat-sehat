@@ -28,31 +28,48 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
-      version: '1.5.1',
+      version: '1.5.2',
       items: [
         ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Perbaikan OCR Offline di Build Rilis Android',
-          description:
-              'Memperbaiki error OCR_ERROR (NullPointerException) saat membaca foto alat tensi dan lembar lab dengan pembacaan Bitmap + rotasi EXIF langsung serta aturan ProGuard/R8 untuk ML Kit.',
-        ),
-        ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Widget Layar Utama Desain Baru (Aksen Medis Kontras) & Tema Otomatis',
+          title: 'Ingat Obat & Saran Otomatis di Form Catat Obat',
           description:
-              'Tampilan widget diperbarui dengan pita header teal khas Catat Sehat, lencana status klinis Tensi & Gula, dukungan otomatis Mode Terang / Gelap / Ikuti Sistem, serta tombol Minum yang langsung lanjut ke jadwal obat berikutnya di layar depan.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Simpan Langsung Hasil OCR Lembar Lab (Setelah Konfirmasi)',
-          description:
-              'Angka yang terbaca dari foto lembar lab kini bisa langsung diedit, dicentang per metrik, dan disimpan otomatis ke catatan kesehatan.',
+              'Obat yang pernah dicatat kini diingat otomatis dan muncul sebagai pilihan cepat maupun saran saat mengetik untuk diisi dalam 1 klik.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Auto-Tampilkan Kartu Health Connect & Perapian Menu Pengaturan',
+          title: 'Tombol Mode HBPM Lebih Mudah Dijangkau & Bunyi Timer Selesai',
           description:
-              'Menambahkan tombol 1-ketuk untuk menampilkan kartu SpO2/Tidur setelah sinkronisasi Health Connect, panduan singkat menghubungkan smartwatch, serta label kelompok di halaman Pengaturan.',
+              'Tombol Mode HBPM dipindah sejajar di samping Tambah Data Baru di bagian bawah layar Tekanan Darah, dan timer jeda 1 menit kini berbunyi serta bergetar saat selesai.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Perbaikan Ukuran Widget Layar Utama 4x2',
+          description:
+              'Tata letak widget dirapatkan agar muat pas di ukuran 4x2 tanpa terpotong.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Penghapusan Menu OCR & Perapian Catatan Rilis',
+          description:
+              'Menu pembacaan foto OCR dihapus agar ukuran aplikasi kembali ringan, serta seluruh catatan rilis diringkas agar lebih nyaman dibaca.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
+      version: '1.5.1',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Desain Baru Widget Layar Utama & Tema Otomatis',
+          description:
+              'Tampilan widget diperbarui dengan header warna khas, lencana status Tensi & Gula, dukungan Mode Terang/Gelap/Sistem, dan tombol Minum yang langsung lanjut ke jadwal berikutnya.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Auto-Tampilkan Kartu Health Connect & Perapian Pengaturan',
+          description:
+              'Menambahkan pintasan 1-ketuk untuk menampilkan kartu SpO2/Tidur setelah sinkronisasi Health Connect, panduan singkat menghubungkan smartwatch, serta pengelompokan menu Pengaturan.',
         ),
       ],
     ),
@@ -63,31 +80,25 @@ class AppChangelogs {
           type: ChangelogBadgeType.feature,
           title: 'Sinkronisasi Lokal Android Health Connect',
           description:
-              'Tarik data Detak Jantung, SpO2, dan Durasi Tidur dari smartwatch/gelang pintar (Realme Link via Google Fit, Samsung Health, Mi Fitness, Zepp, Fitbit) secara 100% lokal di perangkat tanpa akun dan tanpa server cloud.',
+              'Tarik data Detak Jantung, SpO2, dan Durasi Tidur dari perangkat wearable secara lokal di perangkat tanpa akun dan tanpa cloud.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
           title: 'Widget Layar Utama Android',
           description:
-              'Tampilkan jadwal minum obat berikutnya dengan tombol centang Minum langsung dari layar depan beserta ringkasan tekanan darah dan gula darah terakhir.',
+              'Tampilkan jadwal minum obat berikutnya dengan tombol centang Minum langsung dari layar depan beserta ringkasan tensi dan gula darah terakhir.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Pengingat Cadangan Berkala (.catatsehat)',
+          title: 'Pengingat Cadangan Berkala',
           description:
-              'Atur pengingat cadangan otomatis tiap 7, 14, 30, 60, atau 90 hari beserta catatan waktu cadangan terakhir di menu Pengaturan.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Bantu Baca Angka dari Foto (OCR Offline di Perangkat)',
-          description:
-              'Baca angka layar alat tensi digital maupun lembar hasil lab langsung di perangkat tanpa internet (ML Kit on-device), tetap dengan konfirmasi manual sebelum disimpan.',
+              'Atur pengingat cadangan otomatis tiap 7, 14, 30, 60, atau 90 hari beserta status waktu cadangan terakhir di Pengaturan.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Penyempurnaan Navigasi, Beranda & Form Catat Obat',
+          title: 'Penyempurnaan Navigasi, Beranda & Catat Obat',
           description:
-              'Tombol kembali dari tab Obat/Profil/Pengaturan kembali ke Beranda dulu, teks strip obat selesai di Beranda tidak lagi terpotong elipsis, tombol diubah menjadi Catat Obat dengan pilihan ubah tanggal & jam, serta ekspor CSV dihapus agar lebih ringkas.',
+              'Tombol kembali dari tab lain kembali ke Beranda dulu, teks status obat di Beranda lebih ringkas, dan form Catat Obat mendukung ubah tanggal serta jam.',
         ),
       ],
     ),
@@ -96,21 +107,21 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Navigasi 4 Tab dengan Dasbor Obat Tersendiri',
+          title: 'Dasbor Obat Tersendiri (Navigasi 4 Tab)',
           description:
-              'Pengelolaan minum obat kini memiliki tab Obat tersendiri di navigasi bawah (Beranda, Obat, Profil, Pengaturan) lengkap dengan kartu progres harian, sementara Beranda cukup menampilkan strip pengingat ringkas 1 baris.',
+              'Pengelolaan minum obat kini memiliki tab Obat tersendiri di navigasi bawah, sementara Beranda menampilkan strip pengingat ringkas 1 baris.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
           title: 'Pratinjau Laporan PDF di Dalam Aplikasi',
           description:
-              'Laporan PDF Dokter kini bisa langsung dilihat dan diperbesar di layar HP tanpa harus menyimpan file terlebih dahulu, disertai tombol Simpan PDF bila diperlukan.',
+              'Laporan PDF Dokter bisa langsung dilihat dan diperbesar di layar sebelum memilih simpan.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
-          title: 'Perbaikan Tombol Obat Insidental & Jadwal Rutin',
+          title: 'Perbaikan Tata Letak Tombol di Halaman Obat',
           description:
-              'Memperbaiki label, ikon, dan tinggi tombol di halaman Obat agar tetap 1 baris dan sejajar rapi pada layar HP sempit maupun saat Mode Huruf Besar aktif.',
+              'Merapikan proporsi dan label tombol agar tetap sejajar rapi di berbagai ukuran layar dan huruf.',
         ),
       ],
     ),
@@ -119,45 +130,39 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Catat Obat Insidental & Riwayat Obat Harian Gabungan',
+          title: 'Catat Obat Insidental & Riwayat Harian Gabungan',
           description:
-              'Catat obat yang diminum mendadak tanpa jadwal rutin lengkap dengan dosis, jam minum, dan alasan/keluhan (misal pusing atau demam). Tab Riwayat kini mengelompokkan gabungan obat rutin dan insidental per tanggal.',
+              'Catat obat yang diminum sesuai kebutuhan tanpa jadwal rutin, lengkap dengan riwayat harian gabungan obat rutin dan insidental.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
           title: 'Lewati Notifikasi Obat Bila Sudah Diminum Lebih Awal',
           description:
-              'Jika jadwal obat sudah dicentang sebelum jam pengingat hari itu, notifikasi hari ini otomatis dilewati dan langsung dijadwalkan untuk besok pada jam yang sama.',
+              'Jika obat sudah dicentang sebelum jam pengingat hari itu, notifikasi hari ini otomatis dilewati.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Pengingat Tensi & Mode HBPM (InaSH / AHA / ESC)',
+          title: 'Pengingat Tensi & Mode HBPM',
           description:
-              'Jadwal pengingat cek tekanan darah berkala (2x/hari pagi & malam, 3x/minggu, atau 1x/minggu), dilengkapi checklist sebelum ukur, timer jeda 1 menit, dan hitung rata-rata otomatis 2x pengukuran.',
+              'Pengingat cek tekanan darah berkala lengkap dengan checklist persiapan, timer jeda 1 menit, dan hitung rata-rata otomatis 2x ukur.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Lampiran Foto Lembar Lab & Resep (Lokal)',
+          title: 'Lampiran Foto Lembar Lab & Resep Lokal',
           description:
-              'Simpan foto lembar hasil lab atau resep terkompresi dari kamera maupun galeri ke penyimpanan internal aplikasi tanpa memenuhi galeri utama HP, lengkap dengan filter kategori dan penampil zoom.',
+              'Simpan foto hasil lab atau resep secara lokal di dalam aplikasi lengkap dengan filter kategori dan penampil zoom.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: '4 Metrik Opsional Tambahan (HbA1c, SpO2 & Suhu, Tidur, Lingkar Perut)',
+          title: '4 Metrik Opsional Tambahan & Pengingat Kontrol Dokter',
           description:
-              'Nonaktif secara default dan dapat dinyalakan melalui menu Atur di Beranda, lengkap dengan klasifikasi klinis, grafik tren, serta dukungan penuh cadangan .catatsehat.',
+              'Tambahan metrik HbA1c, SpO2 & Suhu, Durasi Tidur, Lingkar Perut (dapat dinyalakan di menu Atur), serta pengingat jadwal kontrol dokter/lab berkala.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Pengingat Kontrol Dokter & Cek Lab Berkala',
+          title: 'Ringkasan Tren Lokal & Laporan PDF Dokter v2',
           description:
-              'Atur pengingat kontrol dokter atau pemeriksaan lab rutin tiap 1, 3, 6, atau 12 bulan dengan hitung mundur hari dan geser jadwal otomatis saat ditandai selesai.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Ringkasan Tren Otomatis Lokal, Laporan PDF Dokter v2 & Ekspor CSV',
-          description:
-              'Perbandingan tensi pagi vs malam dan kepatuhan obat secara lokal, laporan PDF dokter v2 dengan grafik tren ringkas + obat rutin/insidental + metrik opsional, serta ekspor CSV/Spreadsheet dari tab Profil.',
+              'Ringkasan perbandingan tensi pagi vs malam, kepatuhan obat, dan laporan PDF dokter dengan grafik tren ringkas.',
         ),
       ],
     ),
@@ -166,27 +171,15 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
-          title: 'Perbaikan Refresh Rate 90Hz / 120Hz & Penerapan Saat Aplikasi Dibuka',
+          title: 'Perbaikan Refresh Rate Layar & Multi-Profil Keluarga',
           description:
-              'Memperbaiki sambungan pengaturan layar ke sistem Android dan menerapkan ulang pilihan refresh rate otomatis setiap kali aplikasi dibuka.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Perbaikan Cadangan & Pemulihan Multi-Profil Keluarga',
-          description:
-              'Memisahkan urutan kartu per anggota keluarga serta menjaga data tiap profil tetap terpisah saat memulihkan cadangan satu profil maupun seluruh profil keluarga.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Pengingat Obat Lintas Profil & Pembersihan APK Lama',
-          description:
-              'Jadwal minum obat semua anggota keluarga tetap aktif meski berpindah profil (tanpa menghapus notifikasi stok/pembaruan), dan pembersihan otomatis sisa file APK pembaruan kini menyasar folder unduhan aplikasi yang tepat.',
+              'Pilihan refresh rate otomatis diterapkan saat aplikasi dibuka, urutan kartu dipisah per anggota keluarga, dan pengingat obat tetap aktif lintas profil.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Optimasi Kecepatan Buka Aplikasi, Beranda & Enkripsi Cadangan',
+          title: 'Peningkatan Kecepatan & Stabilitas',
           description:
-              'Memuat data terbaru Beranda lebih ringan, menambah indeks database SQLite, mencegah cek pembaruan ganda (notifikasi cukup 1x per versi baru), serta memproses enkripsi cadangan di latar belakang agar layar tetap mulus.',
+              'Pembukaan Beranda lebih ringan, pembersihan berkas pembaruan lebih rapi, dan proses cadangan berjalan lebih mulus.',
         ),
       ],
     ),
@@ -195,15 +188,15 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
-          title: 'Refresh Rate Layar 90Hz / 120Hz di ColorOS / Realme UI',
+          title: 'Perbaikan Penerapan Refresh Rate 90Hz / 120Hz',
           description:
-              'Perbaikan agar pilihan refresh rate 90Hz dan 120Hz benar-benar diterapkan di HP dengan ColorOS / Realme UI (misal Realme GT7). Kini menggunakan mode tampilan yang didukung sistem secara langsung, sehingga refresh rate tidak lagi tertahan di 60Hz.',
+              'Memperbaiki penerapan pilihan refresh rate tinggi agar lebih konsisten pada berbagai perangkat yang mendukung layar 90Hz atau 120Hz.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Akses Kelola Profil Keluarga dari Tab Profil',
+          title: 'Akses Cepat Kelola Profil Keluarga',
           description:
-              'Tombol "Kelola Profil Keluarga" kini tersedia langsung di tab Profil, sehingga lebih mudah menambah, mengubah, atau berpindah profil anggota keluarga.',
+              'Tombol Kelola Profil Keluarga kini tersedia langsung di tab Profil.',
         ),
       ],
     ),
@@ -212,33 +205,15 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Multi-Profil Keluarga',
+          title: 'Multi-Profil Keluarga & Cadangan Fleksibel',
           description:
-              'Tambah, ubah, dan berpindah antar profil anggota keluarga. Tiap profil punya catatan kesehatan, jadwal obat, dan standar lab sendiri. Berpindah atau menghapus profil tidak pernah menghapus catatan kesehatan profil lain.',
+              'Kelola beberapa profil anggota keluarga secara terpisah, lengkap dengan pilihan cadangan satu profil atau seluruh keluarga.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Cadangan per Profil atau Semua Profil',
+          title: 'Pengaturan Refresh Rate & Notifikasi Pembaruan',
           description:
-              'Saat ekspor .catatsehat, pilih apakah hanya mencadangkan profil yang sedang aktif atau seluruh data seluruh anggota keluarga sekaligus.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Refresh Rate Layar 90Hz / 120Hz',
-          description:
-              'Pengaturan baru untuk memilih refresh rate layar sesuai dukungan perangkat: 60Hz, 90Hz, atau 120Hz.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Notifikasi Pembaruan Otomatis',
-          description:
-              'Sakelar di Pengaturan untuk memberi tahu lewat notifikasi saat ada versi baru Catat Sehat di GitHub, tanpa perlu membuka aplikasi.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.improvement,
-          title: 'Pembersihan File APK Pembaruan',
-          description:
-              'File APK pembaruan yang sudah terpasang otomatis dibersihkan dari penyimpanan, tidak menumpuk di memori perangkat.',
+              'Tambahan pilihan refresh rate layar (60Hz/90Hz/120Hz), notifikasi pembaruan otomatis, serta pembersihan berkas pembaruan lama.',
         ),
       ],
     ),
@@ -247,9 +222,9 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Rata-rata Otomatis Titik Grafik Tren (Minggu, Bulan & 1 Tahun)',
+          title: 'Rata-rata Otomatis Titik Grafik Tren',
           description:
-              'Di semua 7 metrik kesehatan, beberapa catatan pada tanggal yang sama di grafik Minggu dan Bulan kini digabung menjadi 1 titik rata-rata harian (tidak lagi memunculkan tanggal ganda). Di grafik 1 Tahun, catatan pada bulan yang sama digabung menjadi 1 titik rata-rata bulanan. Grafik Hari dan daftar Riwayat Pencatatan tetap menampilkan tiap catatan lengkap dengan jam aslinya.',
+              'Catatan pada hari yang sama di grafik Minggu/Bulan digabung menjadi rata-rata harian, dan pada grafik 1 Tahun menjadi rata-rata bulanan.',
         ),
       ],
     ),
@@ -258,33 +233,15 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
-          title: 'Perbaikan Notifikasi Pengingat Obat (Zona Waktu, Receiver & Doze)',
+          title: 'Perbaikan Keandalan Notifikasi Pengingat Obat',
           description:
-              'Mendaftarkan receiver jadwal & pemulihan setelah restart HP di AndroidManifest, memakai zona waktu lokal perangkat (WIB/WITA/WIT) alih-alih UTC, serta mengganti penjadwalan ke mode alarm tepat waktu agar tahan Doze.',
+              'Menyesuaikan penjadwalan notifikasi dengan zona waktu lokal perangkat dan menjaga pengingat tetap aktif setelah perangkat dinyalakan ulang.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Pengaturan Notifikasi & Pengingat',
+          title: 'Pengaturan Notifikasi, Edit Jam Minum & PDF Rentang Kustom',
           description:
-              'Sakelar nyala/mati pengingat minum obat dan peringatan stok, cek status izin notifikasi, alarm tepat waktu, dan penghemat baterai, tombol Tes Notifikasi, serta pintasan ke pengaturan nada sistem.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Edit Jam Minum di Riwayat Obat',
-          description:
-              'Ketuk catatan obat yang sudah diminum di tab Hari Ini atau Riwayat untuk mengubah jam aktual minum obat (untuk kasus obat sudah diminum tapi terlambat menekan tombol Minum).',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Ekspor PDF Rentang Tanggal Kustom',
-          description:
-              'Pilihan Pilih Rentang Tanggal dengan pemilih Dari Tanggal dan Sampai Tanggal terpisah di samping 30 hari, 90 hari, dan seluruh riwayat. Semua catatan pada rentang pilihan dicetak penuh.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.improvement,
-          title: 'Navigasi 3 Tab (Beranda, Profil, Pengaturan)',
-          description:
-              'Menu Tampilan & Aksesibilitas, Notifikasi, Kunci Aplikasi, Cadangan .catatsehat, Cek Pembaruan, dan Catatan Rilis dipindah ke tab Pengaturan. Kartu Ekspor PDF Dokter tetap di tab Profil tepat di bawah ringkasan statistik.',
+              'Kontrol status izin notifikasi, ubah jam aktual minum obat di riwayat, pilih rentang tanggal sendiri untuk PDF, serta navigasi 3 tab.',
         ),
       ],
     ),
@@ -293,9 +250,9 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.improvement,
-          title: 'Unduhan Pembaruan Lebih Ringan (Split APK)',
+          title: 'Unduhan Pembaruan Lebih Ringan',
           description:
-              'Rilis menyediakan APK khusus arm64-v8a (~25 MB) dan cadangan universal. Aplikasi otomatis memilih paket yang cocok dengan CPU HP sehingga unduhan update jauh lebih hemat kuota.',
+              'Aplikasi otomatis memilih paket pembaruan yang paling sesuai dengan perangkat sehingga lebih hemat kuota.',
         ),
       ],
     ),
@@ -304,15 +261,9 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.fix,
-          title: 'Posisi Isi Kartu Pengingat Minum Obat di Beranda',
+          title: 'Perapian Kartu Pengingat Minum Obat di Beranda',
           description:
-              'Ikon, teks, dan tombol saat belum ada jadwal obat kini rata tengah secara konsisten di semua ukuran layar HP.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.improvement,
-          title: 'Label Kartu & Tombol Pengingat Minum Obat',
-          description:
-              'Mengganti judul "Tindak Lanjut Kesehatan" di Beranda menjadi "Pengingat Minum Obat" dan melengkapi teks tombol menjadi "Buat Pengingat Minum Obat".',
+              'Menyelaraskan tata letak dan label kartu pengingat obat agar konsisten di semua ukuran layar.',
         ),
       ],
     ),
@@ -321,15 +272,9 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Setup Profil Awal (First-Time Onboarding)',
+          title: 'Setup Profil Awal',
           description:
-              'Saat instalasi baru, isi foto profil (opsional), nama panggilan, dan jenis kelamin dalam satu layar. Dilengkapi tombol Lewati dan Pulihkan Backup (.catatsehat). Pengguna lama saat update otomatis melewati layar ini.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.improvement,
-          title: 'Format Catatan Rilis Lebih Ringkas',
-          description:
-              'Menghapus judul slogan pada daftar catatan rilis agar langsung menampilkan nomor versi dan poin perubahan.',
+              'Layar pengisian profil singkat dan opsi pemulihan cadangan saat aplikasi pertama kali dipasang.',
         ),
       ],
     ),
@@ -337,28 +282,10 @@ class AppChangelogs {
       version: '1.1.3',
       items: [
         ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Unduhan Pembaruan Tahan Latar Belakang',
-          description:
-              'Unduhan APK memakai layanan DownloadManager bawaan Android sehingga tetap berjalan tanpa error meski keluar sebentar ke beranda HP.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.improvement,
-          title: 'Tampilan Catatan Pembaruan di Dialog Update',
-          description:
-              'Daftar perubahan pada dialog update diformat rapi dengan judul dan poin-poin tanpa simbol Markdown mentah.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Tombol Hapus di Detail Riwayat Diperbaiki',
-          description:
-              'Proporsi, tinggi, dan ruang teks tombol Hapus serta Edit Catatan sejajar dan tidak terjepit meski Mode Huruf Besar aktif.',
-        ),
-        ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Halaman Catatan Rilis (Changelog) Offline',
+          title: 'Halaman Catatan Rilis & Perbaikan Unduhan Pembaruan',
           description:
-              'Lihat riwayat fitur dan perbaikan setiap versi aplikasi kapan saja langsung dari tab Profil.',
+              'Menambahkan halaman catatan rilis offline, pemformatan catatan pembaruan yang rapi, dan unduhan pembaruan yang tetap berjalan di latar belakang.',
         ),
       ],
     ),
@@ -367,39 +294,9 @@ class AppChangelogs {
       items: [
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
-          title: 'Detail Riwayat & Edit Catatan (Semua 7 Metrik)',
+          title: 'Edit Riwayat, Mode Gelap, Stok Obat & Mode Gabung Cadangan',
           description:
-              'Ketuk kartu riwayat mana saja untuk melihat tanggal, jam, seluruh nilai parameter, status beserta rentang acuan, dan langsung Edit jika ada salah ketik tanpa perlu hapus ulang.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Mode Gelap, Huruf Besar & Kontras Tinggi',
-          description:
-              'Atur tema Terang/Gelap/Ikuti Sistem serta tombol cepat huruf besar dan kontras tinggi di Profil.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Catatan Konteks Cepat & Pencarian Riwayat',
-          description:
-              'Tambahkan tag konteks sekali ketuk (seperti puasa, habis olahraga, kurang tidur) serta cari dan filter riwayat berdasarkan status.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Peringatan Stok Obat Otomatis',
-          description:
-              'Sisa stok tablet/kapsul otomatis berkurang saat obat ditandai diminum, dilengkapi tombol isi ulang cepat dan notifikasi saat stok menipis.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.fix,
-          title: 'Perbaikan & Desain Ulang PDF Dokter',
-          description:
-              'Menggunakan font Unicode agar bebas simbol kotak silang, footer lebih bersih, serta kolom Alasan / Rentang Nilai dengan badge status berwarna.',
-        ),
-        ChangelogEntry(
-          type: ChangelogBadgeType.feature,
-          title: 'Pulihkan Backup Mode Gabung (Merge)',
-          description:
-              'Gabungkan isi file cadangan .catatsehat dengan catatan lama di HP secara aman (otomatis melewati data duplikat) atau pilih Timpa Semua Data.',
+              'Ketuk riwayat untuk melihat detail dan mengedit data, dukungan Mode Gelap/Huruf Besar/Kontras Tinggi, peringatan stok obat, perbaikan tampilan PDF Dokter, serta pemulihan cadangan Mode Gabung.',
         ),
       ],
     ),
@@ -410,13 +307,13 @@ class AppChangelogs {
           type: ChangelogBadgeType.feature,
           title: '7 Metrik Kesehatan & Standar Rujukan Fleksibel',
           description:
-              'Pantau IMT, Tekanan Darah + Detak Jantung, Gula Darah, Kolesterol & Profil Lipid, Asam Urat, SGOT & SGPT, serta Ureum & Kreatinin lengkap dengan pilihan standar Kemenkes RI, WHO, PERKENI, dan lab.',
+              'Pantau IMT, Tekanan Darah + Detak Jantung, Gula Darah, Kolesterol, Asam Urat, Fungsi Hati, dan Fungsi Ginjal lengkap dengan pilihan standar rujukan.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,
           title: 'Pengingat Minum Obat & Beranda Fleksibel',
           description:
-              'Atur jadwal pengingat obat harian serta tampilkan/urutkan kartu metrik kesehatan sesuai kebutuhan.',
+              'Atur jadwal pengingat obat harian serta tampilkan atau urutkan kartu metrik kesehatan sesuai kebutuhan.',
         ),
         ChangelogEntry(
           type: ChangelogBadgeType.feature,

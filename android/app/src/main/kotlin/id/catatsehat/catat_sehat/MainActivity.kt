@@ -7,6 +7,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.media.AudioManager
+import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,16 +30,13 @@ class MainActivity : FlutterFragmentActivity() {
     private val systemChannelName = "id.catatsehat/system"
     private val healthConnectChannelName = "id.catatsehat/health_connect"
     private val widgetChannelName = "id.catatsehat/widget"
-    private val ocrChannelName = "id.catatsehat/ocr"
 
     private lateinit var healthConnectBridge: HealthConnectBridge
-    private lateinit var ocrBridge: OcrBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         healthConnectBridge = HealthConnectBridge(this)
         healthConnectBridge.registerLauncher()
-        ocrBridge = OcrBridge(this)
     }
 
     override fun onDestroy() {
@@ -83,6 +83,10 @@ class MainActivity : FlutterFragmentActivity() {
                         handleRequestIgnoreBatteryOptimizations(result)
                     }
                     "renderPdfPages" -> handleRenderPdfPages(call.arguments, result)
+                    "playTimerDoneSound" -> {
+                        handlePlayTimerDoneSound()
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -112,10 +116,24 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ocrChannelName)
-            .setMethodCallHandler { call, result ->
-                ocrBridge.onMethodCall(call, result)
+    }
+
+    private fun handlePlayTimerDoneSound() {
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            if (uri != null) {
+                val ringtone = RingtoneManager.getRingtone(applicationContext, uri)
+                if (ringtone != null) {
+                    ringtone.play()
+                    return
+                }
             }
+        } catch (_: Exception) {}
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90)
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 500)
+        } catch (_: Exception) {}
     }
 
     private fun handleRequestIgnoreBatteryOptimizations(result: MethodChannel.Result) {
