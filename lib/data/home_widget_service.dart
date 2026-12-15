@@ -93,8 +93,10 @@ class HomeWidgetService {
   }) async {
     if (!Platform.isAndroid) return;
     try {
-      final todayKey = formatDateKey(DateTime.now());
-      final activeSchedules = schedules.where((s) => s.active).toList();
+      final today = DateTime.now();
+      final todayKey = formatDateKey(today);
+      final activeSchedules =
+          schedules.where((s) => s.isActiveOnDate(today)).toList();
       final slots = <(MedicationSchedule, String)>[];
       for (final s in activeSchedules) {
         for (final t in s.times) {

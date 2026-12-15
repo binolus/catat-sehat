@@ -28,6 +28,29 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.5.3',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Jadwal Obat Durasi Terbatas (Misal Antibiotik)',
+          description:
+              'Jadwal obat kini bisa diatur mulai tanggal tertentu selama jumlah hari yang diinginkan (misal 3, 5, 7, atau 14 hari), lengkap dengan penanda progres hari dan berhenti otomatis setelah selesai.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Kolom Nama Obat & Jumlah Minum Lebih Jelas',
+          description:
+              'Memperjelas kolom Nama & Kekuatan Obat serta Jumlah Minum + Bentuk/Satuan di form Catat Obat dan Jadwal Obat agar tidak membingungkan.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.improvement,
+          title: 'Form Catat Obat Lebih Bersih',
+          description:
+              'Saran obat yang pernah dicatat kini hanya muncul saat mengetik nama obat sehingga tampilan form tetap rapi.',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.5.2',
       items: [
         ChangelogEntry(

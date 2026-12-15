@@ -83,7 +83,7 @@ class DatabaseHelper {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 16,
+        version: 17,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
@@ -234,6 +234,25 @@ class DatabaseHelper {
     }
     if (oldVersion < 16) {
       await _upgradeToV16(db);
+    }
+    if (oldVersion < 17) {
+      await _upgradeToV17(db);
+    }
+  }
+
+  Future<void> _upgradeToV17(Database db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(medication_schedules)');
+    if (cols.isEmpty) return;
+    final colNames = cols.map((c) => c['name'] as String?).toSet();
+    if (!colNames.contains('start_date')) {
+      await db.execute(
+        'ALTER TABLE medication_schedules ADD COLUMN start_date TEXT',
+      );
+    }
+    if (!colNames.contains('duration_days')) {
+      await db.execute(
+        'ALTER TABLE medication_schedules ADD COLUMN duration_days INTEGER',
+      );
     }
   }
 
@@ -754,6 +773,8 @@ class DatabaseHelper {
         stock_count INTEGER,
         dose_per_intake INTEGER NOT NULL DEFAULT 1,
         low_stock_threshold INTEGER NOT NULL DEFAULT 5,
+        start_date TEXT,
+        duration_days INTEGER,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -2604,6 +2625,8 @@ class DatabaseHelper {
         'stock_count',
         'dose_per_intake',
         'low_stock_threshold',
+        'start_date',
+        'duration_days',
         'created_at',
       ];
 

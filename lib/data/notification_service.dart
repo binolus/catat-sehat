@@ -327,7 +327,7 @@ class NotificationService {
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
     for (final s in targetSchedules) {
-      if (!s.active || s.id == null) continue;
+      if (!s.active || s.id == null || s.isExpiredOn(now)) continue;
       final ownerName = s.profileId != null ? profileNames[s.profileId] : null;
       final title = (showProfilePrefix && ownerName != null && ownerName.isNotEmpty)
           ? 'Waktunya Minum Obat ($ownerName): ${s.name}'
@@ -339,13 +339,33 @@ class NotificationService {
         final minute = int.tryParse(parts[1]) ?? 0;
 
         final alreadyTakenToday = takenTodayKeys.contains('${s.id}|${s.times[i]}');
-        final target = computeNextScheduleDate(
+        var target = computeNextScheduleDate(
           now,
           hour,
           minute,
           skipToday: alreadyTakenToday,
         );
+        if (s.startDate != null) {
+          final startDay = tz.TZDateTime(
+            now.location,
+            s.startDate!.year,
+            s.startDate!.month,
+            s.startDate!.day,
+            hour,
+            minute,
+          );
+          if (target.isBefore(startDay)) {
+            target = startDay;
+          }
+        }
+        if (s.endDate != null) {
+          final targetDay = DateTime(target.year, target.month, target.day);
+          if (targetDay.isAfter(s.endDate!)) {
+            continue;
+          }
+        }
         final notifId = s.id! * 100 + i;
+        final repeatComponent = s.isLimitedDuration ? null : DateTimeComponents.time;
 
         try {
           await _plugin.zonedSchedule(
@@ -355,7 +375,7 @@ class NotificationService {
             scheduledDate: target,
             notificationDetails: details,
             androidScheduleMode: scheduleMode,
-            matchDateTimeComponents: DateTimeComponents.time,
+            matchDateTimeComponents: repeatComponent,
           );
         } on PlatformException {
           if (scheduleMode != AndroidScheduleMode.inexactAllowWhileIdle) {
@@ -367,7 +387,7 @@ class NotificationService {
               scheduledDate: target,
               notificationDetails: details,
               androidScheduleMode: scheduleMode,
-              matchDateTimeComponents: DateTimeComponents.time,
+              matchDateTimeComponents: repeatComponent,
             );
           }
         }

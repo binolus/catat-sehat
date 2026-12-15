@@ -131,6 +131,15 @@ class _MedicationScreenState extends State<MedicationScreen>
     _load();
   }
 
+  static String _formatIntakeQuantity(String raw, String form) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '1 ${form.toLowerCase()}';
+    if (RegExp(r'^\d+(?:[.,]\d+)?$').hasMatch(trimmed)) {
+      return '$trimmed ${form.toLowerCase()}';
+    }
+    return trimmed;
+  }
+
   Future<void> _openPrnForm() async {
     final nameCtrl = TextEditingController();
     final dosageCtrl = TextEditingController();
@@ -246,47 +255,14 @@ class _MedicationScreenState extends State<MedicationScreen>
                     'Catat obat yang diminum mendadak tanpa membuat jadwal pengingat rutin.',
                     style: TextStyle(fontSize: 12.5, color: cs.textSecondary),
                   ),
-                  if (remembered.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      'Obat yang Pernah Dicatat (1x klik)',
-                      style: TextStyle(
-                        fontSize: 11.8,
-                        fontWeight: FontWeight.w700,
-                        color: cs.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: remembered.take(6).map((m) {
-                        final label = m.dosage.isNotEmpty
-                            ? '${m.name} ${m.dosage}'
-                            : m.name;
-                        return ActionChip(
-                          avatar: Icon(
-                            Icons.history_rounded,
-                            size: 15,
-                            color: cs.primary,
-                          ),
-                          label: Text(
-                            label,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onPressed: () => applyRemembered(m),
-                        );
-                      }).toList(),
-                    ),
-                  ],
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
                     textCapitalization: TextCapitalization.words,
                     onChanged: (_) => setModalState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Nama Obat',
-                      hintText: 'Contoh: Parasetamol',
+                      labelText: 'Nama & Kekuatan Obat',
+                      hintText: 'Contoh: Kaditic 50 mg, Parasetamol 500 mg',
                     ),
                   ),
                   if (matchedSuggestions.isNotEmpty) ...[
@@ -350,8 +326,8 @@ class _MedicationScreenState extends State<MedicationScreen>
                         child: TextField(
                           controller: dosageCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'Dosis',
-                            hintText: 'Contoh: 500 mg',
+                            labelText: 'Jumlah Minum',
+                            hintText: 'Contoh: 1, 0.5, 5 ml',
                           ),
                         ),
                       ),
@@ -360,7 +336,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                         child: DropdownButtonFormField<String>(
                           key: ValueKey('prn_form_$form'),
                           initialValue: form,
-                          decoration: const InputDecoration(labelText: 'Bentuk'),
+                          decoration: const InputDecoration(labelText: 'Bentuk / Satuan'),
                           items: forms
                               .map((f) => DropdownMenuItem(value: f, child: Text(f)))
                               .toList(),
@@ -522,9 +498,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                       await DatabaseHelper.instance.insertPrnMedicationLog(
                         PrnMedicationLog(
                           medicationName: medName,
-                          dosage: dosageCtrl.text.trim().isEmpty
-                              ? '1 dosis'
-                              : dosageCtrl.text.trim(),
+                          dosage: _formatIntakeQuantity(dosageCtrl.text, form),
                           form: form,
                           reason: reasonCtrl.text.trim().isEmpty
                               ? 'Sesuai kebutuhan'
@@ -831,6 +805,11 @@ class _MedicationScreenState extends State<MedicationScreen>
     String formType = editing?.form ?? 'Tablet';
     String rule = editing?.rule ?? 'Sesudah Makan';
     bool trackStock = editing?.tracksStock ?? false;
+    bool isLimitedDuration = editing?.isLimitedDuration ?? false;
+    DateTime startDate = editing?.startDate ?? DateTime.now();
+    final durationCtrl = TextEditingController(
+      text: '${editing?.durationDays ?? 5}',
+    );
     final times = List<String>.from(editing?.times ?? ['07:00', '19:00']);
 
     const formOptions = ['Tablet', 'Kapsul', 'Sirup', 'Tetes', 'Lainnya'];
@@ -886,8 +865,8 @@ class _MedicationScreenState extends State<MedicationScreen>
                     TextFormField(
                       controller: nameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Nama Obat',
-                        hintText: 'Mis. Amlodipine 5 mg',
+                        labelText: 'Nama & Kekuatan Obat',
+                        hintText: 'Contoh: Kaditic 50 mg, Amoxicillin 500 mg',
                       ),
                       validator: (v) =>
                           (v ?? '').trim().isEmpty ? 'Wajib diisi' : null,
@@ -899,8 +878,8 @@ class _MedicationScreenState extends State<MedicationScreen>
                           child: TextFormField(
                             controller: dosageCtrl,
                             decoration: const InputDecoration(
-                              labelText: 'Dosis',
-                              hintText: '1 tablet',
+                              labelText: 'Jumlah Minum',
+                              hintText: 'Contoh: 1, 0.5, 5 ml',
                             ),
                             validator: (v) =>
                                 (v ?? '').trim().isEmpty ? 'Wajib diisi' : null,
@@ -910,7 +889,7 @@ class _MedicationScreenState extends State<MedicationScreen>
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: formType,
-                            decoration: const InputDecoration(labelText: 'Bentuk'),
+                            decoration: const InputDecoration(labelText: 'Bentuk / Satuan'),
                             items: formOptions
                                 .map((e) =>
                                     DropdownMenuItem(value: e, child: Text(e)))
@@ -1077,6 +1056,149 @@ class _MedicationScreenState extends State<MedicationScreen>
                       ),
                     ),
                     const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: pcs.cardBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: pcs.border,
+                          width: pcs.borderWidth,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Durasi Jadwal Obat',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: pcs.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              ChoiceChip(
+                                label: const Text('Rutin Terus-Menerus'),
+                                selected: !isLimitedDuration,
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    setModalState(() => isLimitedDuration = false);
+                                  }
+                                },
+                              ),
+                              ChoiceChip(
+                                label: const Text('Durasi Terbatas'),
+                                selected: isLimitedDuration,
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    setModalState(() => isLimitedDuration = true);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                          if (isLimitedDuration) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Mulai: ${DateFormat('dd MMM yyyy').format(startDate)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: pcs.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () async {
+                                    final now = DateTime.now();
+                                    final picked = await showDatePicker(
+                                      context: ctx,
+                                      initialDate: startDate,
+                                      firstDate: DateTime(now.year - 1),
+                                      lastDate: DateTime(now.year + 2),
+                                    );
+                                    if (picked != null) {
+                                      setModalState(() => startDate = picked);
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.calendar_today_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Ubah Tanggal'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: const [3, 5, 7, 10, 14].map((d) {
+                                final sel =
+                                    (int.tryParse(durationCtrl.text.trim()) ?? 0) == d;
+                                return ChoiceChip(
+                                  label: Text('$d hari'),
+                                  selected: sel,
+                                  onSelected: (_) => setModalState(() {
+                                    durationCtrl.text = '$d';
+                                  }),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: durationCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setModalState(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'Lama Minum (hari)',
+                                hintText: 'Contoh: 5',
+                                suffixText: 'hari',
+                              ),
+                              validator: (v) {
+                                if (!isLimitedDuration) return null;
+                                final n = int.tryParse((v ?? '').trim());
+                                if (n == null || n < 1 || n > 365) {
+                                  return 'Isi 1 sampai 365 hari';
+                                }
+                                return null;
+                              },
+                            ),
+                            Builder(
+                              builder: (_) {
+                                final d = int.tryParse(durationCtrl.text.trim());
+                                if (d == null || d < 1) return const SizedBox.shrink();
+                                final end = DateTime(
+                                  startDate.year,
+                                  startDate.month,
+                                  startDate.day,
+                                ).add(Duration(days: d - 1));
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    'Aktif ${DateFormat('dd MMM').format(startDate)} - ${DateFormat('dd MMM yyyy').format(end)} ($d hari)',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: pcs.primary,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: notesCtrl,
                       decoration: const InputDecoration(
@@ -1089,10 +1211,13 @@ class _MedicationScreenState extends State<MedicationScreen>
                       onPressed: () async {
                         if (!formKey.currentState!.validate()) return;
                         if (times.isEmpty) return;
+                        final parsedDuration = isLimitedDuration
+                            ? (int.tryParse(durationCtrl.text.trim()) ?? 5)
+                            : null;
                         final schedule = MedicationSchedule(
                           id: editing?.id,
                           name: nameCtrl.text.trim(),
-                          dosage: dosageCtrl.text.trim(),
+                          dosage: _formatIntakeQuantity(dosageCtrl.text, formType),
                           form: formType,
                           rule: rule,
                           times: times,
@@ -1109,6 +1234,10 @@ class _MedicationScreenState extends State<MedicationScreen>
                           lowStockThreshold: trackStock
                               ? (int.tryParse(thresholdCtrl.text.trim()) ?? 5)
                               : 5,
+                          startDate: isLimitedDuration
+                              ? DateTime(startDate.year, startDate.month, startDate.day)
+                              : null,
+                          durationDays: parsedDuration,
                           createdAt: editing?.createdAt ?? DateTime.now(),
                         );
                         if (editing == null) {
@@ -1262,11 +1391,12 @@ class _MedicationScreenState extends State<MedicationScreen>
     final cs = context.cs;
     final greenFg = cs.statusFg(AppColors.normalGreen);
     final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
+    final now = DateTime.now();
     final lowStockMeds =
-        _schedules.where((s) => s.active && s.isLowStock).toList();
+        _schedules.where((s) => s.isActiveOnDate(now) && s.isLowStock).toList();
 
     final todayItems = <(MedicationSchedule, String)>[];
-    for (final s in _schedules.where((e) => e.active)) {
+    for (final s in _schedules.where((e) => e.isActiveOnDate(now))) {
       for (final t in s.times) {
         todayItems.add((s, t));
       }
@@ -1444,6 +1574,27 @@ class _MedicationScreenState extends State<MedicationScreen>
                                             color: cs.textSecondary,
                                           ),
                                         ),
+                                        if (s.dayProgressLabel(now) != null) ...[
+                                          const SizedBox(height: 5),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: cs.primary.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              s.dayProgressLabel(now)!,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: cs.primary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                         if (takenLog != null) ...[
                                           const SizedBox(height: 5),
                                           InkWell(
@@ -1557,6 +1708,31 @@ class _MedicationScreenState extends State<MedicationScreen>
                                       color: cs.textSecondary,
                                     ),
                                   ),
+                                  if (s.dayProgressLabel(now) != null) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: s.isExpiredOn(now)
+                                            ? greenBg
+                                            : cs.primary.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        s.dayProgressLabel(now)!,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: s.isExpiredOn(now)
+                                              ? greenFg
+                                              : cs.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   if (s.tracksStock) ...[
                                     const SizedBox(height: 8),
                                     Row(

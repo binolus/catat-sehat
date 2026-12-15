@@ -793,6 +793,8 @@ class MedicationSchedule {
   final int? stockCount; // Sisa stok (opsional)
   final int dosePerIntake; // Jumlah yang berkurang tiap kali minum (default 1)
   final int lowStockThreshold; // Ingatkan jika stok <= ambang (default 5)
+  final DateTime? startDate; // Tanggal mulai jadwal (opsional, untuk durasi terbatas)
+  final int? durationDays; // Lama hari (null = rutin terus-menerus, misal 5 = 5 hari)
   final DateTime createdAt;
 
   const MedicationSchedule({
@@ -808,12 +810,60 @@ class MedicationSchedule {
     this.stockCount,
     this.dosePerIntake = 1,
     this.lowStockThreshold = 5,
+    this.startDate,
+    this.durationDays,
     required this.createdAt,
   });
 
   bool get tracksStock => stockCount != null;
   bool get isOutOfStock => stockCount != null && stockCount! <= 0;
   bool get isLowStock => stockCount != null && stockCount! <= lowStockThreshold;
+  bool get isLimitedDuration => durationDays != null && durationDays! > 0;
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  DateTime get effectiveStartDate => _dateOnly(startDate ?? createdAt);
+
+  /// Inclusive last day of a limited-duration schedule, or null if ongoing.
+  DateTime? get endDate => isLimitedDuration
+      ? effectiveStartDate.add(Duration(days: durationDays! - 1))
+      : null;
+
+  bool isExpiredOn(DateTime date) {
+    final end = endDate;
+    if (end == null) return false;
+    return _dateOnly(date).isAfter(end);
+  }
+
+  bool isActiveOnDate(DateTime date) {
+    if (!active) return false;
+    final day = _dateOnly(date);
+    if (startDate != null && day.isBefore(_dateOnly(startDate!))) {
+      return false;
+    }
+    final end = endDate;
+    if (end != null && day.isAfter(end)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Returns a concise progress label like "Hari 2/5", "Mulai 18/12", or
+  /// "Selesai (5/5 hr)" for limited-duration courses, or null for ongoing schedules.
+  String? dayProgressLabel(DateTime date) {
+    if (!isLimitedDuration) return null;
+    final day = _dateOnly(date);
+    final start = effectiveStartDate;
+    final end = endDate!;
+    if (day.isBefore(start)) {
+      return 'Mulai ${start.day}/${start.month}';
+    }
+    if (day.isAfter(end)) {
+      return 'Selesai ($durationDays/$durationDays hr)';
+    }
+    final currentDay = day.difference(start).inDays + 1;
+    return 'Hari $currentDay/$durationDays';
+  }
 
   MedicationSchedule copyWith({
     int? id,
@@ -829,10 +879,15 @@ class MedicationSchedule {
     bool clearStock = false,
     int? dosePerIntake,
     int? lowStockThreshold,
+    DateTime? startDate,
+    bool clearStartDate = false,
+    int? durationDays,
+    bool clearDurationDays = false,
     DateTime? createdAt,
   }) =>
       MedicationSchedule(
         id: id ?? this.id,
+        profileId: profileId,
         name: name ?? this.name,
         dosage: dosage ?? this.dosage,
         form: form ?? this.form,
@@ -843,8 +898,28 @@ class MedicationSchedule {
         stockCount: clearStock ? null : (stockCount ?? this.stockCount),
         dosePerIntake: dosePerIntake ?? this.dosePerIntake,
         lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
+        startDate: clearStartDate ? null : (startDate ?? this.startDate),
+        durationDays: clearDurationDays ? null : (durationDays ?? this.durationDays),
         createdAt: createdAt ?? this.createdAt,
       );
+
+  static String _formatIsoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime? _parseIsoDate(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is int) return DateTime.fromMillisecondsSinceEpoch(raw);
+    final s = raw.toString().trim();
+    if (s.isEmpty) return null;
+    final parts = s.split('-');
+    if (parts.length == 3) {
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y != null && m != null && d != null) return DateTime(y, m, d);
+    }
+    return DateTime.tryParse(s);
+  }
 
   Map<String, dynamic> toMap() => {
         if (id != null) 'id': id,
@@ -858,6 +933,8 @@ class MedicationSchedule {
         'stock_count': stockCount,
         'dose_per_intake': dosePerIntake,
         'low_stock_threshold': lowStockThreshold,
+        'start_date': startDate != null ? _formatIsoDate(startDate!) : null,
+        'duration_days': durationDays,
         'created_at': createdAt.millisecondsSinceEpoch,
       };
 
@@ -879,6 +956,8 @@ class MedicationSchedule {
       stockCount: (map['stock_count'] as num?)?.toInt(),
       dosePerIntake: (map['dose_per_intake'] as num?)?.toInt() ?? 1,
       lowStockThreshold: (map['low_stock_threshold'] as num?)?.toInt() ?? 5,
+      startDate: _parseIsoDate(map['start_date']),
+      durationDays: (map['duration_days'] as num?)?.toInt(),
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     );
   }

@@ -635,8 +635,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     final cs = context.cs;
     final greenFg = cs.statusFg(AppColors.normalGreen);
     final greenBg = cs.statusBg(greenFg, AppColors.normalGreenBg);
-    final todayKey = formatDateKey(DateTime.now());
-    final activeSchedules = _medSchedules.where((s) => s.active).toList();
+    final today = DateTime.now();
+    final todayKey = formatDateKey(today);
+    final activeSchedules =
+        _medSchedules.where((s) => s.isActiveOnDate(today)).toList();
     if (activeSchedules.isEmpty) return const SizedBox.shrink();
 
     final slots = <(MedicationSchedule, String)>[];

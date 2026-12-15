@@ -152,5 +152,12 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.5.3 *(Dirilis)*
+- [x] **Saran Obat Hanya Muncul Saat Mengetik**: menghapus deretan chip "Obat yang Pernah Dicatat (1x klik)" di atas kolom input agar form Catat Obat lebih bersih, dan cukup memunculkan daftar saran otomatis saat pengguna mulai mengetik nama obat
+- [x] **Perjelas Kolom Nama Obat & Jumlah Minum**: mengganti label `Nama Obat` + `Dosis` yang membingungkan menjadi **Nama & Kekuatan Obat** (contoh: `Kaditic 50 mg`) dan **Jumlah Minum** (contoh: `1`, `0.5`, `5 ml`) sejajar dengan **Bentuk / Satuan** (`Tablet`, `Kapsul`, `Sirup`, dll.) pada form Catat Obat maupun Jadwal Rutin
+- [x] **Jadwal Obat dengan Tanggal Mulai & Durasi Hari (Obat Jangka Pendek / Antibiotik)**: pilihan pada form jadwal obat untuk **Rutin Terus-Menerus** atau **Durasi Terbatas** (pilih tanggal mulai + jumlah hari, misal 3, 5, 7, 14 hari atau isi sendiri). Dilengkapi penanda progres hari (misal `Hari 2/5`) dan otomatis berhenti mengingatkan setelah durasi selesai tanpa menghapus riwayat
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).

@@ -213,8 +213,10 @@ void main() {
       await tester.tap(find.text('Catat Obat'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Obat yang Pernah Dicatat (1x klik)'), findsOneWidget);
-      expect(find.text('Parasetamol 500 mg'), findsOneWidget);
+      // v1.5.3: No chip clutter above input; suggestions appear only when typing
+      expect(find.text('Obat yang Pernah Dicatat (1x klik)'), findsNothing);
+      expect(find.text('Nama & Kekuatan Obat'), findsOneWidget);
+      expect(find.text('Jumlah Minum'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, 'para');
       await tester.pump();
@@ -224,6 +226,40 @@ void main() {
       await tester.pump();
       final nameField = tester.widget<TextField>(find.byType(TextField).first);
       expect(nameField.controller?.text, 'Parasetamol');
+    });
+
+    test('MedicationSchedule limited duration persists in DB v17 and computes active range accurately', () async {
+      final dbPath = p.join(tempDir.path, 'med_duration_v17.db');
+      final db = DatabaseHelper.instance;
+      await db.useCustomDbPathForTest(dbPath);
+
+      final start = DateTime(2026, 12, 15);
+      final id = await db.insertMedicationSchedule(
+        MedicationSchedule(
+          name: 'Amoxicillin 500 mg',
+          dosage: '1 kapsul',
+          form: 'Kapsul',
+          rule: 'Sesudah Makan',
+          times: const ['07:00', '15:00', '23:00'],
+          startDate: start,
+          durationDays: 5,
+          createdAt: start,
+        ),
+      );
+
+      final loaded = (await db.getMedicationSchedules()).firstWhere((s) => s.id == id);
+      expect(loaded.isLimitedDuration, isTrue);
+      expect(loaded.durationDays, 5);
+      expect(loaded.endDate, DateTime(2026, 12, 19));
+
+      expect(loaded.isActiveOnDate(DateTime(2026, 12, 14)), isFalse);
+      expect(loaded.isActiveOnDate(DateTime(2026, 12, 15)), isTrue);
+      expect(loaded.dayProgressLabel(DateTime(2026, 12, 16)), 'Hari 2/5');
+      expect(loaded.isActiveOnDate(DateTime(2026, 12, 19)), isTrue);
+      expect(loaded.dayProgressLabel(DateTime(2026, 12, 19)), 'Hari 5/5');
+      expect(loaded.isActiveOnDate(DateTime(2026, 12, 20)), isFalse);
+      expect(loaded.isExpiredOn(DateTime(2026, 12, 20)), isTrue);
+      expect(loaded.dayProgressLabel(DateTime(2026, 12, 20)), 'Selesai (5/5 hr)');
     });
   });
 }
