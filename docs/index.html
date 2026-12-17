@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   <a class="skip-link" href="#konten-utama">Langsung ke isi utama</a>
 
   <header class="site-header">
@@ -30,7 +31,7 @@
         <a href="#catatan">Fitur</a>
         <a href="#manfaat">Keunggulan</a>
         <a href="#cara-pasang">Cara Pasang</a>
-        <a href="#rencana">Rencana</a>
+        <a href="roadmap.html">Rencana</a>
         <a href="#tanya-jawab">Tanya Jawab</a>
       </nav>
 
@@ -63,7 +64,7 @@
         <a href="#catatan">Yang Bisa Dicatat</a>
         <a href="#manfaat">Kenapa Nyaman Dipakai</a>
         <a href="#cara-pasang">Cara Pasang di HP</a>
-        <a href="#rencana">Rencana Pengembangan</a>
+        <a href="roadmap.html">Rencana Pengembangan</a>
         <a href="#tanya-jawab">Tanya Jawab</a>
         <a
           class="btn btn-primary js-apk-link"
@@ -136,16 +137,27 @@
         </div>
 
         <div class="hero-visual">
-          <figure class="phone-frame">
-            <img
-              src="screenshots/01_beranda.png"
-              alt="Tampilan Beranda Catat Sehat yang menampilkan pengingat obat harian serta ringkasan tensi, berat badan, dan hasil pemeriksaan lainnya"
-              width="772"
-              height="1445"
-              fetchpriority="high"
-            >
-            <figcaption class="sr-only">Tangkapan layar beranda aplikasi Catat Sehat di Android.</figcaption>
-          </figure>
+          <div class="hero-phones">
+            <figure class="phone-frame phone-back" aria-hidden="true">
+              <img
+                src="screenshots/02_tekanan_darah.png"
+                alt=""
+                width="772"
+                height="1445"
+                loading="lazy"
+              >
+            </figure>
+            <figure class="phone-frame phone-front">
+              <img
+                src="screenshots/01_beranda.png"
+                alt="Tampilan Beranda Catat Sehat yang menampilkan pengingat obat harian serta ringkasan tensi, berat badan, dan hasil pemeriksaan lainnya"
+                width="772"
+                height="1445"
+                fetchpriority="high"
+              >
+              <figcaption class="sr-only">Tangkapan layar beranda aplikasi Catat Sehat di Android.</figcaption>
+            </figure>
+          </div>
         </div>
       </div>
     </section>
@@ -483,86 +495,8 @@
       </div>
     </section>
 
-    <!-- Roadmap -->
-    <section id="rencana" class="section">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">Rencana Pengembangan</p>
-          <h2>Yang sedang disiapkan untuk versi berikutnya</h2>
-          <p class="section-desc">Catat Sehat terus dikembangkan secara bertahap sambil tetap menjaga satu hal: 100% offline, ringan, dan mudah dipakai siapa saja.</p>
-        </div>
-
-        <ol class="roadmap-list">
-          <li class="roadmap-item roadmap-item-done">
-            <div class="roadmap-meta">
-              <span class="roadmap-ver">v1.1.0 – v1.1.8</span>
-              <span class="roadmap-state roadmap-state-done">Dirilis</span>
-            </div>
-            <div class="roadmap-body">
-              <ul>
-                <li><strong>v1.1.0 (Not Released):</strong> Mode huruf besar &amp; kontras tinggi, Mode Gelap (Dark Mode), catatan konteks singkat + pencarian riwayat, dan pengingat stok obat otomatis.</li>
-                <li><strong>v1.1.1 (Not Released):</strong> Perbaikan format laporan PDF dokter (bebas simbol kotak silang, footer lebih bersih, kolom <strong>Alasan / Rentang Nilai</strong> + badge status warna) serta pulihkan data mode <strong>Gabung (Merge)</strong> tanpa menimpa catatan lama.</li>
-                <li><strong>v1.1.2:</strong> Halaman <strong>Detail Riwayat &amp; Edit Catatan</strong> untuk semua 7 metrik — ketuk kartu hasil untuk melihat rincian lengkap + penjelasan status, lalu bisa langsung <strong>Edit</strong> bila salah ketik tanpa hapus ulang.</li>
-                <li><strong>v1.1.3:</strong> Unduhan pembaruan lewat Android <strong>DownloadManager</strong> (aman keluar ke beranda), tampilan changelog rapi tanpa Markdown mentah, perbaikan tombol <strong>Hapus</strong> di Detail Riwayat, dan menu <strong>Catatan Rilis</strong> offline di Profil.</li>
-                <li><strong>v1.1.4:</strong> Halaman <strong>Setup Profil Awal</strong> saat instalasi baru (foto profil opsional, nama panggilan, jenis kelamin, tombol <strong>Lewati</strong>, dan <strong>Pulihkan Backup</strong>; pengguna lama otomatis dilewati) serta format <strong>Catatan Rilis</strong> &amp; roadmap tanpa judul slogan.</li>
-                <li><strong>v1.1.5:</strong> Perbaikan posisi isi kartu <strong>Pengingat Minum Obat</strong> di Beranda agar selalu rata tengah di semua ukuran layar serta penggantian label "Tindak Lanjut Kesehatan" menjadi "Pengingat Minum Obat".</li>
-                <li><strong>v1.1.6:</strong> Unduhan pembaruan lebih ringan lewat <strong>Split APK</strong> (<code>arm64-v8a</code> + cadangan <code>universal</code>) dengan deteksi otomatis CPU HP agar lebih hemat kuota.</li>
-                <li><strong>v1.1.7:</strong> Perbaikan notifikasi obat (zona waktu lokal WIB/WITA/WIT, receiver jadwal &amp; restart HP, mode alarm tepat waktu tahan Doze), menu <strong>Pengaturan Notifikasi</strong> + Tes Notifikasi, <strong>Edit Jam Minum</strong> di riwayat obat, ekspor <strong>PDF Rentang Tanggal Kustom</strong>, serta navigasi 3 tab (<strong>Beranda</strong>, <strong>Profil</strong>, <strong>Pengaturan</strong>).</li>
-                <li><strong>v1.1.8:</strong> <strong>Rata-rata Otomatis Titik Grafik Tren</strong> di semua 7 metrik kesehatan — catatan di tanggal yang sama pada grafik <strong>Minggu</strong> &amp; <strong>Bulan</strong> digabung menjadi 1 titik rata-rata harian, dan grafik <strong>1 Tahun</strong> dirata-rata per bulan (tampilan <strong>Hari</strong> &amp; daftar riwayat tetap per catatan lengkap dengan jam).</li>
-              </ul>
-            </div>
-          </li>
-
-          <li class="roadmap-item roadmap-item-done">
-            <div class="roadmap-meta">
-              <span class="roadmap-ver">v1.2.0 &ndash; v1.2.2</span>
-              <span class="roadmap-state roadmap-state-done">Dirilis</span>
-            </div>
-            <div class="roadmap-body">
-              <ul>
-                <li><strong>v1.2.0:</strong> <strong>Multi-Profil Keluarga</strong> (riwayat, standar lab, jadwal obat, dan PDF terpisah per profil), indikator profil aktif di Beranda, cadangan <code>.catatsehat</code> per profil atau seluruh keluarga, dukungan <strong>refresh rate 90/120Hz</strong>, notifikasi pembaruan aplikasi di latar belakang, dan auto-hapus sisa APK pembaruan.</li>
-                <li><strong>v1.2.1:</strong> Perbaikan <strong>refresh rate 90Hz/120Hz di ColorOS / Realme UI</strong> (menggunakan mode tampilan yang didukung sistem secara langsung) serta tombol <strong>Kelola Profil Keluarga</strong> yang kini hadir langsung di tab Profil.</li>
-                <li><strong>v1.2.2:</strong> Perbaikan penerapan <strong>refresh rate 90Hz/120Hz</strong> saat aplikasi dibuka, pemisahan penuh cadangan/pemulihan dan urutan kartu <strong>Multi-Profil Keluarga</strong>, pengingat obat yang tetap aktif lintas profil, perbaikan pembersihan sisa file APK pembaruan, serta optimasi kecepatan Beranda, database SQLite, dan enkripsi cadangan di latar belakang.</li>
-              </ul>
-            </div>
-          </li>
-
-          <li class="roadmap-item roadmap-item-done">
-            <div class="roadmap-meta">
-              <span class="roadmap-ver">v1.4.0 &ndash; v1.5.3</span>
-              <span class="roadmap-state roadmap-state-done">Dirilis</span>
-            </div>
-            <div class="roadmap-body">
-              <ul>
-                <li><strong>v1.4.0 &ndash; v1.4.1:</strong> Obat pintar &amp; <strong>Catat Obat</strong> dengan riwayat harian gabungan, <strong>Mode HBPM</strong>, <strong>Lampiran Foto Lab &amp; Resep Lokal</strong>, <strong>Pengingat Kontrol Dokter</strong>, <strong>4 Metrik Opsional</strong> (HbA1c, SpO2 &amp; suhu, tidur, lingkar perut), <strong>Ringkasan Tren Lokal</strong>, <strong>Dasbor Obat 4 Tab</strong>, serta <strong>Pratinjau Laporan PDF</strong> di dalam aplikasi.</li>
-                <li><strong>v1.5.0 &ndash; v1.5.3:</strong> <strong>Sinkronisasi Lokal Android Health Connect</strong> (Detak Jantung, SpO2, Tidur tanpa cloud), <strong>Widget Layar Utama 4x2</strong> mengikuti tema Terang/Gelap/Sistem dengan lanjut jadwal instan, <strong>Pengingat Cadangan Berkala</strong>, tombol <strong>Mode HBPM</strong> sejajar di bawah dengan bunyi timer selesai, saran ketik otomatis di form <strong>Catat Obat</strong>, serta <strong>jadwal obat durasi terbatas</strong> (misal antibiotik 5 hari) dengan penanda progres hari.</li>
-              </ul>
-            </div>
-          </li>
-
-          <li class="roadmap-item roadmap-item-next">
-            <div class="roadmap-meta">
-              <span class="roadmap-ver">Berikutnya</span>
-            </div>
-            <div class="roadmap-body">
-              <ul>
-                <li><strong>Masukan Pengguna &amp; Penyempurnaan Berkelanjutan:</strong> perluasan dukungan metrik Health Connect dan fitur baru sesuai kebutuhan harian pengguna.</li>
-              </ul>
-            </div>
-          </li>
-        </ol>
-
-        <p class="roadmap-foot">
-          Punya usulan fitur atau kendala saat memakai aplikasi? Lihat daftar lengkap di
-          <a href="https://github.com/binolus/catat-sehat/blob/main/ROADMAP.md" target="_blank" rel="noopener">ROADMAP.md</a>
-          atau sampaikan lewat
-          <a href="https://github.com/binolus/catat-sehat/issues" target="_blank" rel="noopener">GitHub Issues</a>.
-        </p>
-      </div>
-    </section>
-
     <!-- FAQ -->
-    <section id="tanya-jawab" class="section section-tinted">
+    <section id="tanya-jawab" class="section">
       <div class="container faq-container">
         <div class="section-head">
           <p class="section-kicker">Tanya Jawab</p>
@@ -626,7 +560,7 @@
 
       <nav class="footer-links" aria-label="Tautan bawah">
         <a href="https://github.com/binolus/catat-sehat/releases/latest" rel="noopener">Rilis APK Terbaru</a>
-        <a href="https://github.com/binolus/catat-sehat/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a>
+        <a href="roadmap.html">Rencana Pengembangan</a>
         <a href="https://github.com/binolus/catat-sehat" target="_blank" rel="noopener">Repositori GitHub</a>
         <a href="https://github.com/binolus/catat-sehat/blob/main/LICENSE" target="_blank" rel="noopener">Lisensi GPLv3</a>
         <a href="https://github.com/binolus/catat-sehat/issues" target="_blank" rel="noopener">Lapor Masalah</a>

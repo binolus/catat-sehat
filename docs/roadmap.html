@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rencana Pengembangan &amp; Riwayat Versi | Catat Sehat</title>
+  <meta name="description" content="Riwayat pengembangan dan rencana versi berikutnya aplikasi Catat Sehat untuk Android. 100% offline, gratis, dan sumber terbuka.">
+  <meta property="og:title" content="Rencana Pengembangan | Catat Sehat">
+  <meta property="og:description" content="Riwayat versi yang sudah dirilis dan rencana pengembangan Catat Sehat.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="screenshots/01_beranda.png">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#konten-utama">Langsung ke isi utama</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="Catat Sehat, kembali ke beranda">
+        <img src="assets/icon.png" alt="" width="38" height="38" class="brand-icon">
+        <span class="brand-name">Catat Sehat</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Navigasi utama">
+        <a href="index.html#tampilan">Tampilan</a>
+        <a href="index.html#catatan">Fitur</a>
+        <a href="index.html#manfaat">Keunggulan</a>
+        <a href="index.html#cara-pasang">Cara Pasang</a>
+        <a href="roadmap.html" class="is-active" aria-current="page">Rencana</a>
+        <a href="index.html#tanya-jawab">Tanya Jawab</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          class="btn btn-primary btn-sm js-apk-link"
+          href="https://github.com/binolus/catat-sehat/releases/latest"
+          rel="noopener"
+        >Unduh APK</a>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="Buka menu navigasi"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Navigasi ponsel" hidden>
+      <div class="container mobile-nav-inner">
+        <a href="index.html">Beranda</a>
+        <a href="index.html#tampilan">Tampilan Aplikasi</a>
+        <a href="index.html#catatan">Yang Bisa Dicatat</a>
+        <a href="index.html#cara-pasang">Cara Pasang di HP</a>
+        <a href="roadmap.html" aria-current="page">Rencana Pengembangan</a>
+        <a href="index.html#tanya-jawab">Tanya Jawab</a>
+        <a
+          class="btn btn-primary js-apk-link"
+          href="https://github.com/binolus/catat-sehat/releases/latest"
+          rel="noopener"
+        >Unduh APK Gratis</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="konten-utama">
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Rencana Pengembangan &amp; Riwayat Versi</p>
+          <h1>Perjalanan dan rencana Catat Sehat</h1>
+          <p class="section-desc">Catat Sehat terus dikembangkan secara bertahap sambil tetap menjaga satu hal: 100% offline, ringan, dan mudah dipakai siapa saja.</p>
+        </div>
+
+        <ol class="roadmap-list">
+          <li class="roadmap-item roadmap-item-next">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver">Berikutnya</span>
+            </div>
+            <div class="roadmap-body">
+              <ul>
+                <li><strong>Masukan Pengguna &amp; Penyempurnaan Berkelanjutan:</strong> perluasan dukungan metrik Health Connect dan fitur baru sesuai kebutuhan harian pengguna.</li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="roadmap-item roadmap-item-done">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver">v1.4.0 &ndash; v1.5.3</span>
+              <span class="roadmap-state roadmap-state-done">Dirilis</span>
+            </div>
+            <div class="roadmap-body">
+              <ul>
+                <li><strong>v1.5.0 &ndash; v1.5.3:</strong> <strong>Sinkronisasi Lokal Android Health Connect</strong> (Detak Jantung, SpO2, Tidur tanpa cloud), <strong>Widget Layar Utama 4x2</strong> mengikuti tema Terang/Gelap/Sistem dengan lanjut jadwal instan, <strong>Pengingat Cadangan Berkala</strong>, tombol <strong>Mode HBPM</strong> sejajar di bawah dengan bunyi timer selesai, saran ketik otomatis di form <strong>Catat Obat</strong>, serta <strong>jadwal obat durasi terbatas</strong> (misal antibiotik 5 hari) dengan penanda progres hari.</li>
+                <li><strong>v1.4.0 &ndash; v1.4.1:</strong> Obat pintar (lewati notifikasi bila sudah diminum lebih awal), <strong>Catat Obat</strong> sesuai kebutuhan dengan riwayat harian gabungan, <strong>Mode HBPM</strong>, <strong>Lampiran Foto Lab &amp; Resep Lokal</strong>, <strong>Pengingat Kontrol Dokter</strong>, <strong>4 Metrik Opsional</strong> (HbA1c, SpO2 &amp; suhu, tidur, lingkar perut), <strong>Ringkasan Tren Lokal</strong>, <strong>Dasbor Obat 4 Tab</strong>, serta <strong>Pratinjau Laporan PDF</strong> di dalam aplikasi.</li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="roadmap-item roadmap-item-done">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver">v1.2.0 &ndash; v1.2.2</span>
+              <span class="roadmap-state roadmap-state-done">Dirilis</span>
+            </div>
+            <div class="roadmap-body">
+              <ul>
+                <li><strong>v1.2.2:</strong> Penerapan ulang <strong>refresh rate 90Hz/120Hz</strong> otomatis saat aplikasi dibuka, pemisahan penuh urutan kartu dan cadangan <strong>Multi-Profil Keluarga</strong>, pengingat obat lintas profil, dan peningkatan kecepatan Beranda.</li>
+                <li><strong>v1.2.1:</strong> Perbaikan konsistensi <strong>refresh rate 90Hz/120Hz</strong> pada perangkat layar tinggi serta tombol cepat <strong>Kelola Profil Keluarga</strong> langsung di tab Profil.</li>
+                <li><strong>v1.2.0:</strong> <strong>Multi-Profil Keluarga</strong> (riwayat, standar lab, jadwal obat, dan PDF terpisah per profil), cadangan <code>.catatsehat</code> per profil atau seluruh keluarga, dukungan <strong>refresh rate 90/120Hz</strong>, notifikasi pembaruan aplikasi, dan pembersihan sisa berkas pembaruan.</li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="roadmap-item roadmap-item-done">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver">v1.1.0 &ndash; v1.1.8</span>
+              <span class="roadmap-state roadmap-state-done">Dirilis</span>
+            </div>
+            <div class="roadmap-body">
+              <ul>
+                <li><strong>v1.1.8:</strong> <strong>Rata-rata Otomatis Titik Grafik Tren</strong> pada tampilan Minggu, Bulan, dan 1 Tahun di seluruh metrik kesehatan.</li>
+                <li><strong>v1.1.7:</strong> Perbaikan keandalan notifikasi obat sesuai zona waktu lokal, menu <strong>Pengaturan Notifikasi</strong>, <strong>Edit Jam Minum</strong> di riwayat obat, <strong>PDF Rentang Tanggal Kustom</strong>, serta navigasi 3 tab.</li>
+                <li><strong>v1.1.4 &ndash; v1.1.6:</strong> Layar <strong>Setup Profil Awal</strong> saat pertama kali dipasang, perapian kartu Pengingat Minum Obat di Beranda, dan unduhan pembaruan yang lebih hemat kuota.</li>
+                <li><strong>v1.1.2 &ndash; v1.1.3:</strong> <strong>Detail Riwayat &amp; Edit Catatan</strong> di semua metrik, Mode Gelap/Huruf Besar/Kontras Tinggi, peringatan stok obat otomatis, pemulihan cadangan Mode Gabung, halaman <strong>Catatan Rilis</strong> offline, dan unduhan pembaruan tahan latar belakang.</li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+
+        <div class="download-box">
+          <div class="download-box-text">
+            <h3>Punya usulan fitur atau menemukan kendala?</h3>
+            <p>Sampaikan saran Anda lewat GitHub Issues atau langsung unduh versi terbaru Catat Sehat di bawah ini.</p>
+          </div>
+          <div class="download-box-actions">
+            <a
+              class="btn btn-primary btn-lg js-apk-link"
+              href="https://github.com/binolus/catat-sehat/releases/latest"
+              rel="noopener"
+            >
+              <span class="js-apk-label">Unduh APK Android</span>
+            </a>
+            <a
+              class="btn btn-secondary btn-lg"
+              href="https://github.com/binolus/catat-sehat/issues"
+              target="_blank"
+              rel="noopener"
+            >Kirim Saran di GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="34" height="34" class="brand-icon">
+        <div>
+          <p class="footer-title">Catat Sehat</p>
+          <p class="footer-sub">Catatan kesehatan offline untuk Android • Lisensi GNU GPLv3</p>
+        </div>
+      </div>
+
+      <nav class="footer-links" aria-label="Tautan bawah">
+        <a href="index.html">Beranda</a>
+        <a href="https://github.com/binolus/catat-sehat/releases/latest" rel="noopener">Rilis APK Terbaru</a>
+        <a href="https://github.com/binolus/catat-sehat" target="_blank" rel="noopener">Repositori GitHub</a>
+        <a href="https://github.com/binolus/catat-sehat/blob/main/LICENSE" target="_blank" rel="noopener">Lisensi GPLv3</a>
+        <a href="https://github.com/binolus/catat-sehat/issues" target="_blank" rel="noopener">Lapor Masalah</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
