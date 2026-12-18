@@ -261,5 +261,99 @@ void main() {
       expect(loaded.isExpiredOn(DateTime(2026, 12, 20)), isTrue);
       expect(loaded.dayProgressLabel(DateTime(2026, 12, 20)), 'Selesai (5/5 hr)');
     });
+
+    test('deleteMedicationSchedule preserves medication_logs by default and deletes when requested', () async {
+      final dbPath = p.join(tempDir.path, 'med_delete_keep_logs.db');
+      final db = DatabaseHelper.instance;
+      await db.useCustomDbPathForTest(dbPath);
+
+      final now = DateTime(2026, 12, 18, 8, 0);
+      final id = await db.insertMedicationSchedule(
+        MedicationSchedule(
+          name: 'Kaditic 50 mg',
+          dosage: '1 tablet',
+          form: 'Tablet',
+          rule: 'Sesudah Makan',
+          times: const ['07:00', '19:00'],
+          stockCount: 6,
+          dosePerIntake: 1,
+          createdAt: now,
+        ),
+      );
+      final sched = (await db.getMedicationSchedules()).firstWhere((s) => s.id == id);
+      await db.toggleMedicationTaken(
+        schedule: sched,
+        scheduledTime: '07:00',
+        dateKey: '2026-12-18',
+      );
+      expect((await db.getMedicationLogs()).length, 1);
+
+      // Default delete preserves medication_logs
+      await db.deleteMedicationSchedule(id);
+      expect((await db.getMedicationSchedules()).where((s) => s.id == id), isEmpty);
+      expect((await db.getMedicationLogs()).length, 1);
+
+      // Optional deleteLogs: true removes logs for that schedule
+      final id2 = await db.insertMedicationSchedule(
+        MedicationSchedule(
+          name: 'Obat Tes',
+          dosage: '1 tablet',
+          form: 'Tablet',
+          rule: 'Sesudah Makan',
+          times: const ['08:00'],
+          createdAt: now,
+        ),
+      );
+      final sched2 = (await db.getMedicationSchedules()).firstWhere((s) => s.id == id2);
+      await db.toggleMedicationTaken(
+        schedule: sched2,
+        scheduledTime: '08:00',
+        dateKey: '2026-12-18',
+      );
+      expect((await db.getMedicationLogs()).length, 2);
+
+      await db.deleteMedicationSchedule(id2, deleteLogs: true);
+      expect((await db.getMedicationLogs()).length, 1);
+    });
+
+    testWidgets('MedicationScreen Jadwal tab shows Selesai button that deactivates schedule', (tester) async {
+      final dbPath = p.join(tempDir.path, 'med_selesai_btn.db');
+      final db = DatabaseHelper.instance;
+      await tester.runAsync(() async {
+        await db.useCustomDbPathForTest(dbPath);
+        await db.insertMedicationSchedule(
+          MedicationSchedule(
+            name: 'Amoxicillin 500 mg',
+            dosage: '1 kapsul',
+            form: 'Kapsul',
+            rule: 'Sesudah Makan',
+            times: const ['07:00'],
+            stockCount: 0,
+            createdAt: DateTime(2026, 12, 18),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const MedicationScreen(embedded: true),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+
+      await tester.tap(find.text('Jadwal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selesai'), findsOneWidget);
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+
+      final schedules = await tester.runAsync(() => db.getMedicationSchedules());
+      expect(schedules!.first.active, isFalse);
+    });
   });
 }

@@ -159,5 +159,10 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ---
 
+## v1.5.4 *(Dirilis)*
+- [x] **Tombol "Selesai" Jadwal Obat & Jaga Riwayat Minum Tetap Utuh**: menambahkan tombol **Selesai** pada jadwal obat (terutama saat stok habis `0` atau durasi berakhir) untuk mengarsipkan/menghentikan jadwal dan menghilangkan peringatan stok habis tanpa menghapus riwayat minum; sekaligus memperbaiki aksi **Hapus** jadwal agar riwayat minum sebelumnya tetap tersimpan secara default (dengan opsi konfirmasi terpisah bila memang ingin ikut menghapus riwayat)
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).

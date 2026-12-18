@@ -115,7 +115,7 @@ class UpdateService {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '1.5.3';
+      return '1.5.4';
     }
   }
 

@@ -28,6 +28,23 @@ class ChangelogRelease {
 class AppChangelogs {
   static const List<ChangelogRelease> releases = [
     ChangelogRelease(
+      version: '1.5.4',
+      items: [
+        ChangelogEntry(
+          type: ChangelogBadgeType.feature,
+          title: 'Tombol "Selesai" untuk Jadwal Obat',
+          description:
+              'Tandai jadwal obat sebagai Selesai saat stok habis atau masa minum berakhir agar pengingat dan peringatan stok berhenti, tanpa kehilangan riwayat minum obat.',
+        ),
+        ChangelogEntry(
+          type: ChangelogBadgeType.fix,
+          title: 'Riwayat Minum Obat Tetap Utuh Saat Jadwal Dihapus',
+          description:
+              'Menghapus jadwal pengingat kini mempertahankan riwayat minum obat sebelumnya secara bawaan (dengan opsi konfirmasi bila memang ingin ikut dihapus).',
+        ),
+      ],
+    ),
+    ChangelogRelease(
       version: '1.5.3',
       items: [
         ChangelogEntry(

@@ -1577,10 +1577,15 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> deleteMedicationSchedule(int id) async {
+  Future<void> deleteMedicationSchedule(
+    int id, {
+    bool deleteLogs = false,
+  }) async {
     final db = await database;
     await db.delete('medication_schedules', where: 'id = ?', whereArgs: [id]);
-    await db.delete('medication_logs', where: 'schedule_id = ?', whereArgs: [id]);
+    if (deleteLogs) {
+      await db.delete('medication_logs', where: 'schedule_id = ?', whereArgs: [id]);
+    }
   }
 
   Future<List<MedicationLog>> getMedicationLogs({String? dateKey, int? profileId}) async {

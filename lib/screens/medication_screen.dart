@@ -1275,14 +1275,82 @@ class _MedicationScreenState extends State<MedicationScreen>
     );
     final refreshed = await DatabaseHelper.instance.getMedicationSchedules();
     await NotificationService.instance.syncMedicationNotifications(refreshed);
+    widget.onDataChanged?.call();
     _load();
+  }
+
+  Future<void> _completeSchedule(MedicationSchedule s) async {
+    await DatabaseHelper.instance.updateMedicationSchedule(
+      s.copyWith(active: false),
+    );
+    final refreshed = await DatabaseHelper.instance.getMedicationSchedules();
+    await NotificationService.instance.syncMedicationNotifications(refreshed);
+    widget.onDataChanged?.call();
+    await _load();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Jadwal ${s.name} ditandai selesai. Riwayat minum tetap tersimpan.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteSchedule(MedicationSchedule s) async {
     if (s.id == null) return;
-    await DatabaseHelper.instance.deleteMedicationSchedule(s.id!);
+    bool alsoDeleteLogs = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Hapus Jadwal ${s.name}?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Jadwal pengingat akan dihapus. Secara bawaan, riwayat minum obat sebelumnya tetap disimpan agar catatan harian tidak hilang.',
+                style: TextStyle(fontSize: 13, color: ctx.cs.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: alsoDeleteLogs,
+                onChanged: (v) => setDlgState(() => alsoDeleteLogs = v ?? false),
+                title: const Text(
+                  'Ikut hapus riwayat minum obat ini',
+                  style: TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(
+                foregroundColor: ctx.cs.statusFg(AppColors.highRed),
+              ),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    await DatabaseHelper.instance.deleteMedicationSchedule(
+      s.id!,
+      deleteLogs: alsoDeleteLogs,
+    );
     final refreshed = await DatabaseHelper.instance.getMedicationSchedules();
     await NotificationService.instance.syncMedicationNotifications(refreshed);
+    widget.onDataChanged?.call();
     _load();
   }
 
@@ -1767,31 +1835,47 @@ class _MedicationScreenState extends State<MedicationScreen>
                                         )
                                         .toList(),
                                   ),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      if (s.tracksStock)
-                                        TextButton.icon(
-                                          onPressed: () => _openRefillDialog(s),
-                                          icon: const Icon(
-                                            Icons.add_box_outlined,
-                                            size: 16,
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 4,
+                                      children: [
+                                        if (s.active)
+                                          TextButton.icon(
+                                            onPressed: () => _completeSchedule(s),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: greenFg,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.check_circle_outline_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text('Selesai'),
                                           ),
-                                          label: const Text('Isi Ulang'),
+                                        if (s.tracksStock)
+                                          TextButton.icon(
+                                            onPressed: () => _openRefillDialog(s),
+                                            icon: const Icon(
+                                              Icons.add_box_outlined,
+                                              size: 16,
+                                            ),
+                                            label: const Text('Isi Ulang'),
+                                          ),
+                                        TextButton(
+                                          onPressed: () => _openForm(editing: s),
+                                          child: const Text('Ubah'),
                                         ),
-                                      TextButton(
-                                        onPressed: () => _openForm(editing: s),
-                                        child: const Text('Ubah'),
-                                      ),
-                                      TextButton(
-                                        onPressed: () => _deleteSchedule(s),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor:
-                                              cs.statusFg(AppColors.highRed),
+                                        TextButton(
+                                          onPressed: () => _deleteSchedule(s),
+                                          style: TextButton.styleFrom(
+                                            foregroundColor:
+                                                cs.statusFg(AppColors.highRed),
+                                          ),
+                                          child: const Text('Hapus'),
                                         ),
-                                        child: const Text('Hapus'),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
