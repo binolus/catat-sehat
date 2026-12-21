@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://binolus.github.io/catat-sehat/">
+  <a href="https://binolus.loc.cc/catat-sehat/">
     <img src="https://img.shields.io/badge/Website-Catat%20Sehat-132238?style=for-the-badge" alt="Website Catat Sehat" />
   </a>
   <a href="https://github.com/binolus/catat-sehat/releases/latest">
