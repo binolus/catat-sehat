@@ -1,6 +1,6 @@
 # Roadmap Pengembangan Catat Sehat
 
-Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fitur tetap 100% offline, ringan, gratis tanpa iklan, tanpa akun, dan disimpan lokal di perangkat pengguna.
+Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.6.0`). Seluruh fitur tetap 100% offline, ringan, gratis tanpa iklan, tanpa akun, dan disimpan lokal di perangkat pengguna.
 
 > **Catatan:** Urutan dan isi fitur dapat menyesuaikan masukan pengguna maupun temuan lapangan.
 
@@ -161,6 +161,18 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.5.0`). Seluruh fit
 
 ## v1.5.4 *(Dirilis)*
 - [x] **Tombol "Selesai" Jadwal Obat & Jaga Riwayat Minum Tetap Utuh**: menambahkan tombol **Selesai** pada jadwal obat (terutama saat stok habis `0` atau durasi berakhir) untuk mengarsipkan/menghentikan jadwal dan menghilangkan peringatan stok habis tanpa menghapus riwayat minum; sekaligus memperbaiki aksi **Hapus** jadwal agar riwayat minum sebelumnya tetap tersimpan secara default (dengan opsi konfirmasi terpisah bila memang ingin ikut menghapus riwayat)
+
+---
+
+## v1.6.0 *(Direncanakan)*
+- [ ] **Widget Layar Utama Tambahan (2x2 & 4x1)**: menambah 3 pilihan ukuran widget baru di luar widget `4x2`, yaitu `2x2` khusus **Obat Berikutnya** (dengan tombol **Minum**), `2x2` khusus **Ringkasan Tensi & Gula**, dan `4x1` pita horizontal ringkas **Obat Berikutnya**
+- [ ] **Ketuk Bagian Widget Langsung ke Halaman Terkait**: ketuk area **Tensi** untuk membuka detail Tekanan Darah, **Gula** untuk Gula Darah, dan **Obat** untuk tab Obat (serta tetap mempertahankan tombol **Minum** instan di layar depan)
+- [ ] **App Shortcuts (Tekan Tahan Ikon Aplikasi)**: 4 pintasan cepat dari launcher Android untuk langsung membuka form **Catat Tensi**, **Catat Gula**, **Catat Obat**, dan layar **Mode HBPM**
+- [ ] **Tombol Tambah Cepat (FAB) di Beranda**: tombol `+` di tab **Beranda** yang membuka bottom sheet pilih cepat (Tensi, Gula, Catat Obat, IMT, Mode HBPM, dan metrik aktif lainnya) agar nyaman dijangkau satu tangan
+- [ ] **Mode Gelap AMOLED (Hitam Pekat)**: sakelar terpisah **Hitam Pekat (AMOLED)** di tab Pengaturan yang otomatis aktif saat tema **Gelap** atau **Ikuti HP** (mode malam) untuk layar OLED
+- [ ] **4 Pilihan Warna Aksen Utama**: preset **Biru Medis** (default), **Teal Sehat**, **Hijau Emerald**, dan **Indigo Tenang** per profil yang ikut diterapkan ke tema aplikasi dan header Widget Layar Utama
+- [ ] **Transisi & Interaksi Lebih Halus**: animasi perpindahan tab, efek sentuh ringan pada kartu, serta getaran halus (haptic feedback) saat mencentang obat atau menyimpan catatan
+- [ ] **Perapian Grafik Tren**: tombol kecil pada grafik untuk menyalakan/mematikan **garis putus-putus rata-rata periode**, ditambah tooltip nilai yang lebih jelas dan tidak terpotong batas layar
 
 ---
 
