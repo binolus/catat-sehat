@@ -148,4 +148,52 @@ class CoreDomainAndBackupTest {
         assertTrue(course.isActiveOnDate(today.plusDays(4)))
         assertFalse(course.isActiveOnDate(today.plusDays(5)))
     }
+
+    @Test
+    fun thresholdRowsCoverAllMetricsAndStandards() {
+        val defaultProfile = UserProfile(name = "Uji", gender = Gender.MALE)
+        for (metric in MetricCardType.entries) {
+            val rows = HealthClassifier.thresholdRows(metric, defaultProfile)
+            assertTrue("Threshold rows empty for $metric", rows.size >= 3)
+        }
+
+        val bpKemenkes = HealthClassifier.thresholdRows(MetricCardType.BLOOD_PRESSURE, defaultProfile.copy(bpStandard = BpStandard.KEMENKES_ESC))
+        assertTrue(bpKemenkes.any { it.label == "Optimal" && it.range.contains("< 120") })
+        assertTrue(bpKemenkes.any { it.label == "Hipertensi" && it.range.contains("140") })
+
+        val bpAcc = HealthClassifier.thresholdRows(MetricCardType.BLOOD_PRESSURE, defaultProfile.copy(bpStandard = BpStandard.ACC_AHA))
+        assertTrue(bpAcc.any { it.label.contains("Tahap 1") && it.range.contains("130-139") })
+
+        val bpJnc = HealthClassifier.thresholdRows(MetricCardType.BLOOD_PRESSURE, defaultProfile.copy(bpStandard = BpStandard.JNC7))
+        assertTrue(bpJnc.any { it.label == "Prehipertensi" })
+
+        val bsWho = HealthClassifier.thresholdRows(MetricCardType.BLOOD_SUGAR, defaultProfile.copy(bloodSugarStandard = BloodSugarStandard.WHO_IDF))
+        assertTrue(bsWho.any { it.label == "Puasa Normal" && it.range.contains("109") })
+    }
+
+    @Test
+    fun releaseBodyParserCategorizesSectionsAndSkipsChecksums() {
+        val body = """
+            ### Fitur Baru
+            - **Pemilih Jam Interaktif**: tambah jam obat lewat TimePicker.
+            - **Penampil Foto Layar Penuh**: zoom dan geser foto lab.
+
+            ### Perbaikan
+            - **Perbaikan Tombol Obat**: pindah tombol ke bagian bawah layar.
+
+            ### Optimasi
+            - **Ukuran APK Ringan**: tetap di bawah 2 MB.
+
+            ### Integritas (SHA-256)
+            - `catat-sehat-v2.0.1-universal.apk`: `abcdef123456`
+        """.trimIndent()
+
+        val (features, fixes, optimizations) = UpdateService.parseReleaseBody(body)
+        assertEquals(2, features.size)
+        assertEquals(1, fixes.size)
+        assertEquals(1, optimizations.size)
+        assertFalse(features.any { it.contains("abcdef123456") })
+        assertFalse(fixes.any { it.contains("abcdef123456") })
+        assertFalse(optimizations.any { it.contains("abcdef123456") })
+    }
 }

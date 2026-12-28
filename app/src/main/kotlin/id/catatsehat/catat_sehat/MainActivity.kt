@@ -54,6 +54,7 @@ private sealed interface AppRoute {
     data object LabAttachments : AppRoute
     data object FamilyProfiles : AppRoute
     data object Hbpm : AppRoute
+    data object UpdateCheck : AppRoute
 }
 
 class MainActivity : FragmentActivity() {
@@ -270,6 +271,7 @@ private fun CatatSehatRoot(
             AppRoute.LabAttachments -> LabAttachmentsScreen(onBack = { route = AppRoute.MainTabs })
             AppRoute.FamilyProfiles -> FamilyProfilesScreen(onBack = { route = AppRoute.MainTabs }, onProfileChanged = { reloadAll() })
             AppRoute.Hbpm -> HbpmScreen(onBack = { route = AppRoute.MetricDetail(MetricCardType.BLOOD_PRESSURE) }, onDataChanged = { reloadAll() })
+            AppRoute.UpdateCheck -> UpdateScreen(onBack = { route = AppRoute.MainTabs }, onMessage = ::showMessage)
             AppRoute.MainTabs -> {
                 Scaffold(
                     containerColor = p.canvas,
@@ -311,7 +313,7 @@ private fun CatatSehatRoot(
                                 onOpenLabAttachments = { route = AppRoute.LabAttachments },
                                 onOpenCustomizeCards = { route = AppRoute.CustomizeCards },
                                 onOpenMetric = { route = AppRoute.MetricDetail(it) },
-                                onOpenUpdateDialog = { currentTab = 3 }
+                                onOpenUpdateDialog = { route = AppRoute.UpdateCheck }
                             )
                             1 -> MedicationTabContent(
                                 onDataChanged = { reloadAll() },
@@ -334,6 +336,7 @@ private fun CatatSehatRoot(
                                     dashState = dashState.copy(profile = updated)
                                 },
                                 onDataRestored = { reloadAll() },
+                                onOpenUpdateScreen = { route = AppRoute.UpdateCheck },
                                 onMessage = ::showMessage
                             )
                         }

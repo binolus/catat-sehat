@@ -500,8 +500,21 @@ fun MetricDetailScreen(
         }
     }
 
-    // Modal Bottom Sheet: Threshold Info
+    // Modal Bottom Sheet: Threshold Info (complete normal & abnormal ranges per active standard)
     if (showInfoSheet) {
+        val thresholdRows = remember(metricType, profile) {
+            HealthClassifier.thresholdRows(metricType, profile)
+        }
+        val citation = when (metricType) {
+            MetricCardType.BMI -> profile.bmiStandard.citation
+            MetricCardType.BLOOD_PRESSURE -> profile.bpStandard.citation
+            MetricCardType.BLOOD_SUGAR -> profile.bloodSugarStandard.citation
+            MetricCardType.CHOLESTEROL -> profile.cholesterolStandard.citation
+            MetricCardType.URIC_ACID -> profile.uricAcidStandard.citation
+            MetricCardType.LIVER -> profile.liverStandard.citation
+            MetricCardType.KIDNEY -> profile.kidneyStandard.citation
+            else -> "Acuan Kemenkes RI / PERKENI / WHO"
+        }
         ModalBottomSheet(
             onDismissRequest = { showInfoSheet = false },
             containerColor = p.card,
@@ -511,18 +524,42 @@ fun MetricDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Ambang Nilai ${metricType.title}", style = OuraText.editorial(p.textPrimary, 20.sp))
-                standardLabel?.let { Text("Pedoman aktif: ${it.second}", fontSize = 12.5.sp, color = p.textSecondary) }
-                Text(
-                    "Catatan: Catat Sehat adalah alat bantu pencatatan mandiri, bukan pengganti diagnosis dokter. Konsultasikan hasil lab dan keputusan terapi dengan tenaga medis.",
-                    fontSize = 12.5.sp,
-                    color = p.textMuted,
-                    lineHeight = 18.sp
-                )
+                Text("Referensi: $citation", fontSize = 12.sp, color = p.textSecondary)
+                Spacer(Modifier.height(2.dp))
+                thresholdRows.forEach { row ->
+                    val (fg, bg) = p.statusColors(row.level)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(bg)
+                            .border(1.dp, fg.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(fg))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            row.label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = fg,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            row.range,
+                            style = OuraText.metricValue(p.textPrimary, 12.5.sp, FontWeight.SemiBold)
+                        )
+                    }
+                }
                 if (standardLabel != null) {
+                    Spacer(Modifier.height(4.dp))
                     OuraSecondaryButton(
                         text = "Ganti Pedoman Rujukan",
                         icon = Icons.Rounded.Tune,
@@ -530,6 +567,12 @@ fun MetricDetailScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Text(
+                    "Catatan: Catat Sehat adalah alat bantu pencatatan mandiri, bukan pengganti diagnosis dokter.",
+                    fontSize = 11.5.sp,
+                    color = p.textMuted,
+                    lineHeight = 16.sp
+                )
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -550,6 +593,7 @@ private fun MetricAddFormContent(
     var f4 by remember { mutableStateOf("") }
     var sugarType by remember { mutableStateOf(BloodSugarType.SEWAKTU) }
     var sleepQuality by remember { mutableStateOf(3) }
+    var recordedAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var notes by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -643,6 +687,11 @@ private fun MetricAddFormContent(
             MetricCardType.WAIST -> NumField("Lingkar Perut (cm)", f1, { f1 = it }, "82.0", Modifier.fillMaxWidth())
         }
 
+        OuraDateTimeRow(
+            timestampMs = recordedAtMs,
+            onTimestampChange = { recordedAtMs = it }
+        )
+
         QuickNoteChips(notes = notes, onNotesChange = { notes = it })
 
         OutlinedTextField(
@@ -660,7 +709,7 @@ private fun MetricAddFormContent(
             OuraPrimaryButton(
                 text = "Simpan Catatan",
                 onClick = {
-                    val now = System.currentTimeMillis()
+                    val now = recordedAtMs
                     val cleanNote = notes.trim().takeIf { it.isNotEmpty() }
                     fun d(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
                     fun i(s: String) = s.trim().toIntOrNull()

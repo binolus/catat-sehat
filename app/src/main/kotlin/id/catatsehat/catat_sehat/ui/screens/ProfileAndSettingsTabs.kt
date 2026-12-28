@@ -252,6 +252,7 @@ fun SettingsTabContent(
     availableUpdate: UpdateInfo?,
     onProfileUpdated: (UserProfile) -> Unit,
     onDataRestored: () -> Unit,
+    onOpenUpdateScreen: () -> Unit,
     onMessage: (String) -> Unit
 ) {
     val ctx = LocalContext.current
@@ -266,7 +267,6 @@ fun SettingsTabContent(
     var pendingRestoreBytes by remember { mutableStateOf<ByteArray?>(null) }
     var restorePassword by remember { mutableStateOf("") }
     var restoreMode by remember { mutableStateOf(RestoreMode.MERGE) }
-    var checkingUpdate by remember { mutableStateOf(false) }
     var hcStatus by remember { mutableStateOf(HealthConnectManager.getStatus(ctx)) }
     var hcHasPerm by remember { mutableStateOf(false) }
     var hcLastSync by remember { mutableStateOf(db.getHealthConnectLastSyncMs()) }
@@ -475,24 +475,9 @@ fun SettingsTabContent(
                 Text("Lisensi GPLv3 · 100% Offline & Privat", fontSize = 12.sp, color = p.textMuted)
                 Spacer(Modifier.height(12.dp))
                 OuraSecondaryButton(
-                    text = if (checkingUpdate) "Memeriksa..." else (availableUpdate?.let { "Unduh v${it.latestVersion}" } ?: "Cek Pembaruan Aplikasi"),
-                    enabled = !checkingUpdate,
+                    text = availableUpdate?.let { "Pembaruan v${it.latestVersion} Tersedia" } ?: "Cek Pembaruan & Catatan Rilis",
                     icon = Icons.Rounded.SystemUpdate,
-                    onClick = {
-                        scope.launch {
-                            checkingUpdate = true
-                            runCatching {
-                                val info = UpdateService.checkForUpdate()
-                                if (info.hasUpdate && info.downloadUrl != null) {
-                                    onMessage("Mengunduh v${info.latestVersion}...")
-                                    UpdateService.downloadAndInstallApk(ctx, info.downloadUrl, info.latestVersion)
-                                } else {
-                                    onMessage("Aplikasi sudah versi terbaru (v${info.currentVersion}).")
-                                }
-                            }.onFailure { onMessage("Gagal memeriksa pembaruan (cek koneksi internet).") }
-                            checkingUpdate = false
-                        }
-                    },
+                    onClick = onOpenUpdateScreen,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

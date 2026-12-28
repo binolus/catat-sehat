@@ -32,9 +32,12 @@ import id.catatsehat.catat_sehat.models.PrnMedicationLog
 import id.catatsehat.catat_sehat.ui.components.*
 import id.catatsehat.catat_sehat.ui.theme.LocalOuraPalette
 import id.catatsehat.catat_sehat.ui.theme.OuraText
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationTabContent(
     onDataChanged: () -> Unit,
@@ -60,32 +63,13 @@ fun MedicationTabContent(
     val takenKeys = todayLogs.map { "${it.scheduleId}|${it.scheduledTime}" }.toSet()
 
     Column(modifier = Modifier.fillMaxSize().background(p.canvas)) {
-        // Header + Add Actions
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        // Clean editorial header (actions moved to bottom thumb-zone like v1.5.4)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Text("Pengingat Obat", style = OuraText.editorial(p.textPrimary, 22.sp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { showAddPrn = true },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text("+ Insidental", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.stone)
-                }
-                Button(
-                    onClick = { showAddSchedule = true },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = p.primary, contentColor = p.onPrimary),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text("+ Jadwal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
 
         // Oura Ink/Stone Sub Tabs
@@ -114,7 +98,7 @@ fun MedicationTabContent(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -126,7 +110,7 @@ fun MedicationTabContent(
                                 icon = Icons.Outlined.Medication,
                                 title = "Belum ada jadwal obat hari ini",
                                 subtitle = "Tambahkan jadwal obat rutin agar Catat Sehat dapat mengingatkan tepat waktu.",
-                                actionLabel = "Buat Jadwal Obat",
+                                actionLabel = "Tambah Jadwal",
                                 onAction = { showAddSchedule = true }
                             )
                         }
@@ -305,9 +289,32 @@ fun MedicationTabContent(
                 }
             }
         }
+
+        // Bottom Action Bar (like v1.5.4: Catat Obat + Tambah Jadwal in thumb zone)
+        HorizontalDivider(color = p.border, thickness = p.borderWidth)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(p.canvas)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OuraSecondaryButton(
+                text = "Catat Obat",
+                icon = Icons.Outlined.Medication,
+                onClick = { showAddPrn = true },
+                modifier = Modifier.weight(1f)
+            )
+            OuraPrimaryButton(
+                text = "Tambah Jadwal",
+                icon = Icons.Rounded.Add,
+                onClick = { showAddSchedule = true },
+                modifier = Modifier.weight(1.2f)
+            )
+        }
     }
 
-    // Modal Bottom Sheet: Add Routine Schedule
+    // Modal Bottom Sheet: Add Routine Schedule (with interactive TimePicker chips!)
     if (showAddSchedule) {
         ModalBottomSheet(
             onDismissRequest = { showAddSchedule = false },
@@ -317,7 +324,8 @@ fun MedicationTabContent(
             var name by remember { mutableStateOf("") }
             var dosage by remember { mutableStateOf("1 tablet") }
             var rule by remember { mutableStateOf("Sesudah Makan") }
-            var timesCsv by remember { mutableStateOf("07:00, 19:00") }
+            var times by remember { mutableStateOf(listOf("07:00", "19:00")) }
+            var editingTimeIndex by remember { mutableStateOf<Int?>(null) } // null = closed, -1 = adding new
             var stockStr by remember { mutableStateOf("") }
             var durationStr by remember { mutableStateOf("") }
 
@@ -330,8 +338,8 @@ fun MedicationTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Tambah Jadwal Obat Rutin", style = OuraText.editorial(p.textPrimary, 20.sp))
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Obat") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Dosis (misal: 500mg / 1 tablet)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Amlodipine 5mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1 tablet") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
                         val sel = r == rule
@@ -346,7 +354,57 @@ fun MedicationTabContent(
                         ) { Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
                     }
                 }
-                OutlinedTextField(value = timesCsv, onValueChange = { timesCsv = it }, label = { Text("Jam Minum (pisahkan koma, misal 07:00, 19:00)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                // Interactive Time Picker Chips
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Jam Minum (ketuk untuk ubah)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        times.forEachIndexed { idx, t ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(p.surfaceAlt)
+                                    .border(p.borderWidth, p.border, CircleShape)
+                                    .clickable { editingTimeIndex = idx }
+                                    .padding(start = 12.dp, end = if (times.size > 1) 6.dp else 12.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = p.stone, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(t, style = OuraText.metricValue(p.textPrimary, 13.5.sp))
+                                if (times.size > 1) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Hapus jam $t",
+                                        tint = p.textMuted,
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .clickable { times = times.filterIndexed { i, _ -> i != idx } }
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(p.card)
+                                .border(p.borderWidth, p.stone, CircleShape)
+                                .clickable { editingTimeIndex = -1 }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = p.stone, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tambah Jam", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = stockStr,
@@ -371,14 +429,13 @@ fun MedicationTabContent(
                         text = "Simpan Jadwal",
                         onClick = {
                             if (name.trim().isNotEmpty()) {
-                                val parsedTimes = timesCsv.split(",").map { it.trim() }.filter { it.matches(Regex("\\d{1,2}:\\d{2}")) }.ifEmpty { listOf("08:00") }
                                 val dur = durationStr.trim().toIntOrNull()
                                 db.saveMedicationSchedule(
                                     MedicationSchedule(
                                         name = name.trim(),
                                         dosage = dosage.trim().ifEmpty { "1 dosis" },
                                         rule = rule,
-                                        times = parsedTimes,
+                                        times = times.distinct().sorted().ifEmpty { listOf("08:00") },
                                         stockCount = stockStr.trim().toIntOrNull(),
                                         startDateIso = if (dur != null && dur > 0) LocalDate.now().toString() else null,
                                         durationDays = dur
@@ -395,10 +452,32 @@ fun MedicationTabContent(
                     )
                 }
             }
+
+            editingTimeIndex?.let { idx ->
+                val cur = if (idx in times.indices) times[idx] else "12:00"
+                val parts = cur.split(":")
+                val initH = parts.getOrNull(0)?.toIntOrNull() ?: 8
+                val initM = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                OuraTimePickerDialog(
+                    initialHour = initH,
+                    initialMinute = initM,
+                    title = if (idx < 0) "Tambah Jam Minum" else "Ubah Jam Minum",
+                    onDismiss = { editingTimeIndex = null },
+                    onConfirm = { h, m ->
+                        val formatted = String.format(Locale.US, "%02d:%02d", h, m)
+                        times = if (idx < 0) {
+                            (times + formatted).distinct().sorted()
+                        } else {
+                            times.mapIndexed { i, old -> if (i == idx) formatted else old }.distinct().sorted()
+                        }
+                        editingTimeIndex = null
+                    }
+                )
+            }
         }
     }
 
-    // Modal Bottom Sheet: Add PRN (Incidental) Medication
+    // Modal Bottom Sheet: Catat Obat (PRN / Insidental) with Date & Time Picker
     if (showAddPrn) {
         ModalBottomSheet(
             onDismissRequest = { showAddPrn = false },
@@ -406,53 +485,66 @@ fun MedicationTabContent(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             var name by remember { mutableStateOf("") }
-            var dosage by remember { mutableStateOf("500mg") }
+            var dosage by remember { mutableStateOf("1 tablet") }
             var reason by remember { mutableStateOf("") }
-            val recentNames = remember(prnLogs) { prnLogs.map { it.medicationName }.distinct().take(6) }
+            var takenAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
+            val recentNames = remember(prnLogs) { prnLogs.map { it.medicationName }.distinct() }
+            val suggestions = remember(name, recentNames) {
+                val q = name.trim().lowercase()
+                if (q.isEmpty()) emptyList() else recentNames.filter { it.lowercase().contains(q) && !it.equals(name.trim(), true) }.take(3)
+            }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Catat Obat Insidental (PRN)", style = OuraText.editorial(p.textPrimary, 20.sp))
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Obat (misal: Parasetamol)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (recentNames.isNotEmpty()) {
+                Text("Catat Obat (Sesuai Kebutuhan)", style = OuraText.editorial(p.textPrimary, 20.sp))
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Parasetamol 500mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (suggestions.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        recentNames.take(3).forEach { suggestion ->
+                        suggestions.forEach { s ->
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(p.surfaceAlt)
-                                    .clickable { name = suggestion }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) { Text(suggestion, fontSize = 11.5.sp, color = p.stone, fontWeight = FontWeight.SemiBold) }
+                                    .clickable { name = s }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text(s, fontSize = 12.sp, color = p.stone, fontWeight = FontWeight.SemiBold) }
                         }
                     }
                 }
-                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Dosis") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Keluhan / Alasan (misal: Sakit kepala)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OuraDateTimeRow(
+                    timestampMs = takenAtMs,
+                    onTimestampChange = { takenAtMs = it },
+                    dateLabel = "Tanggal Minum",
+                    timeLabel = "Jam Minum"
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                     OuraSecondaryButton("Batal", onClick = { showAddPrn = false }, modifier = Modifier.weight(1f))
                     OuraPrimaryButton(
                         text = "Simpan",
                         onClick = {
                             if (name.trim().isNotEmpty()) {
+                                val dKey = Instant.ofEpochMilli(takenAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
                                 db.savePrnMedicationLog(
                                     PrnMedicationLog(
                                         medicationName = name.trim(),
                                         dosage = dosage.trim(),
                                         reason = reason.trim(),
-                                        dateKey = todayKey,
-                                        takenAtMs = System.currentTimeMillis()
+                                        dateKey = dKey,
+                                        takenAtMs = takenAtMs
                                     )
                                 )
                                 showAddPrn = false
                                 refreshKey++
                                 onDataChanged()
-                                onMessage("Obat insidental dicatat.")
+                                onMessage("Catatan obat berhasil disimpan.")
                             }
                         },
                         modifier = Modifier.weight(2f)

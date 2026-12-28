@@ -597,3 +597,157 @@ fun HistorySearchFilterBar(
         }
     }
 }
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OuraTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    title: String = "Pilih Jam",
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit
+) {
+    val p = LocalOuraPalette.current
+    val state = rememberTimePickerState(
+        initialHour = initialHour.coerceIn(0, 23),
+        initialMinute = initialMinute.coerceIn(0, 59),
+        is24Hour = true
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.card,
+        title = { Text(title, style = OuraText.editorial(p.textPrimary, 20.sp)) },
+        text = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TimePicker(state = state)
+            }
+        },
+        confirmButton = {
+            OuraPrimaryButton(
+                text = "Pilih",
+                onClick = { onConfirm(state.hour, state.minute) }
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = p.stone) }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OuraDatePickerDialog(
+    initialDateMs: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (selectedDateMs: Long) -> Unit
+) {
+    val p = LocalOuraPalette.current
+    val state = rememberDatePickerState(initialSelectedDateMillis = initialDateMs)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = p.card),
+        confirmButton = {
+            OuraPrimaryButton(
+                text = "Pilih Tanggal",
+                onClick = {
+                    val picked = state.selectedDateMillis ?: initialDateMs
+                    onConfirm(picked)
+                }
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = p.stone) }
+        }
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+@Composable
+fun OuraDateTimeRow(
+    timestampMs: Long,
+    onTimestampChange: (Long) -> Unit,
+    dateLabel: String = "Tanggal",
+    timeLabel: String = "Waktu"
+) {
+    val p = LocalOuraPalette.current
+    var showDate by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
+
+    val cal = remember(timestampMs) {
+        java.util.Calendar.getInstance().apply { timeInMillis = timestampMs }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .weight(1.3f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.surfaceAlt)
+                .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                .clickable { showDate = true }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(dateLabel, fontSize = 11.sp, color = p.textMuted)
+                Text(Formatters.shortDate(timestampMs), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+            }
+            Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = p.stone, modifier = Modifier.size(18.dp))
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.surfaceAlt)
+                .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                .clickable { showTime = true }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(timeLabel, fontSize = 11.sp, color = p.textMuted)
+                Text(Formatters.timeOnly(timestampMs), style = OuraText.metricValue(p.textPrimary, 14.sp))
+            }
+            Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = p.stone, modifier = Modifier.size(18.dp))
+        }
+    }
+
+    if (showDate) {
+        OuraDatePickerDialog(
+            initialDateMs = timestampMs,
+            onDismiss = { showDate = false },
+            onConfirm = { pickedUtcMs ->
+                val utcCal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+                    timeInMillis = pickedUtcMs
+                }
+                val merged = java.util.Calendar.getInstance().apply {
+                    timeInMillis = timestampMs
+                    set(java.util.Calendar.YEAR, utcCal.get(java.util.Calendar.YEAR))
+                    set(java.util.Calendar.MONTH, utcCal.get(java.util.Calendar.MONTH))
+                    set(java.util.Calendar.DAY_OF_MONTH, utcCal.get(java.util.Calendar.DAY_OF_MONTH))
+                }
+                onTimestampChange(merged.timeInMillis)
+                showDate = false
+            }
+        )
+    }
+
+    if (showTime) {
+        OuraTimePickerDialog(
+            initialHour = cal.get(java.util.Calendar.HOUR_OF_DAY),
+            initialMinute = cal.get(java.util.Calendar.MINUTE),
+            onDismiss = { showTime = false },
+            onConfirm = { h, m ->
+                val merged = java.util.Calendar.getInstance().apply {
+                    timeInMillis = timestampMs
+                    set(java.util.Calendar.HOUR_OF_DAY, h)
+                    set(java.util.Calendar.MINUTE, m)
+                }
+                onTimestampChange(merged.timeInMillis)
+                showTime = false
+            }
+        )
+    }
+}

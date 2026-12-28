@@ -1,6 +1,6 @@
 # Roadmap Pengembangan Catat Sehat
 
-Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.6.0`). Seluruh fitur tetap 100% offline, ringan, gratis tanpa iklan, tanpa akun, dan disimpan lokal di perangkat pengguna.
+Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.0.x`). Seluruh fitur tetap 100% offline, ringan, gratis tanpa iklan, tanpa akun, dan disimpan lokal di perangkat pengguna.
 
 > **Catatan:** Urutan dan isi fitur dapat menyesuaikan masukan pengguna maupun temuan lapangan.
 
@@ -173,6 +173,23 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v1.6.0`). Seluruh fit
 - [ ] **4 Pilihan Warna Aksen Utama**: preset **Biru Medis** (default), **Teal Sehat**, **Hijau Emerald**, dan **Indigo Tenang** per profil yang ikut diterapkan ke tema aplikasi dan header Widget Layar Utama
 - [ ] **Transisi & Interaksi Lebih Halus**: animasi perpindahan tab, efek sentuh ringan pada kartu, serta getaran halus (haptic feedback) saat mencentang obat atau menyimpan catatan
 - [ ] **Perapian Grafik Tren**: tombol kecil pada grafik untuk menyalakan/mematikan **garis putus-putus rata-rata periode**, ditambah tooltip nilai yang lebih jelas dan tidak terpotong batas layar
+
+---
+
+## v2.0.0 *(Dirilis)*
+- [x] **Migrasi Penuh ke Native Kotlin + Jetpack Compose**: APK universal turun dari ~68 MB (Flutter universal) / ~25 MB (`arm64-v8a`) menjadi **1,96 MB**, tetap kompatibel penuh dengan database SQLite v17 (`app_flutter/catat_sehat.db`) dan format backup `.catatsehat` (AES-256-GCM) dari v1.5.4 (`versionCode = 20000`)
+- [x] **Overhaul UI/UX Gaya Oura Warm-Paper Wellness**: kanvas kertas hangat (`#F7F1E8`) & *Dark Ink-World* (`#101012`), disiplin 1 aksen biru (`#2A72DE`) khusus CTA primer, kontras tinggi & teks besar, serta *reduced motion*
+- [x] **Interaksi & Grafik Baru**: scrubbing grafik tren + haptik + tombol stepper, *sliding pill* rentang waktu, *skeleton loading* berstruktur, dan *empty state* editorial
+
+---
+
+## v2.0.1 *(Dirilis)*
+- [x] **Pemilih Jam Interaktif (`TimePicker`)**: ganti isian jam manual (misal `07:00, 19:00` di jadwal obat) dengan pemilih jam interaktif (chip jam yang bisa ditambah/ubah/hapus via `TimePicker` Material 3)
+- [x] **Tombol `Catat Obat` & `Tambah Jadwal` di Bawah Layar Tab Obat**: pindahkan kedua tombol aksi dari header atas ke bagian bawah layar (seperti v1.5.4) agar header **Pengingat Obat** bersih dan mudah dijangkau ibu jari
+- [x] **Detail Rentang Nilai Normal & Tidak Normal pada Ambang Nilai**: tampilkan rincian lengkap batas nilai normal, waspada/berisiko, dan tinggi di bottom sheet **Ambang Nilai** Tekanan Darah (serta semua metrik lainnya) menyesuaikan standar rujukan yang sedang aktif
+- [x] **Pemilih Tanggal (`DatePicker`) pada Jadwal Kontrol & Cek Lab**: ganti pertanyaan *"Berapa hari dari hari ini?"* di form **Jadwal Kontrol Baru** dengan kalender pemilih tanggal langsung (`DatePicker`)
+- [x] **Penampil Foto Layar Penuh (Zoom & Geser) di Foto Lab & Resep**: ketuk kartu lampiran foto lab/resep untuk membuka pratinjau ukuran penuh yang bisa di-zoom (*pinch-to-zoom* & geser), ditambah form judul/kategori/catatan, pilihan Kamera/Galeri, serta konfirmasi sebelum hapus
+- [x] **Layar Pembaruan Aplikasi Bergaya Morphe Manager**: halaman pembaruan penuh (bukan dialog polos) dengan header ikon + versi, kartu ringkasan transisi versi (`vX -> vY`), jumlah rilis baru, chip kategori (**Fitur Baru**, **Perbaikan**, **Optimasi**), timeline rilis vertikal *expandable* dengan kartu daftar perubahan ter-parse dari GitHub Releases, serta 2 tombol pill bawah (**GitHub** & **Unduh & Pasang** dengan progres unduhan)
 
 ---
 

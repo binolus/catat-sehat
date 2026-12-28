@@ -698,4 +698,133 @@ object HealthClassifier {
             0.88f
         )
     }
+
+    // ─── Reference Threshold Rows for Info Sheet (all 11 metrics, standard-aware) ───
+    data class ThresholdRow(
+        val label: String,
+        val range: String,
+        val level: StatusLevel
+    )
+
+    fun thresholdRows(type: MetricCardType, profile: UserProfile): List<ThresholdRow> = when (type) {
+        MetricCardType.BLOOD_PRESSURE -> when (profile.bpStandard) {
+            BpStandard.KEMENKES_ESC -> listOf(
+                ThresholdRow("Rendah (Hipotensi)", "< 90 / < 60 mmHg", StatusLevel.LOW),
+                ThresholdRow("Optimal", "< 120 / < 80 mmHg", StatusLevel.NORMAL),
+                ThresholdRow("Normal", "120-129 / 80-84 mmHg", StatusLevel.NORMAL),
+                ThresholdRow("Normal Berisiko", "130-139 / 85-89 mmHg", StatusLevel.RISK),
+                ThresholdRow("Hipertensi", ">= 140 / >= 90 mmHg", StatusLevel.HIGH),
+                ThresholdRow("Detak Jantung Normal", "60 - 100 bpm", StatusLevel.HEART)
+            )
+            BpStandard.ACC_AHA -> listOf(
+                ThresholdRow("Rendah (Hipotensi)", "< 90 / < 60 mmHg", StatusLevel.LOW),
+                ThresholdRow("Normal", "< 120 & < 80 mmHg", StatusLevel.NORMAL),
+                ThresholdRow("Meningkat (Elevated)", "120-129 & < 80 mmHg", StatusLevel.RISK),
+                ThresholdRow("Hipertensi Tahap 1", "130-139 atau 80-89 mmHg", StatusLevel.HIGH),
+                ThresholdRow("Hipertensi Tahap 2", ">= 140 atau >= 90 mmHg", StatusLevel.HIGH),
+                ThresholdRow("Detak Jantung Normal", "60 - 100 bpm", StatusLevel.HEART)
+            )
+            BpStandard.JNC7 -> listOf(
+                ThresholdRow("Rendah (Hipotensi)", "< 90 / < 60 mmHg", StatusLevel.LOW),
+                ThresholdRow("Normal", "< 120 & < 80 mmHg", StatusLevel.NORMAL),
+                ThresholdRow("Prehipertensi", "120-139 atau 80-89 mmHg", StatusLevel.RISK),
+                ThresholdRow("Hipertensi", ">= 140 atau >= 90 mmHg", StatusLevel.HIGH),
+                ThresholdRow("Detak Jantung Normal", "60 - 100 bpm", StatusLevel.HEART)
+            )
+        }
+        MetricCardType.BMI -> {
+            val (_, maxN) = bmiNormalBand(profile.bmiStandard)
+            val maxOver = bmiOverweightMax(profile.bmiStandard)
+            listOf(
+                ThresholdRow("Kurus", "< 18,5 kg/m²", StatusLevel.LOW),
+                ThresholdRow("Normal (Ideal)", "18,5 - ${fmt1(maxN)} kg/m²", StatusLevel.NORMAL),
+                ThresholdRow("Gemuk (Berlebih)", "${fmt1(maxN + 0.1)} - ${fmt1(maxOver)} kg/m²", StatusLevel.RISK),
+                ThresholdRow("Obesitas", if (profile.bmiStandard == BmiStandard.KEMENKES) "> ${fmt1(maxOver)} kg/m²" else ">= ${fmt1(maxOver + 0.1)} kg/m²", StatusLevel.HIGH)
+            )
+        }
+        MetricCardType.BLOOD_SUGAR -> {
+            val puasaMax = if (profile.bloodSugarStandard == BloodSugarStandard.WHO_IDF) 109 else 99
+            listOf(
+                ThresholdRow("Rendah (Hipoglikemia)", "< 70 mg/dL", StatusLevel.LOW),
+                ThresholdRow("Puasa Normal", "70 - $puasaMax mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Puasa Berisiko", "${puasaMax + 1} - 125 mg/dL", StatusLevel.RISK),
+                ThresholdRow("Puasa Tinggi", ">= 126 mg/dL", StatusLevel.HIGH),
+                ThresholdRow("Sewaktu / 2 Jam PP Normal", "70 - 139 mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Sewaktu / 2 Jam PP Berisiko", "140 - 199 mg/dL", StatusLevel.RISK),
+                ThresholdRow("Sewaktu / 2 Jam PP Tinggi", ">= 200 mg/dL", StatusLevel.HIGH)
+            )
+        }
+        MetricCardType.CHOLESTEROL -> {
+            val totLim = if (profile.cholesterolStandard == CholesterolStandard.WHO_ESC) 190 else 200
+            val ldlLim = if (profile.cholesterolStandard == CholesterolStandard.WHO_ESC) 116 else 130
+            val hdlMin = hdlNormalMin(profile.gender, profile.cholesterolStandard).roundToInt()
+            listOf(
+                ThresholdRow("Kolesterol Total Normal", "< $totLim mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Total Batas Tinggi", "$totLim - 239 mg/dL", StatusLevel.RISK),
+                ThresholdRow("Total Tinggi", ">= 240 mg/dL", StatusLevel.HIGH),
+                ThresholdRow("LDL Optimal / Normal", "< $ldlLim mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("LDL Tinggi", ">= 160 mg/dL", StatusLevel.HIGH),
+                ThresholdRow("HDL Normal (${profile.gender.label})", ">= $hdlMin mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Trigliserida Normal", "< 150 mg/dL", StatusLevel.NORMAL)
+            )
+        }
+        MetricCardType.URIC_ACID -> {
+            val (minU, maxU) = uricAcidNormalBand(profile.gender, profile.uricAcidStandard)
+            listOf(
+                ThresholdRow("Rendah", "< ${fmt1(minU)} mg/dL", StatusLevel.LOW),
+                ThresholdRow("Normal (${profile.gender.label})", "${fmt1(minU)} - ${fmt1(maxU)} mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Tinggi (Hiperurisemia)", "> ${fmt1(maxU)} mg/dL", StatusLevel.HIGH)
+            )
+        }
+        MetricCardType.LIVER -> {
+            val sg = sgotNormalMax(profile.gender, profile.liverStandard).roundToInt()
+            val sp = sgptNormalMax(profile.gender, profile.liverStandard).roundToInt()
+            listOf(
+                ThresholdRow("SGOT (AST) Normal", "<= $sg U/L", StatusLevel.NORMAL),
+                ThresholdRow("SGOT Meningkat Ringan", "${sg + 1} - ${sg * 2} U/L", StatusLevel.RISK),
+                ThresholdRow("SGOT Tinggi", "> ${sg * 2} U/L", StatusLevel.HIGH),
+                ThresholdRow("SGPT (ALT) Normal", "<= $sp U/L", StatusLevel.NORMAL),
+                ThresholdRow("SGPT Meningkat Ringan", "${sp + 1} - ${sp * 2} U/L", StatusLevel.RISK),
+                ThresholdRow("SGPT Tinggi", "> ${sp * 2} U/L", StatusLevel.HIGH)
+            )
+        }
+        MetricCardType.KIDNEY -> {
+            val (uMin, uMax) = ureumNormalBand(profile.kidneyStandard)
+            val (cMin, cMax) = creatinineNormalBand(profile.gender, profile.kidneyStandard)
+            listOf(
+                ThresholdRow("Ureum Normal", "${fmt1(uMin)} - ${fmt1(uMax)} mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Ureum Tinggi", "> ${fmt1(uMax + 20)} mg/dL", StatusLevel.HIGH),
+                ThresholdRow("Kreatinin Normal (${profile.gender.label})", "${fmt2(cMin)} - ${fmt2(cMax)} mg/dL", StatusLevel.NORMAL),
+                ThresholdRow("Kreatinin Meningkat Ringan", "${fmt2(cMax)} - ${fmt2(cMax + 0.5)} mg/dL", StatusLevel.RISK),
+                ThresholdRow("Kreatinin Tinggi", "> ${fmt2(cMax + 0.5)} mg/dL", StatusLevel.HIGH)
+            )
+        }
+        MetricCardType.HBA1C -> listOf(
+            ThresholdRow("Normal", "< 5,7%", StatusLevel.NORMAL),
+            ThresholdRow("Pradiabetes", "5,7 - 6,4%", StatusLevel.RISK),
+            ThresholdRow("Tinggi (Ambang Diabetes)", ">= 6,5%", StatusLevel.HIGH)
+        )
+        MetricCardType.SPO2_TEMP -> listOf(
+            ThresholdRow("SpO2 Normal", "95 - 100%", StatusLevel.NORMAL),
+            ThresholdRow("SpO2 Perlu Perhatian", "92 - 94%", StatusLevel.RISK),
+            ThresholdRow("SpO2 Rendah", "< 92%", StatusLevel.HIGH),
+            ThresholdRow("Suhu Normal", "36,0 - 37,5 °C", StatusLevel.NORMAL),
+            ThresholdRow("Suhu Subfebris / Hangat", "37,6 - 38,0 °C", StatusLevel.RISK),
+            ThresholdRow("Demam", "> 38,0 °C", StatusLevel.HIGH)
+        )
+        MetricCardType.SLEEP -> listOf(
+            ThresholdRow("Kurang Tidur", "< 6 jam", StatusLevel.HIGH),
+            ThresholdRow("Cukup Ringan", "6 - 7 jam", StatusLevel.RISK),
+            ThresholdRow("Optimal (Dewasa)", "7 - 9 jam", StatusLevel.NORMAL),
+            ThresholdRow("Berlebih", "> 9 jam", StatusLevel.LOW)
+        )
+        MetricCardType.WAIST -> {
+            val lim = if (profile.gender == Gender.FEMALE) 80 else 90
+            listOf(
+                ThresholdRow("Normal (${profile.gender.label})", "<= $lim cm", StatusLevel.NORMAL),
+                ThresholdRow("Berisiko Metabolik", "${lim + 1} - ${lim + 10} cm", StatusLevel.RISK),
+                ThresholdRow("Tinggi", "> ${lim + 10} cm", StatusLevel.HIGH)
+            )
+        }
+    }
 }
