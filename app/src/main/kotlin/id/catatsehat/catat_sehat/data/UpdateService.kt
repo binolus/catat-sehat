@@ -209,6 +209,7 @@ object UpdateService {
         try {
             val total = conn.contentLengthLong
             var downloaded = 0L
+            var lastEmitMs = 0L
             conn.inputStream.use { input ->
                 file.outputStream().use { output ->
                     val buf = ByteArray(16 * 1024)
@@ -217,7 +218,14 @@ object UpdateService {
                         if (read <= 0) break
                         output.write(buf, 0, read)
                         downloaded += read
-                        onProgress(downloaded, total)
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitMs >= 80L || (total > 0 && downloaded >= total)) {
+                            lastEmitMs = now
+                            val snapDl = downloaded
+                            withContext(Dispatchers.Main) {
+                                onProgress(snapDl, total)
+                            }
+                        }
                     }
                 }
             }

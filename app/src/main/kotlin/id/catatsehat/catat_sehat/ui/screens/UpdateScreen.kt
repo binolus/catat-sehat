@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.*
@@ -23,12 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import id.catatsehat.catat_sehat.BuildConfig
 import id.catatsehat.catat_sehat.R
 import id.catatsehat.catat_sehat.data.ReleaseBundle
@@ -70,6 +73,19 @@ fun UpdateScreen(
     var dlBytes by remember { mutableStateOf(0L) }
     var totalBytes by remember { mutableStateOf(0L) }
     val expandedVersions = remember { mutableStateMapOf<String, Boolean>() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val appIconBitmap = remember(ctx) {
+        runCatching {
+            ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
+                ?.toBitmap(width = 144, height = 144)
+                ?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    fun showLocalMessage(msg: String) {
+        onMessage(msg)
+        scope.launch { snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short) }
+    }
 
     fun loadReleases() {
         scope.launch {
@@ -92,6 +108,7 @@ fun UpdateScreen(
 
     Scaffold(
         containerColor = p.canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Row(
                 modifier = Modifier
@@ -105,11 +122,20 @@ fun UpdateScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = p.textPrimary)
                 }
                 Spacer(Modifier.width(4.dp))
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
-                    contentDescription = "Catat Sehat",
-                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                )
+                if (appIconBitmap != null) {
+                    Image(
+                        bitmap = appIconBitmap,
+                        contentDescription = "Catat Sehat",
+                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(p.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = "Catat Sehat", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -153,10 +179,12 @@ fun UpdateScreen(
                     }
                     OuraSecondaryButton(
                         text = "GitHub",
-                        icon = Icons.Outlined.OpenInNew,
+                        icon = Icons.AutoMirrored.Outlined.OpenInNew,
                         onClick = {
                             runCatching {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestRelease.htmlUrl)))
+                            }.onFailure {
+                                showLocalMessage("Tidak dapat membuka tautan GitHub.")
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -185,7 +213,7 @@ fun UpdateScreen(
                                             }
                                         )
                                     }.onFailure {
-                                        onMessage("Gagal mengunduh APK: ${it.message}")
+                                        showLocalMessage("Gagal mengunduh APK: ${it.message}")
                                     }
                                     downloading = false
                                 }
@@ -280,7 +308,7 @@ fun UpdateScreen(
                     }
 
                     // Timeline Releases List
-                    itemsIndexed(b.displayReleases, key = { _, it -> it.version }) { idx, rel ->
+                    itemsIndexed(b.displayReleases, key = { idx, it -> "${idx}_${it.version}" }) { idx, rel ->
                         val isLatest = idx == 0
                         val expanded = expandedVersions[rel.version] ?: isLatest
                         ReleaseTimelineNode(

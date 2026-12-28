@@ -193,5 +193,10 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.0.x`). Seluruh fit
 
 ---
 
+## v2.0.2 *(Dirilis)*
+- [x] **Perbaikan Crash Saat Membuka Layar Pembaruan**: ganti pemuatan ikon aplikasi di layar Pembaruan dari `painterResource(R.mipmap.ic_launcher)` (yang gagal pada adaptive icon XML Android 8+) ke konversi bitmap aman via `ContextCompat.getDrawable(...).toBitmap()`, serta perbarui progres unduhan di Main thread dengan `SnackbarHost` lokal
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).
