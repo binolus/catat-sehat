@@ -1,0 +1,5 @@
+-keepattributes *Annotation*
+-keep class id.catatsehat.catat_sehat.CatatSehatWidgetProvider { *; }
+-keep class id.catatsehat.catat_sehat.data.ReminderReceiver { *; }
+-keep class id.catatsehat.catat_sehat.data.BootReceiver { *; }
+-dontwarn androidx.health.connect.**

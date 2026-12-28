@@ -1,91 +1,66 @@
 <p align="center">
-  <img src="android/app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
+  <img src="app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
 </p>
 
-<h1 align="center">Catat Sehat</h1>
+<h1 align="center">Catat Sehat v2.0</h1>
 
 <p align="center">
-  <strong>Aplikasi pencatatan kesehatan mandiri Android yang 100% offline, ringan, dan privat.</strong><br/>
+  <strong>Aplikasi pencatatan kesehatan mandiri Android (Native Kotlin + Jetpack Compose) yang 100% offline, ultra-ringan (~2 MB), dan privat.</strong><br/>
   Tanpa akun • Tanpa NIK • Tanpa server • Data sepenuhnya di tangan Anda.
 </p>
 
 <p align="center">
   <a href="https://binolus.loc.cc/catat-sehat/">
-    <img src="https://img.shields.io/badge/Website-Catat%20Sehat-132238?style=for-the-badge" alt="Website Catat Sehat" />
+    <img src="https://img.shields.io/badge/Website-Catat%20Sehat-1C1B1A?style=for-the-badge" alt="Website Catat Sehat" />
   </a>
   <a href="https://github.com/binolus/catat-sehat/releases/latest">
-    <img src="https://img.shields.io/github/v/release/binolus/catat-sehat?label=Unduh%20APK&color=1976D2&style=for-the-badge" alt="Unduh APK Terbaru" />
+    <img src="https://img.shields.io/github/v/release/binolus/catat-sehat?label=Unduh%20APK&color=2A72DE&style=for-the-badge" alt="Unduh APK Terbaru" />
   </a>
   <a href="https://github.com/binolus/catat-sehat/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/binolus/catat-sehat/ci.yml?branch=main&label=CI&style=for-the-badge" alt="CI Status" />
   </a>
-  <img src="https://img.shields.io/badge/Platform-Android-04B4AC?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-4A4741?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/binolus/catat-sehat?color=1E9E5A&style=for-the-badge" alt="GPLv3 License" />
+    <img src="https://img.shields.io/github/license/binolus/catat-sehat?color=1F6E43&style=for-the-badge" alt="GPLv3 License" />
   </a>
 </p>
 
 ---
 
-## Tangkapan Layar
+## Yang Baru di v2.0.0
 
-| Beranda & Pengingat Obat | Setup Profil Awal | Tekanan Darah & Tren |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/01_beranda.png" width="220" alt="Beranda Catat Sehat" /> | <img src="docs/screenshots/05_onboarding.png" width="220" alt="Setup Profil Awal" /> | <img src="docs/screenshots/02_tekanan_darah.png" width="220" alt="Tekanan Darah" /> |
+- **Migrasi Penuh ke Native Kotlin & Jetpack Compose:** Ukuran APK universal turun drastis dari ~68 MB (Flutter universal) / ~25 MB (`arm64-v8a`) menjadi hanya **~2 MB universal**, dengan waktu buka instan dan konsumsi RAM jauh lebih hemat.
+- **Overhaul Desain Oura Warm-Paper Wellness (`DESIGN.md`):** Kanvas kertas hangat (`#F7F1E8`) dan *Dark Ink-World* (`#101012`) yang tenang, disiplin 1 aksen Action Blue (`#2A72DE`) khusus CTA utama, mode **Kontras Tinggi** & **Teks Besar**, serta dukungan *reduced motion*.
+- **Interaksi & Grafik Baru:** Grafik tren interaktif dengan *scrubbing* haptik + tombol stepper aksesibel, *sliding pill* pemilih rentang, *skeleton loading* berstruktur, dan *empty state* editorial.
+- **Upgrade Langsung dari v1.5.4:** Memakai `applicationId`, kunci penandatanganan, database SQLite v17 (`app_flutter/catat_sehat.db`), serta format cadangan `.catatsehat` (Gzip + AES-256-GCM) yang kompatibel penuh dengan versi v1.x.
 
-| Kolesterol & Profil Lipid | Profil & Privasi Lokal | Catatan Rilis (Offline) |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/03_kolesterol_lipid.png" width="220" alt="Kolesterol & Profil Lipid" /> | <img src="docs/screenshots/04_profil.png" width="220" alt="Profil Privat" /> | <img src="docs/screenshots/06_catatan_rilis.png" width="220" alt="Catatan Rilis Offline" /> |
+> Kode sumber versi Flutter lama (v1.5.4) tetap diarsipkan pada branch `v1-flutter`.
 
 ---
 
 ## Fitur Utama
 
-- **Dasbor Kesehatan Kustom**: pantau seluruh metrik dari satu layar, lengkap dengan pengaturan urutan & visibilitas kartu (`Atur`).
-- **7 Metrik Kesehatan + Standar Rujukan Klinis yang Dapat Dipilih**: cocokkan klasifikasi aplikasi dengan lembar hasil laboratorium atau pedoman klinis pilihan Anda.
-- **Pengingat Minum Obat**: atur jadwal minum obat harian, aturan makan, notifikasi lokal, serta centang kepatuhan harian.
-- **Privasi Penuh & Kunci Aplikasi**: seluruh data tersimpan lokal di SQLite perangkat; cukup foto & nama panggilan, plus **Kunci Biometrik / PIN** bawaan perangkat.
-- **Backup Unik `.catatsehat` (Android SAF)**: terkompresi Gzip dengan **opsional enkripsi AES-256-GCM (PBKDF2 100.000 iterasi)** — simpan atau pulihkan langsung ke **Google Drive**, OneDrive, atau memori HP lewat pemilih berkas Android tanpa login cloud di dalam aplikasi.
-- **Ekspor Ringkasan PDF untuk Dokter**: buat laporan ringkas (30 hari / 90 hari / seluruh riwayat) dalam sekali ketuk.
-- **Cek Pembaruan Otomatis**: periksa dan pasang rilis APK terbaru langsung dari GitHub Releases lewat menu **Profil → Cek Pembaruan Aplikasi**.
-
----
-
-## 7 Metrik & Standar Rujukan yang Didukung
-
-| Metrik | Parameter | Pilihan Standar Rujukan |
-| :--- | :--- | :--- |
-| **Tinggi & Berat Badan (IMT)** | Tinggi, Berat, IMT | Kemenkes RI, WHO Asia-Pasifik, WHO Global |
-| **Tekanan Darah** | Sistolik, Diastolik, Detak Jantung | Kemenkes RI / ESC-ESH / InaSH, ACC/AHA, JNC 7 |
-| **Gula Darah** | Sewaktu, Puasa, 2 Jam PP | PERKENI / ADA, WHO / IDF |
-| **Kolesterol & Profil Lipid** | Total *(wajib)*, LDL, HDL, Trigliserida *(opsional)* | Kemenkes RI / NCEP ATP III / AHA, WHO / ESC |
-| **Asam Urat** | Kadar Asam Urat (berbasis gender) | Kemenkes RI / RSUP, Roche / BioSystems, POCT |
-| **Fungsi Hati** | SGOT (AST) & SGPT (ALT) | IFCC / DiaSys, Kemenkes 2011, Roche Cobas, IFCC P-5-P |
-| **Fungsi Ginjal** | Ureum & Kreatinin | Kemenkes / Lab RS (Jaffé), Roche Jaffé Gen.2, Enzimatik IDMS |
-
----
-
-## Cara Pasang (Android)
-
-1. Buka halaman [**Releases Terbaru**](https://github.com/binolus/catat-sehat/releases/latest) dan unduh file `catat-sehat-v*.apk`.
-2. Buka file APK di perangkat Android Anda (izinkan *Pasang aplikasi tidak dikenal* jika diminta).
-3. Untuk pembaruan berikutnya, buka **Profil → Cek Pembaruan Aplikasi** — data catatan & jadwal obat tetap aman saat diperbarui.
+- **Dasbor Kesehatan Kustom:** Pantau 7 metrik utama + 4 metrik tambahan (HbA1c, SpO2 & Suhu, Tidur, Lingkar Perut) dengan pengaturan urutan & visibilitas kartu (`Atur`).
+- **7 Standar Rujukan Klinis yang Dapat Dipilih:** Kemenkes RI, WHO Asia-Pasifik, WHO Global, ESC-ESH/InaSH, ACC/AHA, JNC 7, PERKENI/ADA, WHO/IDF, NCEP ATP III, WHO/ESC, RSUP, POCT, IRA/ACR, IFCC DiaSys, Roche Cobas, dan IFCC P-5-P.
+- **Pengingat Minum Obat & Insidental (PRN):** Jadwal rutin, durasi terbatas (misal antibiotik 5 hari), pemantauan sisa stok + notifikasi lokal, dan catatan obat insidental.
+- **Multi-Profil Keluarga & Privasi Lokal:** Kelola profil anggota keluarga terpisah secara offline, dilengkapi **Kunci Biometrik / PIN** bawaan Android.
+- **Cadangan `.catatsehat` (Android SAF):** Kompresi Gzip + opsional enkripsi **AES-256-GCM (PBKDF2-HMAC-SHA256 100.000 iterasi)**, simpan/pulihkan langsung ke Google Drive, OneDrive, atau memori HP.
+- **Laporan PDF Dokter, Mode HBPM 7 Hari, Kontrol & Lab, Lampiran Foto Lab/Resep, Android Health Connect, dan Home Screen Widget.**
 
 ---
 
 ## Build dari Source
 
-Prasyarat: **Flutter 3.50+** (Dart 3.14+), **JDK 21**, dan **Android SDK 37**.
+Prasyarat: **JDK 21** dan **Android SDK 36**.
 
 ```bash
 git clone https://github.com/binolus/catat-sehat.git
 cd catat-sehat
-flutter pub get
-flutter test
-flutter build apk --release
+./gradlew testReleaseUnitTest
+./gradlew assembleRelease
 ```
 
-> Untuk menandatangani rilis produksi dengan keystore sendiri, buat `android/key.properties` berisi `storePassword`, `keyPassword`, `keyAlias`, dan `storeFile` (file ini sudah masuk `.gitignore`).
+> Untuk menandatangani rilis produksi dengan keystore sendiri, buat `key.properties` di root repo berisi `storePassword`, `keyPassword`, `keyAlias`, dan `storeFile` (file ini masuk `.gitignore`).
 
 ---
 
@@ -93,14 +68,6 @@ flutter build apk --release
 
 Catat Sehat adalah alat bantu pencatatan mandiri, **bukan alat diagnosis medis**. Konsultasikan hasil pemeriksaan laboratorium maupun keputusan pengobatan dengan dokter atau tenaga kesehatan.
 
-## Catatan Pengembangan
-
-Sebagian besar penulisan kode pada proyek ini dibantu oleh AI menggunakan **OpenCode**. Meski demikian, seluruh fitur, alur pemakaian, dan rilis APK selalu diuji secara mandiri di perangkat Android pribadi sebelum dipublikasikan.
-
-## Roadmap
-
-Lihat rencana pengembangan `v1.1.0` – `v1.5.0` di [ROADMAP.md](ROADMAP.md).
-
 ## Lisensi
 
-Dirilis di bawah lisensi **GNU General Public License v3.0 (GPLv3)** — lihat file [LICENSE](LICENSE).
+Dirilis di bawah lisensi **GNU General Public License v3.0 (GPLv3)**, lihat file [LICENSE](LICENSE).
