@@ -44,16 +44,24 @@ class StatusRangeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _RangeBarPainter(
-          segmentColors: segmentColors,
-          position: position.clamp(0.03, 0.97),
-          caretColor: cs.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF4B5563),
-        ),
-      ),
+    final target = position.clamp(0.03, 0.97);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: target),
+      duration: AppMotion.duration(context, AppMotion.gentle),
+      curve: AppMotion.curve(context),
+      builder: (context, animatedPos, _) {
+        return SizedBox(
+          height: height,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _RangeBarPainter(
+              segmentColors: segmentColors,
+              position: animatedPos,
+              caretColor: cs.stone,
+            ),
+          ),
+        );
+      },
     );
   }
 }

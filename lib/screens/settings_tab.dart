@@ -53,12 +53,10 @@ class _ScopeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: selected
-              ? cs.primary.withValues(alpha: 0.10)
-              : cs.surfaceAlt,
+          color: selected ? cs.cardBg : cs.surfaceAlt,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? cs.primary : cs.border,
+            color: selected ? cs.stone : cs.border,
             width: selected ? 1.6 : cs.borderWidth,
           ),
         ),
@@ -70,7 +68,7 @@ class _ScopeChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: selected ? cs.primary : cs.textPrimary,
+                color: cs.textPrimary,
               ),
             ),
             const SizedBox(height: 2),

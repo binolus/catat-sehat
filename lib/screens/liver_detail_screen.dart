@@ -417,17 +417,17 @@ class _LiverDetailScreenState extends State<LiverDetailScreen> {
           IconButton(
             tooltip: 'Tambah Pencatatan',
             onPressed: () => _openForm(),
-            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.stone),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.stone),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
               children: [

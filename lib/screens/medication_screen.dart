@@ -1485,9 +1485,9 @@ class _MedicationScreenState extends State<MedicationScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: cs.primary,
-          unselectedLabelColor: cs.textSecondary,
-          indicatorColor: cs.primary,
+          labelColor: cs.textPrimary,
+          unselectedLabelColor: cs.textMuted,
+          indicatorColor: cs.textPrimary,
           tabs: const [
             Tab(text: 'Hari Ini'),
             Tab(text: 'Jadwal'),
@@ -1496,7 +1496,7 @@ class _MedicationScreenState extends State<MedicationScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : TabBarView(
               controller: _tabController,
               children: [

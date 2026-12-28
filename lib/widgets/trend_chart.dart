@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../models/health_models.dart';
@@ -220,6 +221,15 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
     return DateFormat('d MMM yyyy, HH:mm').format(pt.date);
   }
 
+  void _stepSelection(int delta, List<ChartPoint> points, int currentIdx) {
+    if (points.length <= 1) return;
+    final next = (currentIdx + delta).clamp(0, points.length - 1);
+    if (next != currentIdx) {
+      HapticFeedback.selectionClick();
+      setState(() => _selectedIndex = next);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
@@ -230,12 +240,20 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
             ? _selectedIndex!
             : points.length - 1);
 
+    // Earth-tone chart primary line (keeps Action Blue exclusive to CTAs)
     final primaryCol = widget.primaryColor == AppColors.primary
-        ? cs.primary
+        ? (cs.isDark ? const Color(0xFF8AB594) : AppColors.forest)
         : cs.statusFg(widget.primaryColor);
     final secondaryCol = widget.secondaryColor != null
-        ? cs.statusFg(widget.secondaryColor!)
+        ? (widget.secondaryColor == AppColors.teal
+            ? (cs.isDark ? const Color(0xFFD9B26F) : AppColors.ochre)
+            : cs.statusFg(widget.secondaryColor!))
         : null;
+
+    final rangeIdx = ChartRange.values.indexOf(widget.range);
+    final rangeCount = ChartRange.values.length;
+    final pillAlignX =
+        rangeCount <= 1 ? 0.0 : -1.0 + (2.0 * rangeIdx / (rangeCount - 1));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,44 +267,73 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                 _LegendDot(color: primaryCol, label: widget.primaryLabel),
                 const SizedBox(width: 14),
                 _LegendDot(
-                  color: secondaryCol ?? AppColors.teal,
+                  color: secondaryCol ?? AppColors.ochre,
                   label: widget.secondaryLabel!,
                 ),
               ],
             ),
           ),
+        // Gentler Streak-inspired floating readout pill with accessible steppers
         if (activeIdx != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 10),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: cs.surfaceAlt,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: cs.border, width: cs.borderWidth),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.circle, size: 8, color: primaryCol),
-                  const SizedBox(width: 8),
+                  if (points.length > 1)
+                    _StepButton(
+                      icon: Icons.chevron_left_rounded,
+                      tooltip: 'Titik sebelumnya',
+                      enabled: activeIdx > 0,
+                      onTap: () => _stepSelection(-1, points, activeIdx),
+                    ),
                   Expanded(
-                    child: Text(
-                      points[activeIdx].tooltipText,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: cs.textPrimary,
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.duration(context, AppMotion.fast),
+                      child: Row(
+                        key: ValueKey('${activeIdx}_${points[activeIdx].tooltipText}'),
+                        children: [
+                          Icon(Icons.circle, size: 8, color: primaryCol),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              points[activeIdx].tooltipText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: cs.textPrimary,
+                                fontFeatures: AppText.tabular,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatTooltipDate(points[activeIdx]),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: cs.textSecondary,
+                              fontFeatures: AppText.tabular,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatTooltipDate(points[activeIdx]),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: cs.textSecondary,
+                  if (points.length > 1)
+                    _StepButton(
+                      icon: Icons.chevron_right_rounded,
+                      tooltip: 'Titik berikutnya',
+                      enabled: activeIdx < points.length - 1,
+                      onTap: () => _stepSelection(1, points, activeIdx),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -300,8 +347,8 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                     children: [
                       Icon(
                         Icons.show_chart_rounded,
-                        size: 38,
-                        color: cs.textMuted.withValues(alpha: 0.6),
+                        size: 36,
+                        color: cs.textMuted.withValues(alpha: 0.65),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -348,48 +395,72 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
                 ),
         ),
         const SizedBox(height: 14),
-        // Segmented range selector: Hari | Minggu | Bulan | 1 Tahun
+        // Dropset-inspired sliding pill range selector: Hari | Minggu | Bulan | 1 Tahun
         Container(
+          height: 44,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: cs.segmentTrack,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(999),
           ),
-          child: Row(
-            children: ChartRange.values.map((r) {
-              final selected = r == widget.range;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => widget.onRangeChanged(r),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Stack(
+            children: [
+              AnimatedAlign(
+                duration: AppMotion.duration(context, AppMotion.standard),
+                curve: AppMotion.curve(context),
+                alignment: Alignment(pillAlignX, 0),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / rangeCount,
+                  heightFactor: 1.0,
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: selected ? cs.cardBg : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: selected && !cs.isDark
-                          ? [
+                      color: cs.cardBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: cs.isHighContrast
+                          ? Border.all(color: cs.border, width: 1.2)
+                          : null,
+                      boxShadow: cs.isDark
+                          ? null
+                          : [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.06),
+                                color: const Color(0xFF1C1B1A)
+                                    .withValues(alpha: 0.06),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
-                              )
-                            ]
-                          : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      r.label,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? cs.primary : cs.textSecondary,
-                      ),
+                              ),
+                            ],
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+              Row(
+                children: ChartRange.values.map((r) {
+                  final selected = r == widget.range;
+                  return Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        if (!selected) {
+                          HapticFeedback.selectionClick();
+                          widget.onRangeChanged(r);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(999),
+                      child: Center(
+                        child: Text(
+                          r.label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? cs.textPrimary : cs.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
           ),
         ),
       ],
@@ -413,7 +484,44 @@ class _HealthTrendChartState extends State<HealthTrendChart> {
         best = i;
       }
     }
-    setState(() => _selectedIndex = best);
+    if (_selectedIndex != best) {
+      HapticFeedback.selectionClick();
+      setState(() => _selectedIndex = best);
+    }
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _StepButton({
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled ? cs.stone : cs.textMuted.withValues(alpha: 0.35),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -511,7 +619,7 @@ class _TrendChartPainter extends CustomPainter {
       return plotRect.left + (index / (points.length - 1)) * plotRect.width;
     }
 
-    // Normal green zone band
+    // Normal earth-sage zone band
     if (normalMin != null && normalMax != null) {
       final bandTop = yFor(normalMax!);
       final bandBottom = yFor(normalMin!);
@@ -524,7 +632,7 @@ class _TrendChartPainter extends CustomPainter {
       );
     }
 
-    // Horizontal grid lines + Y axis ticks
+    // Horizontal hairline grid lines + Y axis ticks
     const tickCount = 5;
     final axisPaint = Paint()
       ..color = palette.border
@@ -534,14 +642,19 @@ class _TrendChartPainter extends CustomPainter {
       final frac = i / tickCount;
       final val = minY + frac * (maxY - minY);
       final y = plotRect.bottom - frac * plotRect.height;
-      canvas.drawLine(Offset(plotRect.left, y), Offset(plotRect.right, y), axisPaint);
+      canvas.drawLine(
+          Offset(plotRect.left, y), Offset(plotRect.right, y), axisPaint);
 
       final label =
           (maxY - minY) <= 20 ? val.toStringAsFixed(1) : val.round().toString();
       final tp = TextPainter(
         text: TextSpan(
           text: label,
-          style: TextStyle(fontSize: 11, color: palette.textSecondary),
+          style: TextStyle(
+            fontSize: 11,
+            color: palette.textSecondary,
+            fontFeatures: AppText.tabular,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: leftPad - 6);
@@ -566,7 +679,7 @@ class _TrendChartPainter extends CustomPainter {
     // Dashed vertical cursor at selected point
     final selX = xFor(selectedIndex);
     final dashPaint = Paint()
-      ..color = palette.textMuted
+      ..color = palette.stone.withValues(alpha: 0.55)
       ..strokeWidth = 1.2;
     for (double y = plotRect.top; y < plotRect.bottom; y += 7) {
       canvas.drawLine(
@@ -614,7 +727,9 @@ class _TrendChartPainter extends CustomPainter {
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w400,
-            color: i == selectedIndex ? palette.textPrimary : palette.textSecondary,
+            color: i == selectedIndex
+                ? palette.textPrimary
+                : palette.textSecondary,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -654,7 +769,7 @@ class _TrendChartPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = color.withValues(alpha: palette.isDark ? 0.72 : 0.45)
+          ..color = color.withValues(alpha: palette.isDark ? 0.8 : 0.62)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.4
           ..strokeCap = StrokeCap.round,
@@ -664,12 +779,13 @@ class _TrendChartPainter extends CustomPainter {
     for (final (idx, pos) in offsets) {
       final isSel = idx == selectedIndex;
       if (isSel) {
-        canvas.drawCircle(pos, 9, Paint()..color = color.withValues(alpha: 0.24));
+        canvas.drawCircle(
+            pos, 9.5, Paint()..color = color.withValues(alpha: 0.22));
       }
-      canvas.drawCircle(pos, isSel ? 5.5 : 4.2, Paint()..color = color);
+      canvas.drawCircle(pos, isSel ? 5.5 : 4.0, Paint()..color = color);
       canvas.drawCircle(
         pos,
-        isSel ? 5.5 : 4.2,
+        isSel ? 5.5 : 4.0,
         Paint()
           ..color = palette.cardBg
           ..style = PaintingStyle.stroke

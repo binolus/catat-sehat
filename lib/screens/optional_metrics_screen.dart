@@ -167,7 +167,7 @@ class _Hba1cDetailScreenState extends State<Hba1cDetailScreen> {
       backgroundColor: cs.pageBg,
       appBar: AppBar(title: const Text('HbA1c (Rata-Rata Gula 3 Bulan)')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: [
@@ -400,7 +400,7 @@ class _Spo2TempDetailScreenState extends State<Spo2TempDetailScreen> {
       backgroundColor: cs.pageBg,
       appBar: AppBar(title: const Text('SpO2 & Suhu Tubuh')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: [
@@ -636,7 +636,7 @@ class _SleepDetailScreenState extends State<SleepDetailScreen> {
       backgroundColor: cs.pageBg,
       appBar: AppBar(title: const Text('Durasi & Pola Tidur')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: [
@@ -836,7 +836,7 @@ class _WaistDetailScreenState extends State<WaistDetailScreen> {
       backgroundColor: cs.pageBg,
       appBar: AppBar(title: const Text('Lingkar Perut (Kemenkes RI)')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: [

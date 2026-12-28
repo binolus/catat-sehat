@@ -214,34 +214,32 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   width: 78,
                   height: 78,
                   decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
+                    color: cs.surfaceAlt,
                     shape: BoxShape.circle,
+                    border: Border.all(color: cs.border, width: cs.borderWidth),
                   ),
                   child: Icon(
                     Icons.lock_outline_rounded,
-                    size: 38,
-                    color: cs.primary,
+                    size: 34,
+                    color: cs.stone,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 Text(
                   'Catat Sehat Terkunci',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: cs.textPrimary,
-                  ),
+                  style: AppText.editorialTitle(cs, size: 24),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Gunakan sidik jari, wajah, atau PIN perangkat untuk membuka catatan kesehatan Anda.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
+                    height: 1.45,
                     color: cs.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _authenticating ? null : _unlock,
                   icon: const Icon(Icons.fingerprint_rounded),

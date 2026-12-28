@@ -407,17 +407,17 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
           IconButton(
             tooltip: 'Tambah Pencatatan',
             onPressed: () => _openForm(),
-            icon: Icon(Icons.add_circle_outline_rounded, color: cs.primary),
+            icon: Icon(Icons.add_circle_outline_rounded, color: cs.stone),
           ),
           IconButton(
             tooltip: 'Info Ambang Nilai',
             onPressed: _showInfo,
-            icon: Icon(Icons.info_outline_rounded, color: cs.primary),
+            icon: Icon(Icons.info_outline_rounded, color: cs.stone),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const DetailScreenSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
               children: [
@@ -487,10 +487,10 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                           children: [
                             Text(
                               '${latest.systolic} / ${latest.diastolic}',
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: cs.textPrimary,
+                              style: AppText.metricValue(
+                                cs.textPrimary,
+                                size: 28,
+                                weight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -525,40 +525,13 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                     ),
                   )
                 else
-                  Container(
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceAlt,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: cs.border, width: cs.borderWidth),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(Icons.favorite_border_rounded,
-                            size: 40, color: cs.primary),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Belum ada catatan tekanan darah',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: cs.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Catat sistolik, diastolik, dan detak jantung (bpm).',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: cs.textSecondary),
-                        ),
-                        const SizedBox(height: 14),
-                        FilledButton.icon(
-                          onPressed: () => _openForm(),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Tambah Pencatatan'),
-                        ),
-                      ],
-                    ),
+                  EditorialEmptyState(
+                    icon: Icons.favorite_border_rounded,
+                    title: 'Belum ada catatan tekanan darah',
+                    subtitle:
+                        'Catat sistolik, diastolik, dan detak jantung (bpm).',
+                    actionLabel: 'Tambah Pencatatan',
+                    onAction: () => _openForm(),
                   ),
                 const SizedBox(height: 18),
                 Row(
@@ -759,10 +732,8 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                   },
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: const StadiumBorder(),
                   ),
                   icon: const Icon(Icons.timer_outlined, size: 18),
                   label: const Text(
@@ -781,10 +752,8 @@ class _BpDetailScreenState extends State<BpDetailScreen> {
                   onPressed: () => _openForm(),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: const StadiumBorder(),
                   ),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text(
@@ -821,13 +790,14 @@ class _SubTab extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: AppMotion.duration(context, AppMotion.fast),
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: active ? cs.primary : cs.border,
-                width: active ? 2.5 : 1,
+                color: active ? cs.textPrimary : cs.border,
+                width: active ? 2.2 : 1,
               ),
             ),
           ),
@@ -837,7 +807,7 @@ class _SubTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? cs.primary : cs.textSecondary,
+              color: active ? cs.textPrimary : cs.textSecondary,
             ),
           ),
         ),

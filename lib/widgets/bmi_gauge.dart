@@ -16,17 +16,25 @@ class BmiGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.cs;
-    return SizedBox(
-      width: size,
-      height: size * 0.62,
-      child: CustomPaint(
-        painter: _BmiGaugePainter(
-          position: position.clamp(0.02, 0.98),
-          needleColor: cs.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF4B5563),
-          hubColor: cs.isDark ? const Color(0xFFF8FAFC) : const Color(0xFF374151),
-          centerBgColor: cs.surfaceAlt,
-        ),
-      ),
+    final target = position.clamp(0.02, 0.98);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: target),
+      duration: AppMotion.duration(context, AppMotion.gentle),
+      curve: AppMotion.curve(context),
+      builder: (context, animatedPos, _) {
+        return SizedBox(
+          width: size,
+          height: size * 0.62,
+          child: CustomPaint(
+            painter: _BmiGaugePainter(
+              position: animatedPos,
+              needleColor: cs.textPrimary,
+              hubColor: cs.stone,
+              centerBgColor: cs.surfaceAlt,
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../data/background_update_checker.dart';
@@ -237,37 +238,37 @@ class _DashboardScreenState extends State<DashboardScreen>
                               'Halo, ${_profile.name}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: cs.textPrimary,
-                              ),
+                              style: AppText.editorialTitle(cs, size: 22),
                             ),
                           ),
                           if (_familyProfiles.length > 1) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             InkWell(
                               onTap: _openFamilyProfiles,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(999),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: cs.primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: cs.surfaceAlt,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: cs.border,
+                                    width: cs.borderWidth,
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.swap_horiz_rounded,
-                                        size: 14, color: cs.primary),
-                                    const SizedBox(width: 3),
+                                        size: 14, color: cs.stone),
+                                    const SizedBox(width: 4),
                                     Text(
                                       'Ganti',
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: cs.primary,
+                                        color: cs.stone,
                                       ),
                                     ),
                                   ],
@@ -382,12 +383,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               Expanded(
                 child: Text(
                   'Status Kesehatan Anda',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: cs.textPrimary,
-                    letterSpacing: -0.2,
-                  ),
+                  style: AppText.editorialTitle(cs, size: 20),
                 ),
               ),
               TextButton.icon(
@@ -402,10 +398,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                   );
                   if (changed == true) _loadAll();
                 },
-                icon: const Icon(Icons.grid_view_rounded, size: 17),
-                label: const Text(
+                icon: Icon(Icons.tune_rounded, size: 17, color: cs.stone),
+                label: Text(
                   'Atur',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: cs.stone,
+                  ),
                 ),
               ),
             ],
@@ -414,21 +413,22 @@ class _DashboardScreenState extends State<DashboardScreen>
 
           // 2-Column Health Cards Grid
           if (visibleCards.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: cs.cardBg,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: cs.border, width: cs.borderWidth),
-                boxShadow: cs.cardShadow,
-              ),
-              child: Center(
-                child: Text(
-                  'Semua kartu disembunyikan. Tekan "Atur" untuk menampilkan.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: cs.textSecondary),
-                ),
-              ),
+            EditorialEmptyState(
+              icon: Icons.grid_view_rounded,
+              title: 'Belum ada kartu yang ditampilkan',
+              subtitle: 'Aktifkan metrik kesehatan yang ingin Anda pantau setiap hari.',
+              actionLabel: 'Atur Kartu',
+              onAction: () async {
+                final changed = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CustomizeCardsScreen(
+                      initialSettings: _cardSettings,
+                    ),
+                  ),
+                );
+                if (changed == true) _loadAll();
+              },
             )
           else
             GridView.builder(
@@ -459,58 +459,67 @@ class _DashboardScreenState extends State<DashboardScreen>
     }) {
       final active = _currentTab == index;
       return Expanded(
-        child: InkWell(
-          onTap: () => setState(() => _currentTab = index),
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? cs.primary.withValues(alpha: 0.14)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(
-                        active ? activeIcon : icon,
-                        size: 23,
-                        color: active ? cs.primary : cs.textMuted,
-                      ),
-                      if (showBadge)
-                        Positioned(
-                          right: -2,
-                          top: -2,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: cs.statusFg(AppColors.highRed),
-                              shape: BoxShape.circle,
+        child: Semantics(
+          button: true,
+          selected: active,
+          label: label,
+          child: InkWell(
+            onTap: () {
+              if (_currentTab != index) {
+                HapticFeedback.selectionClick();
+                setState(() => _currentTab = index);
+              }
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    curve: AppMotion.curve(context),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: active ? cs.surfaceAlt : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          active ? activeIcon : icon,
+                          size: 22,
+                          color: active ? cs.textPrimary : cs.textMuted,
+                        ),
+                        if (showBadge)
+                          Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: cs.statusFg(AppColors.highRed),
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? cs.primary : cs.textSecondary,
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? cs.textPrimary : cs.textMuted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -521,20 +530,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       decoration: BoxDecoration(
         color: cs.cardBg,
         border: Border(top: BorderSide(color: cs.border, width: cs.borderWidth)),
-        boxShadow: cs.isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0A0F2848),
-                  blurRadius: 12,
-                  offset: Offset(0, -3),
-                ),
-              ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Row(
             children: [
               navItem(
@@ -583,50 +583,46 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
       },
       child: Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [cs.bgTop, cs.bgBottom, cs.bgBottom],
-            stops: const [0.0, 0.28, 1.0],
+        backgroundColor: cs.bgBottom,
+        body: SafeArea(
+          bottom: false,
+          child: AnimatedSwitcher(
+            duration: AppMotion.duration(context, AppMotion.standard),
+            child: _loading
+                ? const DashboardSkeleton(key: ValueKey('dashboard_skeleton'))
+                : IndexedStack(
+                    key: const ValueKey('dashboard_content'),
+                    index: _currentTab,
+                    children: [
+                      _buildHomeTab(visibleCards),
+                      MedicationScreen(
+                        key: ValueKey(
+                            'med_tab_${_activeProfileId}_$_medTabVersion'),
+                        embedded: true,
+                        onDataChanged: _loadAll,
+                      ),
+                      ProfileTab(
+                        profile: _profile,
+                        stats: _stats,
+                        onProfileUpdated: (updated) async {
+                          if (!mounted) return;
+                          setState(() => _profile = updated);
+                        },
+                      ),
+                      SettingsTab(
+                        profile: _profile,
+                        availableUpdate: _availableUpdate,
+                        onProfileUpdated: (updated) async {
+                          if (!mounted) return;
+                          setState(() => _profile = updated);
+                        },
+                        onDataRestored: _loadAll,
+                      ),
+                    ],
+                  ),
           ),
         ),
-        child: SafeArea(
-          bottom: false,
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : IndexedStack(
-                  index: _currentTab,
-                  children: [
-                    _buildHomeTab(visibleCards),
-                    MedicationScreen(
-                      key: ValueKey('med_tab_${_activeProfileId}_$_medTabVersion'),
-                      embedded: true,
-                      onDataChanged: _loadAll,
-                    ),
-                    ProfileTab(
-                      profile: _profile,
-                      stats: _stats,
-                      onProfileUpdated: (updated) async {
-                        if (!mounted) return;
-                        setState(() => _profile = updated);
-                      },
-                    ),
-                    SettingsTab(
-                      profile: _profile,
-                      availableUpdate: _availableUpdate,
-                      onProfileUpdated: (updated) async {
-                        if (!mounted) return;
-                        setState(() => _profile = updated);
-                      },
-                      onDataRestored: _loadAll,
-                    ),
-                  ],
-                ),
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
+        bottomNavigationBar: _buildBottomNav(),
       ),
     );
   }
@@ -714,17 +710,19 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: cs.primary,
+                color: cs.surfaceAlt,
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
               ),
               child: Text(
                 nextDue.$2,
                 style: TextStyle(
-                  color: cs.isDark ? const Color(0xFF061526) : Colors.white,
+                  color: cs.textPrimary,
                   fontWeight: FontWeight.w800,
                   fontSize: 12.5,
+                  fontFeatures: AppText.tabular,
                 ),
               ),
             ),
@@ -753,7 +751,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton.tonal(
+            FilledButton(
               onPressed: () async {
                 final res = await DatabaseHelper.instance.toggleMedicationTaken(
                   schedule: nextDue.$1,
@@ -785,8 +783,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 _loadAll();
               },
               style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(64, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
               ),
               child: const Text('Minum', style: TextStyle(fontSize: 12.5)),
             ),
@@ -804,26 +802,26 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         decoration: BoxDecoration(
           color: cs.cardBg,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: cs.border, width: cs.borderWidth),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 19, color: cs.primary),
-            const SizedBox(height: 4),
+            Icon(icon, size: 19, color: cs.stone),
+            const SizedBox(height: 5),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11.2,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: cs.textPrimary,
               ),
@@ -995,29 +993,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: cs.textPrimary,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: cs.primary,
-                ),
-              ],
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: cs.textPrimary,
+                height: 1.2,
+              ),
             ),
             const SizedBox(height: 6),
             Expanded(child: child),
@@ -1031,39 +1016,45 @@ class _DashboardScreenState extends State<DashboardScreen>
     final cs = context.cs;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Spacer(),
         Text(
           desc,
-          textAlign: TextAlign.center,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 12.5,
             color: cs.textSecondary,
-            height: 1.35,
+            height: 1.38,
           ),
         ),
         const Spacer(),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add_rounded, size: 17, color: cs.primary),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                'Catat Sekarang',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: cs.primary,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: cs.surfaceAlt,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, size: 15, color: cs.stone),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  'Catat',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: cs.stone,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -1649,18 +1640,18 @@ class DashboardMedicationCard extends StatelessWidget {
                   color: cs.textPrimary,
                 ),
               ),
-              InkWell(
-                onTap: onOpenMedications,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 19,
-                    color: cs.primary,
+                  InkWell(
+                    onTap: onOpenMedications,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: cs.stone,
+                      ),
+                    ),
                   ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1747,15 +1738,17 @@ class DashboardMedicationCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     decoration: BoxDecoration(
-                      color: cs.primary,
+                      color: cs.cardBg,
                       borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cs.border, width: cs.borderWidth),
                     ),
                     child: Text(
                       nextDue.$2,
                       style: TextStyle(
-                        color: cs.isDark ? const Color(0xFF061526) : Colors.white,
+                        color: cs.textPrimary,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
+                        fontFeatures: AppText.tabular,
                       ),
                     ),
                   ),
@@ -1786,11 +1779,11 @@ class DashboardMedicationCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  FilledButton.tonal(
+                  FilledButton(
                     onPressed: () => onToggleSlot(nextDue!.$1, nextDue.$2),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(64, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     child: const Text('Minum', style: TextStyle(fontSize: 12.5)),
                   ),

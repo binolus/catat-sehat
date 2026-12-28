@@ -40,8 +40,8 @@ class ProfileAvatar extends StatelessWidget {
         color: cs.cardBg,
         shape: BoxShape.circle,
         border: Border.all(
-          color: cs.primary.withValues(alpha: 0.28),
-          width: size >= 72 ? 3 : 2,
+          color: cs.border,
+          width: size >= 72 ? 2.5 : 1.5,
         ),
         boxShadow: size >= 72 ? cs.cardShadow : null,
       ),
@@ -62,14 +62,14 @@ class ProfileAvatar extends StatelessWidget {
   Widget _fallback(AppPalette cs, bool showInitials, String trimmed) {
     if (showInitials) {
       return Container(
-        color: cs.primary.withValues(alpha: 0.14),
+        color: cs.surfaceAlt,
         alignment: Alignment.center,
         child: Text(
           _initials(trimmed),
           style: TextStyle(
             fontSize: size * 0.36,
-            fontWeight: FontWeight.w800,
-            color: cs.primary,
+            fontWeight: FontWeight.w700,
+            color: cs.stone,
           ),
         ),
       );
@@ -79,7 +79,7 @@ class ProfileAvatar extends StatelessWidget {
       alignment: Alignment.center,
       child: Icon(
         Icons.person_outline_rounded,
-        color: cs.primary,
+        color: cs.stone,
         size: size * 0.56,
       ),
     );
@@ -108,12 +108,17 @@ class StatusPill extends StatelessWidget {
     final cs = context.cs;
     final fg = cs.statusFg(status.color);
     final bg = cs.statusBg(fg, status.bgColor);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+    return AnimatedContainer(
+      duration: AppMotion.duration(context, AppMotion.standard),
+      curve: AppMotion.curve(context),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: cs.isHighContrast ? Border.all(color: fg.withValues(alpha: 0.6)) : null,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: fg.withValues(alpha: cs.isHighContrast ? 0.7 : 0.22),
+          width: cs.isHighContrast ? 1.2 : 1.0,
+        ),
       ),
       child: Text(
         status.label,
@@ -148,16 +153,19 @@ class StatusBanner extends StatelessWidget {
     final bg = cs.statusBg(fg, status.bgColor);
     return InkWell(
       onTap: onDetailTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, AppMotion.standard),
+        curve: AppMotion.curve(context),
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: cs.isHighContrast
-              ? Border.all(color: fg.withValues(alpha: 0.6), width: 1.2)
-              : null,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: fg.withValues(alpha: cs.isHighContrast ? 0.65 : 0.2),
+            width: cs.isHighContrast ? 1.2 : 1.0,
+          ),
         ),
         child: Row(
           children: [
@@ -188,11 +196,13 @@ class StatusBanner extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Lihat Detail →',
+                        'Lihat Detail',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: cs.primary,
+                          color: cs.stone,
+                          decoration: TextDecoration.underline,
+                          decorationColor: cs.stone.withValues(alpha: 0.5),
                         ),
                       ),
                     ],
@@ -202,8 +212,8 @@ class StatusBanner extends StatelessWidget {
             ),
             Icon(
               Icons.info_outline_rounded,
-              color: fg.withValues(alpha: 0.45),
-              size: 32,
+              color: fg.withValues(alpha: 0.6),
+              size: 26,
             ),
           ],
         ),
@@ -300,7 +310,7 @@ class _PickerTile extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          suffixIcon: Icon(icon, size: 18, color: cs.primary),
+          suffixIcon: Icon(icon, size: 18, color: cs.stone),
         ),
         child: Text(
           value,
@@ -449,17 +459,16 @@ class _QuickNoteChipsState extends State<QuickNoteChips> {
             final selected = _hasTag(tag);
             return InkWell(
               onTap: () => _toggleTag(tag),
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              borderRadius: BorderRadius.circular(999),
+              child: AnimatedContainer(
+                duration: AppMotion.duration(context, AppMotion.fast),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: selected
-                      ? cs.primary.withValues(alpha: 0.16)
-                      : cs.surfaceAlt,
-                  borderRadius: BorderRadius.circular(18),
+                  color: selected ? cs.stone : cs.surfaceAlt,
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: selected ? cs.primary : cs.border,
-                    width: selected ? 1.3 : cs.borderWidth,
+                    color: selected ? cs.stone : cs.border,
+                    width: selected ? 1.2 : cs.borderWidth,
                   ),
                 ),
                 child: Row(
@@ -468,15 +477,15 @@ class _QuickNoteChipsState extends State<QuickNoteChips> {
                     Icon(
                       selected ? Icons.check_rounded : Icons.add_rounded,
                       size: 14,
-                      color: selected ? cs.primary : cs.textSecondary,
+                      color: selected ? cs.cardBg : cs.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       tag,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? cs.primary : cs.textPrimary,
+                        color: selected ? cs.cardBg : cs.textPrimary,
                       ),
                     ),
                   ],
@@ -575,25 +584,24 @@ class HistorySearchBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: InkWell(
                 onTap: () => onFilterChanged(f),
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                borderRadius: BorderRadius.circular(999),
+                child: AnimatedContainer(
+                  duration: AppMotion.duration(context, AppMotion.fast),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                   decoration: BoxDecoration(
-                    color: sel ? cs.primary : cs.surfaceAlt,
-                    borderRadius: BorderRadius.circular(18),
+                    color: sel ? cs.stone : cs.surfaceAlt,
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: sel ? cs.primary : cs.border,
+                      color: sel ? cs.stone : cs.border,
                       width: cs.borderWidth,
                     ),
                   ),
                   child: Text(
                     f.label,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                      color: sel
-                          ? (cs.isDark ? const Color(0xFF061526) : Colors.white)
-                          : cs.textSecondary,
+                      color: sel ? cs.cardBg : cs.textSecondary,
                     ),
                   ),
                 ),
@@ -696,7 +704,7 @@ class RecordDetailScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Edit Catatan',
             onPressed: () => _handleEdit(context),
-            icon: Icon(Icons.edit_outlined, color: cs.primary),
+            icon: Icon(Icons.edit_outlined, color: cs.stone),
           ),
         ],
       ),
@@ -716,12 +724,8 @@ class RecordDetailScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  metricTitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: cs.primary,
-                  ),
+                  metricTitle.toUpperCase(),
+                  style: AppText.eyebrow(cs),
                 ),
                 const SizedBox(height: 12),
                 _DetailInfoRow(
@@ -969,7 +973,7 @@ class _DetailInfoRow extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 18, color: cs.primary),
+          child: Icon(icon, size: 18, color: cs.stone),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -1146,18 +1150,18 @@ class StandardSelectorBar extends StatelessWidget {
     final cs = context.cs;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: cs.infoBannerBg,
-          borderRadius: BorderRadius.circular(14),
+          color: cs.cardBg,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: cs.border, width: cs.borderWidth),
         ),
         child: Row(
           children: [
-            Icon(Icons.tune_rounded, size: 18, color: cs.primary),
-            const SizedBox(width: 9),
+            Icon(Icons.tune_rounded, size: 18, color: cs.stone),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1166,8 +1170,8 @@ class StandardSelectorBar extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      color: cs.textSecondary,
-                      fontWeight: FontWeight.w500,
+                      color: cs.textMuted,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -1175,24 +1179,25 @@ class StandardSelectorBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: cs.primary,
+                      color: cs.textPrimary,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               'Ganti',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: cs.primary,
+                color: cs.stone,
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: cs.primary),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: cs.stone),
           ],
         ),
       ),
@@ -1265,12 +1270,10 @@ Future<void> showStandardPickerSheet<T>(
                     child: Container(
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? pcs.primary.withValues(alpha: 0.12)
-                            : pcs.surfaceAlt,
-                        borderRadius: BorderRadius.circular(14),
+                        color: isSelected ? cs.cardBg : pcs.surfaceAlt,
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isSelected ? pcs.primary : pcs.border,
+                          color: isSelected ? pcs.stone : pcs.border,
                           width: isSelected ? 1.6 : pcs.borderWidth,
                         ),
                       ),
@@ -1280,7 +1283,7 @@ Future<void> showStandardPickerSheet<T>(
                             isSelected
                                 ? Icons.radio_button_checked_rounded
                                 : Icons.radio_button_off_rounded,
-                            color: isSelected ? pcs.primary : pcs.textMuted,
+                            color: isSelected ? pcs.stone : pcs.textMuted,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -1293,9 +1296,7 @@ Future<void> showStandardPickerSheet<T>(
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
-                                    color: isSelected
-                                        ? pcs.primary
-                                        : pcs.textPrimary,
+                                    color: pcs.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -1322,4 +1323,311 @@ Future<void> showStandardPickerSheet<T>(
       );
     },
   );
+}
+
+
+/// Warm-paper skeleton block with gentle breathing pulse (pauses under reduced motion).
+/// Adapted from Open UI 1961521810 (Bevel loading-to-content pattern).
+class WarmSkeletonBox extends StatefulWidget {
+  final double? width;
+  final double height;
+  final double radius;
+
+  const WarmSkeletonBox({
+    super.key,
+    this.width,
+    required this.height,
+    this.radius = 12,
+  });
+
+  @override
+  State<WarmSkeletonBox> createState() => _WarmSkeletonBoxState();
+}
+
+class _WarmSkeletonBoxState extends State<WarmSkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduce(context)) {
+      _ctrl.stop();
+      _ctrl.value = 0.5;
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final alpha = 0.55 + (_ctrl.value * 0.45);
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: cs.surfaceAlt.withValues(alpha: alpha),
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Structured warm-paper skeleton matching the Dashboard layout.
+class DashboardSkeleton extends StatelessWidget {
+  const DashboardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return Semantics(
+      label: 'Memuat ringkasan kesehatan Anda',
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          Row(
+            children: const [
+              WarmSkeletonBox(width: 48, height: 48, radius: 24),
+              SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WarmSkeletonBox(width: 140, height: 20, radius: 8),
+                  SizedBox(height: 6),
+                  WarmSkeletonBox(width: 100, height: 13, radius: 6),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cs.border, width: cs.borderWidth),
+            ),
+            child: const Row(
+              children: [
+                WarmSkeletonBox(width: 56, height: 32, radius: 10),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WarmSkeletonBox(width: 130, height: 15, radius: 6),
+                      SizedBox(height: 6),
+                      WarmSkeletonBox(width: 90, height: 12, radius: 6),
+                    ],
+                  ),
+                ),
+                WarmSkeletonBox(width: 72, height: 36, radius: 999),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Row(
+            children: [
+              Expanded(child: WarmSkeletonBox(height: 62, radius: 16)),
+              SizedBox(width: 8),
+              Expanded(child: WarmSkeletonBox(height: 62, radius: 16)),
+              SizedBox(width: 8),
+              Expanded(child: WarmSkeletonBox(height: 62, radius: 16)),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const WarmSkeletonBox(width: 180, height: 22, radius: 8),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 4,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.74,
+            ),
+            itemBuilder: (_, _) => Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: cs.border, width: cs.borderWidth),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WarmSkeletonBox(width: 92, height: 15, radius: 6),
+                  SizedBox(height: 8),
+                  WarmSkeletonBox(width: 64, height: 11, radius: 6),
+                  SizedBox(height: 14),
+                  WarmSkeletonBox(width: 110, height: 26, radius: 8),
+                  Spacer(),
+                  WarmSkeletonBox(height: 10, radius: 6),
+                  SizedBox(height: 10),
+                  WarmSkeletonBox(width: 76, height: 24, radius: 999),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Structured warm-paper skeleton for metric detail screens.
+class DetailScreenSkeleton extends StatelessWidget {
+  const DetailScreenSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return Semantics(
+      label: 'Memuat data pemeriksaan',
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          const WarmSkeletonBox(height: 56, radius: 16),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: cs.cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cs.border, width: cs.borderWidth),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WarmSkeletonBox(width: 110, height: 14, radius: 6),
+                SizedBox(height: 12),
+                WarmSkeletonBox(width: 150, height: 34, radius: 10),
+                SizedBox(height: 16),
+                WarmSkeletonBox(height: 64, radius: 16),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cs.cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cs.border, width: cs.borderWidth),
+            ),
+            child: const Column(
+              children: [
+                WarmSkeletonBox(height: 36, radius: 12),
+                SizedBox(height: 14),
+                WarmSkeletonBox(height: 190, radius: 14),
+                SizedBox(height: 14),
+                WarmSkeletonBox(height: 44, radius: 999),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Typography-driven empty state guiding directly to the primary action.
+/// Adapted from Open UI 1655845202 (Riveo empty state).
+class EditorialEmptyState extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final IconData? icon;
+
+  const EditorialEmptyState({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+      decoration: BoxDecoration(
+        color: cs.cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.border, width: cs.borderWidth),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: cs.surfaceAlt,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 22, color: cs.stone),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppText.editorialTitle(cs, size: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.45,
+              color: cs.textSecondary,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(180, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

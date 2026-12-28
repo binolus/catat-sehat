@@ -129,7 +129,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 12),
                 ListTile(
-                  leading: Icon(Icons.photo_camera_outlined, color: pcs.primary),
+                  leading: Icon(Icons.photo_camera_outlined, color: pcs.stone),
                   title: Text(
                     'Ambil dari Kamera',
                     style: TextStyle(
@@ -143,7 +143,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   },
                 ),
                 ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: pcs.primary),
+                  leading: Icon(Icons.photo_library_outlined, color: pcs.stone),
                   title: Text(
                     'Pilih dari Galeri',
                     style: TextStyle(
