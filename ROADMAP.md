@@ -198,5 +198,16 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.0.x`). Seluruh fit
 
 ---
 
+## v2.0.3 *(Dirilis)*
+- [x] **Perombakan Tampilan Tab Riwayat Obat & Lebar Penuh `OuraCard`**:
+  - Perbaiki `OuraCard` agar seluruh kartu daftar konsisten selebar penuh layar (`fillMaxWidth`), tidak menyusut selebar teks (*wrap-content*) seperti di tab **Riwayat Obat**
+  - Kelompokkan riwayat minum obat per tanggal dengan header hari/tanggal yang bersih (misal *Hari Ini*, *Kemarin*, *25 Des 2026*) alih-alih mengulang tanggal di setiap kartu
+  - Rapikan tata letak baris riwayat: pil jam minum aktual di kiri, nama obat + detail jadwal/alasan di tengah, badge kategori berwarna (**Rutin** vs **Insidental**), serta aksi ketuk untuk ubah jam minum aktual / hapus catatan (seperti v1.5.4)
+  - Audit seluruh layar lain agar tidak ada lagi kartu yang menyusut atau berantakan
+- [x] **Perbaikan Clipping & Keyboard (`IME`) pada Semua `ModalBottomSheet` Form**:
+  - Terapkan `rememberModalBottomSheetState(skipPartiallyExpanded = true)`, area form *scrollable* (`weight(1f, fill = false)` + `verticalScroll`), footer tombol **Batal / Simpan** terpisah yang selalu utuh, serta `imePadding()` + `navigationBarsPadding()` + batas aman dari status bar pada seluruh sheet input (**Jadwal Kontrol Baru**, **Tambah Jadwal Obat**, **Catat Obat**, **Tambah Data Metrik**, **Lampiran Foto Lab**, dan **Profil Keluarga**) agar tombol aksi tidak pernah terpotong saat keyboard muncul
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).

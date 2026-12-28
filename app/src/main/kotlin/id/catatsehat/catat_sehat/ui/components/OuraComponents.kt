@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -73,6 +75,7 @@ fun OuraCard(
     val p = LocalOuraPalette.current
     val shape = RoundedCornerShape(20.dp)
     val baseMod = modifier
+        .fillMaxWidth()
         .clip(shape)
         .background(p.card)
         .border(p.borderWidth, p.border, shape)
@@ -749,5 +752,63 @@ fun OuraDateTimeRow(
                 showTime = false
             }
         )
+    }
+}
+
+/**
+ * Keyboard-safe ModalBottomSheet for all form inputs:
+ * - Always opens expanded (`skipPartiallyExpanded = true`) with status bar clearance
+ * - Scrollable body (`weight(1f, fill = false)` + `verticalScroll`)
+ * - Pinned bottom footer separated by a hairline divider with `imePadding()` + `navigationBarsPadding()`
+ *   so Cancel/Save buttons never clip when the soft keyboard is visible.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OuraFormBottomSheet(
+    title: String,
+    onDismissRequest: () -> Unit,
+    footer: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalOuraPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = p.card,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+        ) {
+            Text(
+                text = title,
+                style = OuraText.editorial(p.textPrimary, 20.sp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = p.border, thickness = p.borderWidth)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                content = footer
+            )
+        }
     }
 }

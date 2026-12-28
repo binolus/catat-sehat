@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.catatsehat.catat_sehat.CatatSehatWidgetProvider
@@ -35,7 +36,26 @@ import id.catatsehat.catat_sehat.ui.theme.OuraText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Calendar
 import java.util.Locale
+
+private data class MedHistoryEntry(
+    val id: Int?,
+    val isRoutine: Boolean,
+    val takenAtMs: Long,
+    val title: String,
+    val subtitle: String
+)
+
+private fun formatHistoryDateHeader(date: LocalDate, sampleMs: Long): String {
+    val today = LocalDate.now()
+    val short = Formatters.shortDate(sampleMs)
+    return when (date) {
+        today -> "HARI INI · ${short.uppercase(Locale.forLanguageTag("id-ID"))}"
+        today.minusDays(1) -> "KEMARIN · ${short.uppercase(Locale.forLanguageTag("id-ID"))}"
+        else -> short.uppercase(Locale.forLanguageTag("id-ID"))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -51,6 +71,9 @@ fun MedicationTabContent(
     var tabIndex by remember { mutableStateOf(0) } // 0=Hari Ini, 1=Jadwal, 2=Riwayat
     var showAddSchedule by remember { mutableStateOf(false) }
     var showAddPrn by remember { mutableStateOf(false) }
+    var selectedHistory by remember { mutableStateOf<MedHistoryEntry?>(null) }
+    var editingHistoryTime by remember { mutableStateOf<MedHistoryEntry?>(null) }
+    var deletingHistory by remember { mutableStateOf<MedHistoryEntry?>(null) }
 
     val todayKey = remember { DatabaseHelper.formatDateKey() }
     val schedules = remember(refreshKey) { db.getMedicationSchedules() }
@@ -61,6 +84,39 @@ fun MedicationTabContent(
     val activeToday = schedules.filter { it.isActiveOnDate() }
     val todaySlots = activeToday.flatMap { s -> s.times.map { t -> s to t } }.sortedBy { it.second }
     val takenKeys = todayLogs.map { "${it.scheduleId}|${it.scheduledTime}" }.toSet()
+    val groupedHistory = remember(schedules, allLogs, prnLogs) {
+        val zone = ZoneId.systemDefault()
+        val schedById = schedules.mapNotNull { s -> s.id?.let { it to s } }.toMap()
+        val combined = (allLogs.map { log ->
+            val dosage = schedById[log.scheduleId]?.dosage?.takeIf { it.isNotBlank() }
+            val sub = listOfNotNull(
+                log.scheduledTime.takeIf { it.isNotBlank() }?.let { "Jadwal $it" },
+                dosage
+            ).joinToString(" · ").ifBlank { "Obat rutin" }
+            MedHistoryEntry(
+                id = log.id,
+                isRoutine = true,
+                takenAtMs = log.takenAtMs,
+                title = log.medicationName,
+                subtitle = sub
+            )
+        } + prnLogs.map { prn ->
+            val sub = listOfNotNull(
+                prn.dosage.takeIf { it.isNotBlank() },
+                prn.reason.takeIf { it.isNotBlank() } ?: prn.form.takeIf { it.isNotBlank() }
+            ).joinToString(" · ").ifBlank { "Sesuai kebutuhan" }
+            MedHistoryEntry(
+                id = prn.id,
+                isRoutine = false,
+                takenAtMs = prn.takenAtMs,
+                title = prn.medicationName,
+                subtitle = sub
+            )
+        }).sortedByDescending { it.takenAtMs }
+        combined.groupBy { entry ->
+            Instant.ofEpochMilli(entry.takenAtMs).atZone(zone).toLocalDate()
+        }.entries.sortedByDescending { it.key }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(p.canvas)) {
         // Clean editorial header (actions moved to bottom thumb-zone like v1.5.4)
@@ -265,7 +321,7 @@ fun MedicationTabContent(
                 }
 
                 2 -> {
-                    if (allLogs.isEmpty() && prnLogs.isEmpty()) {
+                    if (groupedHistory.isEmpty()) {
                         item {
                             EditorialEmptyState(
                                 icon = Icons.Outlined.History,
@@ -274,15 +330,86 @@ fun MedicationTabContent(
                             )
                         }
                     } else {
-                        val combined = (allLogs.map { Triple(it.takenAtMs, "${it.medicationName} (${it.scheduledTime})", "Rutin") } +
-                            prnLogs.map { Triple(it.takenAtMs, "${it.medicationName} ${it.dosage}".trim(), "Insidental · ${it.reason.ifBlank { it.form }}") })
-                            .sortedByDescending { it.first }
-                        items(combined) { (ms, title, sub) ->
-                            OuraCard(contentPadding = PaddingValues(14.dp)) {
-                                Text(Formatters.dateTime(ms), fontSize = 11.5.sp, color = p.textMuted)
-                                Spacer(Modifier.height(2.dp))
-                                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                Text(sub, fontSize = 12.sp, color = p.textSecondary)
+                        items(groupedHistory, key = { it.key.toString() }) { (date, entries) ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        formatHistoryDateHeader(date, entries.first().takenAtMs),
+                                        style = OuraText.eyebrow(p.textMuted)
+                                    )
+                                    Text(
+                                        "${entries.size} catatan",
+                                        style = OuraText.metricValue(p.textMuted, 11.5.sp, FontWeight.Medium)
+                                    )
+                                }
+                                OuraCard(contentPadding = PaddingValues(0.dp)) {
+                                    entries.forEachIndexed { idx, entry ->
+                                        val pillBg = if (entry.isRoutine) p.normalBg else p.riskBg
+                                        val pillFg = if (entry.isRoutine) p.normalFg else p.riskFg
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { selectedHistory = entry }
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(pillBg)
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    Formatters.timeOnly(entry.takenAtMs),
+                                                    style = OuraText.metricValue(pillFg, 12.5.sp, FontWeight.Bold)
+                                                )
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    entry.title,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = p.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(Modifier.height(1.dp))
+                                                Text(
+                                                    entry.subtitle,
+                                                    fontSize = 12.sp,
+                                                    color = p.textMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(pillBg)
+                                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    if (entry.isRoutine) "Rutin" else "Insidental",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = pillFg
+                                                )
+                                            }
+                                        }
+                                        if (idx < entries.lastIndex) {
+                                            HorizontalDivider(color = p.border, thickness = p.borderWidth)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -314,243 +441,319 @@ fun MedicationTabContent(
         }
     }
 
-    // Modal Bottom Sheet: Add Routine Schedule (with interactive TimePicker chips!)
+    // Modal Bottom Sheet: Add Routine Schedule (keyboard-safe with interactive TimePicker chips)
     if (showAddSchedule) {
-        ModalBottomSheet(
+        var name by remember { mutableStateOf("") }
+        var dosage by remember { mutableStateOf("1 tablet") }
+        var rule by remember { mutableStateOf("Sesudah Makan") }
+        var times by remember { mutableStateOf(listOf("07:00", "19:00")) }
+        var editingTimeIndex by remember { mutableStateOf<Int?>(null) } // null = closed, -1 = adding new
+        var stockStr by remember { mutableStateOf("") }
+        var durationStr by remember { mutableStateOf("") }
+
+        OuraFormBottomSheet(
+            title = "Tambah Jadwal Obat Rutin",
             onDismissRequest = { showAddSchedule = false },
-            containerColor = p.card,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        ) {
-            var name by remember { mutableStateOf("") }
-            var dosage by remember { mutableStateOf("1 tablet") }
-            var rule by remember { mutableStateOf("Sesudah Makan") }
-            var times by remember { mutableStateOf(listOf("07:00", "19:00")) }
-            var editingTimeIndex by remember { mutableStateOf<Int?>(null) } // null = closed, -1 = adding new
-            var stockStr by remember { mutableStateOf("") }
-            var durationStr by remember { mutableStateOf("") }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Tambah Jadwal Obat Rutin", style = OuraText.editorial(p.textPrimary, 20.sp))
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Amlodipine 5mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1 tablet") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
-                        val sel = r == rule
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(if (sel) p.stone else p.surfaceAlt)
-                                .clickable { rule = r }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
-                    }
-                }
-
-                // Interactive Time Picker Chips
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Jam Minum (ketuk untuk ubah)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        times.forEachIndexed { idx, t ->
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(p.surfaceAlt)
-                                    .border(p.borderWidth, p.border, CircleShape)
-                                    .clickable { editingTimeIndex = idx }
-                                    .padding(start = 12.dp, end = if (times.size > 1) 6.dp else 12.dp, top = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = p.stone, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(t, style = OuraText.metricValue(p.textPrimary, 13.5.sp))
-                                if (times.size > 1) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = "Hapus jam $t",
-                                        tint = p.textMuted,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .clickable { times = times.filterIndexed { i, _ -> i != idx } }
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(p.card)
-                                .border(p.borderWidth, p.stone, CircleShape)
-                                .clickable { editingTimeIndex = -1 }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = p.stone, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tambah Jam", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = stockStr,
-                        onValueChange = { stockStr = it },
-                        label = { Text("Stok Awal (opsional)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = durationStr,
-                        onValueChange = { durationStr = it },
-                        label = { Text("Durasi Hari (opsional)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    OuraSecondaryButton("Batal", onClick = { showAddSchedule = false }, modifier = Modifier.weight(1f))
-                    OuraPrimaryButton(
-                        text = "Simpan Jadwal",
-                        onClick = {
-                            if (name.trim().isNotEmpty()) {
-                                val dur = durationStr.trim().toIntOrNull()
-                                db.saveMedicationSchedule(
-                                    MedicationSchedule(
-                                        name = name.trim(),
-                                        dosage = dosage.trim().ifEmpty { "1 dosis" },
-                                        rule = rule,
-                                        times = times.distinct().sorted().ifEmpty { listOf("08:00") },
-                                        stockCount = stockStr.trim().toIntOrNull(),
-                                        startDateIso = if (dur != null && dur > 0) LocalDate.now().toString() else null,
-                                        durationDays = dur
-                                    )
+            footer = {
+                OuraSecondaryButton("Batal", onClick = { showAddSchedule = false }, modifier = Modifier.weight(1f))
+                OuraPrimaryButton(
+                    text = "Simpan Jadwal",
+                    onClick = {
+                        if (name.trim().isNotEmpty()) {
+                            val dur = durationStr.trim().toIntOrNull()
+                            db.saveMedicationSchedule(
+                                MedicationSchedule(
+                                    name = name.trim(),
+                                    dosage = dosage.trim().ifEmpty { "1 dosis" },
+                                    rule = rule,
+                                    times = times.distinct().sorted().ifEmpty { listOf("08:00") },
+                                    stockCount = stockStr.trim().toIntOrNull(),
+                                    startDateIso = if (dur != null && dur > 0) LocalDate.now().toString() else null,
+                                    durationDays = dur
                                 )
-                                NotificationService.syncAllReminders(ctx)
-                                CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
-                                showAddSchedule = false
-                                refreshKey++
-                                onDataChanged()
-                            }
-                        },
-                        modifier = Modifier.weight(2f)
-                    )
+                            )
+                            NotificationService.syncAllReminders(ctx)
+                            CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+                            showAddSchedule = false
+                            refreshKey++
+                            onDataChanged()
+                        }
+                    },
+                    modifier = Modifier.weight(2f)
+                )
+            }
+        ) {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Amlodipine 5mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1 tablet") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
+                    val sel = r == rule
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(if (sel) p.stone else p.surfaceAlt)
+                            .clickable { rule = r }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
                 }
             }
 
-            editingTimeIndex?.let { idx ->
-                val cur = if (idx in times.indices) times[idx] else "12:00"
-                val parts = cur.split(":")
-                val initH = parts.getOrNull(0)?.toIntOrNull() ?: 8
-                val initM = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                OuraTimePickerDialog(
-                    initialHour = initH,
-                    initialMinute = initM,
-                    title = if (idx < 0) "Tambah Jam Minum" else "Ubah Jam Minum",
-                    onDismiss = { editingTimeIndex = null },
-                    onConfirm = { h, m ->
-                        val formatted = String.format(Locale.US, "%02d:%02d", h, m)
-                        times = if (idx < 0) {
-                            (times + formatted).distinct().sorted()
-                        } else {
-                            times.mapIndexed { i, old -> if (i == idx) formatted else old }.distinct().sorted()
+            // Interactive Time Picker Chips
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Jam Minum (ketuk untuk ubah)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    times.forEachIndexed { idx, t ->
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(p.surfaceAlt)
+                                .border(p.borderWidth, p.border, CircleShape)
+                                .clickable { editingTimeIndex = idx }
+                                .padding(start = 12.dp, end = if (times.size > 1) 6.dp else 12.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = p.stone, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(t, style = OuraText.metricValue(p.textPrimary, 13.5.sp))
+                            if (times.size > 1) {
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Hapus jam $t",
+                                    tint = p.textMuted,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable { times = times.filterIndexed { i, _ -> i != idx } }
+                                )
+                            }
                         }
-                        editingTimeIndex = null
                     }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(p.card)
+                            .border(p.borderWidth, p.stone, CircleShape)
+                            .clickable { editingTimeIndex = -1 }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, tint = p.stone, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Tambah Jam", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = stockStr,
+                    onValueChange = { stockStr = it },
+                    label = { Text("Stok Awal (opsional)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
                 )
+                OutlinedTextField(
+                    value = durationStr,
+                    onValueChange = { durationStr = it },
+                    label = { Text("Durasi Hari (opsional)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        editingTimeIndex?.let { idx ->
+            val cur = if (idx in times.indices) times[idx] else "12:00"
+            val parts = cur.split(":")
+            val initH = parts.getOrNull(0)?.toIntOrNull() ?: 8
+            val initM = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            OuraTimePickerDialog(
+                initialHour = initH,
+                initialMinute = initM,
+                title = if (idx < 0) "Tambah Jam Minum" else "Ubah Jam Minum",
+                onDismiss = { editingTimeIndex = null },
+                onConfirm = { h, m ->
+                    val formatted = String.format(Locale.US, "%02d:%02d", h, m)
+                    times = if (idx < 0) {
+                        (times + formatted).distinct().sorted()
+                    } else {
+                        times.mapIndexed { i, old -> if (i == idx) formatted else old }.distinct().sorted()
+                    }
+                    editingTimeIndex = null
+                }
+            )
+        }
+    }
+
+    // Modal Bottom Sheet: Catat Obat (PRN / Insidental) keyboard-safe with Date & Time Picker
+    if (showAddPrn) {
+        var name by remember { mutableStateOf("") }
+        var dosage by remember { mutableStateOf("1 tablet") }
+        var reason by remember { mutableStateOf("") }
+        var takenAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
+        val recentNames = remember(prnLogs) { prnLogs.map { it.medicationName }.distinct() }
+        val suggestions = remember(name, recentNames) {
+            val q = name.trim().lowercase()
+            if (q.isEmpty()) emptyList() else recentNames.filter { it.lowercase().contains(q) && !it.equals(name.trim(), true) }.take(3)
+        }
+
+        OuraFormBottomSheet(
+            title = "Catat Obat (Sesuai Kebutuhan)",
+            onDismissRequest = { showAddPrn = false },
+            footer = {
+                OuraSecondaryButton("Batal", onClick = { showAddPrn = false }, modifier = Modifier.weight(1f))
+                OuraPrimaryButton(
+                    text = "Simpan",
+                    onClick = {
+                        if (name.trim().isNotEmpty()) {
+                            val dKey = Instant.ofEpochMilli(takenAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+                            db.savePrnMedicationLog(
+                                PrnMedicationLog(
+                                    medicationName = name.trim(),
+                                    dosage = dosage.trim(),
+                                    reason = reason.trim(),
+                                    dateKey = dKey,
+                                    takenAtMs = takenAtMs
+                                )
+                            )
+                            showAddPrn = false
+                            refreshKey++
+                            onDataChanged()
+                            onMessage("Catatan obat berhasil disimpan.")
+                        }
+                    },
+                    modifier = Modifier.weight(2f)
+                )
+            }
+        ) {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Parasetamol 500mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (suggestions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    suggestions.forEach { s ->
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(p.surfaceAlt)
+                                .clickable { name = s }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(s, fontSize = 12.sp, color = p.stone, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Keluhan / Alasan (misal: Sakit kepala)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OuraDateTimeRow(
+                timestampMs = takenAtMs,
+                onTimestampChange = { takenAtMs = it },
+                dateLabel = "Tanggal Minum",
+                timeLabel = "Jam Minum"
+            )
+        }
+    }
+
+    // Action Sheet for Tapped Medication History Row (Edit Time / Delete)
+    selectedHistory?.let { entry ->
+        val actionSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { selectedHistory = null },
+            sheetState = actionSheetState,
+            containerColor = p.card,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(entry.title, style = OuraText.editorial(p.textPrimary, 20.sp))
+                Text(
+                    "${entry.subtitle} · Diminum ${Formatters.dateTime(entry.takenAtMs)}",
+                    fontSize = 12.5.sp,
+                    color = p.textSecondary
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                ) {
+                    OuraSecondaryButton(
+                        text = "Ubah Jam",
+                        icon = Icons.Outlined.AccessTime,
+                        onClick = {
+                            selectedHistory = null
+                            editingHistoryTime = entry
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OuraSecondaryButton(
+                        text = "Hapus",
+                        icon = Icons.Outlined.DeleteOutline,
+                        tint = p.highFg,
+                        onClick = {
+                            selectedHistory = null
+                            deletingHistory = entry
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
 
-    // Modal Bottom Sheet: Catat Obat (PRN / Insidental) with Date & Time Picker
-    if (showAddPrn) {
-        ModalBottomSheet(
-            onDismissRequest = { showAddPrn = false },
-            containerColor = p.card,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        ) {
-            var name by remember { mutableStateOf("") }
-            var dosage by remember { mutableStateOf("1 tablet") }
-            var reason by remember { mutableStateOf("") }
-            var takenAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
-            val recentNames = remember(prnLogs) { prnLogs.map { it.medicationName }.distinct() }
-            val suggestions = remember(name, recentNames) {
-                val q = name.trim().lowercase()
-                if (q.isEmpty()) emptyList() else recentNames.filter { it.lowercase().contains(q) && !it.equals(name.trim(), true) }.take(3)
+    // TimePicker for Updating History Intake Time
+    editingHistoryTime?.let { entry ->
+        val cal = remember(entry.takenAtMs) { Calendar.getInstance().apply { timeInMillis = entry.takenAtMs } }
+        OuraTimePickerDialog(
+            initialHour = cal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = cal.get(Calendar.MINUTE),
+            title = "Ubah Jam Minum",
+            onDismiss = { editingHistoryTime = null },
+            onConfirm = { h, m ->
+                val updatedMs = Calendar.getInstance().apply {
+                    timeInMillis = entry.takenAtMs
+                    set(Calendar.HOUR_OF_DAY, h)
+                    set(Calendar.MINUTE, m)
+                }.timeInMillis
+                entry.id?.let { id ->
+                    if (entry.isRoutine) db.updateMedicationLogTime(id, updatedMs)
+                    else db.updatePrnMedicationLogTime(id, updatedMs)
+                }
+                editingHistoryTime = null
+                refreshKey++
+                onDataChanged()
+                onMessage("Jam minum obat diperbarui.")
             }
+        )
+    }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Catat Obat (Sesuai Kebutuhan)", style = OuraText.editorial(p.textPrimary, 20.sp))
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Parasetamol 500mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (suggestions.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        suggestions.forEach { s ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(p.surfaceAlt)
-                                    .clickable { name = s }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text(s, fontSize = 12.sp, color = p.stone, fontWeight = FontWeight.SemiBold) }
+    // Delete Confirmation for History Entry
+    deletingHistory?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deletingHistory = null },
+            title = { Text("Hapus Catatan Riwayat?") },
+            text = { Text("Catatan minum \"${entry.title}\" pada ${Formatters.dateTime(entry.takenAtMs)} akan dihapus tanpa mengubah sisa stok obat.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        entry.id?.let { id ->
+                            if (entry.isRoutine) db.deleteMedicationLog(id)
+                            else db.deletePrnMedicationLog(id)
                         }
-                    }
-                }
-                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Keluhan / Alasan (misal: Sakit kepala)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OuraDateTimeRow(
-                    timestampMs = takenAtMs,
-                    onTimestampChange = { takenAtMs = it },
-                    dateLabel = "Tanggal Minum",
-                    timeLabel = "Jam Minum"
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    OuraSecondaryButton("Batal", onClick = { showAddPrn = false }, modifier = Modifier.weight(1f))
-                    OuraPrimaryButton(
-                        text = "Simpan",
-                        onClick = {
-                            if (name.trim().isNotEmpty()) {
-                                val dKey = Instant.ofEpochMilli(takenAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toString()
-                                db.savePrnMedicationLog(
-                                    PrnMedicationLog(
-                                        medicationName = name.trim(),
-                                        dosage = dosage.trim(),
-                                        reason = reason.trim(),
-                                        dateKey = dKey,
-                                        takenAtMs = takenAtMs
-                                    )
-                                )
-                                showAddPrn = false
-                                refreshKey++
-                                onDataChanged()
-                                onMessage("Catatan obat berhasil disimpan.")
-                            }
-                        },
-                        modifier = Modifier.weight(2f)
-                    )
-                }
-            }
-        }
+                        deletingHistory = null
+                        refreshKey++
+                        onDataChanged()
+                        onMessage("Catatan riwayat dihapus.")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = p.highFg, contentColor = p.card)
+                ) { Text("Hapus") }
+            },
+            dismissButton = { TextButton(onClick = { deletingHistory = null }) { Text("Batal") } }
+        )
     }
 }

@@ -188,122 +188,118 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     }
 
     if (showSheet) {
-        ModalBottomSheet(onDismissRequest = { showSheet = false }, containerColor = p.card) {
-            var title by remember { mutableStateOf("") }
-            var location by remember { mutableStateOf("") }
-            var selectedDateMs by remember {
-                mutableStateOf(
-                    Calendar.getInstance().apply {
-                        add(Calendar.DAY_OF_YEAR, 7)
+        var title by remember { mutableStateOf("") }
+        var location by remember { mutableStateOf("") }
+        var selectedDateMs by remember {
+            mutableStateOf(
+                Calendar.getInstance().apply {
+                    add(Calendar.DAY_OF_YEAR, 7)
+                    set(Calendar.HOUR_OF_DAY, 8)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                }.timeInMillis
+            )
+        }
+        var showDatePicker by remember { mutableStateOf(false) }
+        var category by remember { mutableStateOf(CheckupCategory.DOKTER) }
+
+        OuraFormBottomSheet(
+            title = "Jadwal Kontrol Baru",
+            onDismissRequest = { showSheet = false },
+            footer = {
+                OuraSecondaryButton("Batal", onClick = { showSheet = false }, modifier = Modifier.weight(1f))
+                OuraPrimaryButton(
+                    text = "Simpan",
+                    onClick = {
+                        if (title.trim().isNotEmpty()) {
+                            db.saveCheckupReminder(
+                                CheckupReminder(
+                                    title = title.trim(),
+                                    category = category,
+                                    nextDateMs = selectedDateMs,
+                                    location = location.trim().takeIf { it.isNotEmpty() }
+                                )
+                            )
+                            NotificationService.syncAllReminders(ctx)
+                            showSheet = false
+                            refreshKey++
+                            onDataChanged()
+                        }
+                    },
+                    modifier = Modifier.weight(2f)
+                )
+            }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CheckupCategory.entries.forEach { cat ->
+                    val sel = cat == category
+                    Box(
+                        modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { category = cat }.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(cat.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+                }
+            }
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul (misal: Kontrol Poli Penyakit Dalam)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Lokasi / Klinik / Lab (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+            // Interactive Calendar Date Picker Tile
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceAlt)
+                        .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
+                        .clickable { showDatePicker = true }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = p.stone, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Tanggal Kontrol", fontSize = 11.sp, color = p.textMuted)
+                        Text(Formatters.fullDate(selectedDateMs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    }
+                    Text("Pilih", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("+1 Minggu" to 7, "+1 Bulan" to 30, "+3 Bulan" to 90).forEach { (lbl, days) ->
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(p.surfaceAlt)
+                                .border(p.borderWidth, p.border, CircleShape)
+                                .clickable {
+                                    selectedDateMs = Calendar.getInstance().apply {
+                                        add(Calendar.DAY_OF_YEAR, days)
+                                        set(Calendar.HOUR_OF_DAY, 8)
+                                        set(Calendar.MINUTE, 0)
+                                    }.timeInMillis
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) { Text(lbl, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.stone) }
+                    }
+                }
+            }
+        }
+
+        if (showDatePicker) {
+            OuraDatePickerDialog(
+                initialDateMs = selectedDateMs,
+                onDismiss = { showDatePicker = false },
+                onConfirm = { pickedUtcMs ->
+                    val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickedUtcMs }
+                    selectedDateMs = Calendar.getInstance().apply {
+                        set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                        set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                        set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
                         set(Calendar.HOUR_OF_DAY, 8)
                         set(Calendar.MINUTE, 0)
                         set(Calendar.SECOND, 0)
                     }.timeInMillis
-                )
-            }
-            var showDatePicker by remember { mutableStateOf(false) }
-            var category by remember { mutableStateOf(CheckupCategory.DOKTER) }
-
-            Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Jadwal Kontrol Baru", style = OuraText.editorial(p.textPrimary, 20.sp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CheckupCategory.entries.forEach { cat ->
-                        val sel = cat == category
-                        Box(
-                            modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { category = cat }.padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(cat.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
-                    }
+                    showDatePicker = false
                 }
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul (misal: Kontrol Poli Penyakit Dalam)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Lokasi / Klinik / Lab (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-
-                // Interactive Calendar Date Picker Tile
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(p.surfaceAlt)
-                            .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
-                            .clickable { showDatePicker = true }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = p.stone, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Tanggal Kontrol", fontSize = 11.sp, color = p.textMuted)
-                            Text(Formatters.fullDate(selectedDateMs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        }
-                        Text("Pilih", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("+1 Minggu" to 7, "+1 Bulan" to 30, "+3 Bulan" to 90).forEach { (lbl, days) ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(p.surfaceAlt)
-                                    .border(p.borderWidth, p.border, CircleShape)
-                                    .clickable {
-                                        selectedDateMs = Calendar.getInstance().apply {
-                                            add(Calendar.DAY_OF_YEAR, days)
-                                            set(Calendar.HOUR_OF_DAY, 8)
-                                            set(Calendar.MINUTE, 0)
-                                        }.timeInMillis
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) { Text(lbl, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.stone) }
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    OuraSecondaryButton("Batal", onClick = { showSheet = false }, modifier = Modifier.weight(1f))
-                    OuraPrimaryButton(
-                        text = "Simpan",
-                        onClick = {
-                            if (title.trim().isNotEmpty()) {
-                                db.saveCheckupReminder(
-                                    CheckupReminder(
-                                        title = title.trim(),
-                                        category = category,
-                                        nextDateMs = selectedDateMs,
-                                        location = location.trim().takeIf { it.isNotEmpty() }
-                                    )
-                                )
-                                NotificationService.syncAllReminders(ctx)
-                                showSheet = false
-                                refreshKey++
-                                onDataChanged()
-                            }
-                        },
-                        modifier = Modifier.weight(2f)
-                    )
-                }
-            }
-
-            if (showDatePicker) {
-                OuraDatePickerDialog(
-                    initialDateMs = selectedDateMs,
-                    onDismiss = { showDatePicker = false },
-                    onConfirm = { pickedUtcMs ->
-                        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickedUtcMs }
-                        selectedDateMs = Calendar.getInstance().apply {
-                            set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
-                            set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
-                            set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
-                            set(Calendar.HOUR_OF_DAY, 8)
-                            set(Calendar.MINUTE, 0)
-                            set(Calendar.SECOND, 0)
-                        }.timeInMillis
-                        showDatePicker = false
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -511,61 +507,55 @@ fun LabAttachmentsScreen(onBack: () -> Unit) {
 
     // Save Attachment Metadata Sheet
     pendingFilePath?.let { path ->
-        ModalBottomSheet(
+        var title by remember(path) { mutableStateOf("Hasil Lab ${Formatters.shortDate(System.currentTimeMillis())}") }
+        var category by remember(path) { mutableStateOf(AttachmentCategory.LAB) }
+        var notes by remember(path) { mutableStateOf("") }
+
+        OuraFormBottomSheet(
+            title = "Simpan Foto Lampiran",
             onDismissRequest = {
                 runCatching { File(path).delete() }
                 pendingFilePath = null
             },
-            containerColor = p.card
-        ) {
-            var title by remember { mutableStateOf("Hasil Lab ${Formatters.shortDate(System.currentTimeMillis())}") }
-            var category by remember { mutableStateOf(AttachmentCategory.LAB) }
-            var notes by remember { mutableStateOf("") }
-
-            Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Simpan Foto Lampiran", style = OuraText.editorial(p.textPrimary, 20.sp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AttachmentCategory.entries.forEach { cat ->
-                        val sel = cat == category
-                        Box(
-                            modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { category = cat }.padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(cat.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
-                    }
-                }
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul Lampiran") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan (opsional)") }, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    OuraSecondaryButton(
-                        text = "Batal",
-                        onClick = {
-                            runCatching { File(path).delete() }
-                            pendingFilePath = null
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    OuraPrimaryButton(
-                        text = "Simpan Foto",
-                        onClick = {
-                            db.saveLabAttachment(
-                                LabAttachment(
-                                    title = title.trim().ifEmpty { "Lampiran" },
-                                    category = category,
-                                    filePath = path,
-                                    recordedAtMs = System.currentTimeMillis(),
-                                    notes = notes.trim().takeIf { it.isNotEmpty() }
-                                )
+            footer = {
+                OuraSecondaryButton(
+                    text = "Batal",
+                    onClick = {
+                        runCatching { File(path).delete() }
+                        pendingFilePath = null
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                OuraPrimaryButton(
+                    text = "Simpan Foto",
+                    onClick = {
+                        db.saveLabAttachment(
+                            LabAttachment(
+                                title = title.trim().ifEmpty { "Lampiran" },
+                                category = category,
+                                filePath = path,
+                                recordedAtMs = System.currentTimeMillis(),
+                                notes = notes.trim().takeIf { it.isNotEmpty() }
                             )
-                            pendingFilePath = null
-                            refreshKey++
-                        },
-                        modifier = Modifier.weight(2f)
-                    )
+                        )
+                        pendingFilePath = null
+                        refreshKey++
+                    },
+                    modifier = Modifier.weight(2f)
+                )
+            }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AttachmentCategory.entries.forEach { cat ->
+                    val sel = cat == category
+                    Box(
+                        modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { category = cat }.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(cat.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
                 }
             }
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul Lampiran") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan (opsional)") }, modifier = Modifier.fillMaxWidth())
         }
     }
 
@@ -662,40 +652,37 @@ fun FamilyProfilesScreen(onBack: () -> Unit, onProfileChanged: () -> Unit) {
     }
 
     if (showAddSheet) {
-        ModalBottomSheet(onDismissRequest = { showAddSheet = false }, containerColor = p.card) {
-            var name by remember { mutableStateOf("") }
-            var gender by remember { mutableStateOf(Gender.MALE) }
-            Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Tambah Profil Keluarga", style = OuraText.editorial(p.textPrimary, 20.sp))
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama (misal: Ibu, Ayah, Kakak)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Gender.entries.forEach { g ->
-                        val sel = g == gender
-                        Box(
-                            modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { gender = g }.padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(g.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    OuraSecondaryButton("Batal", onClick = { showAddSheet = false }, modifier = Modifier.weight(1f))
-                    OuraPrimaryButton(
-                        text = "Tambah & Aktifkan",
-                        onClick = {
-                            if (name.trim().isNotEmpty()) {
-                                val newId = db.addFamilyProfile(name.trim(), gender)
-                                db.switchProfile(newId)
-                                CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
-                                showAddSheet = false
-                                refreshKey++
-                                onProfileChanged()
-                            }
-                        },
-                        modifier = Modifier.weight(2f)
-                    )
+        var name by remember { mutableStateOf("") }
+        var gender by remember { mutableStateOf(Gender.MALE) }
+        OuraFormBottomSheet(
+            title = "Tambah Profil Keluarga",
+            onDismissRequest = { showAddSheet = false },
+            footer = {
+                OuraSecondaryButton("Batal", onClick = { showAddSheet = false }, modifier = Modifier.weight(1f))
+                OuraPrimaryButton(
+                    text = "Tambah & Aktifkan",
+                    onClick = {
+                        if (name.trim().isNotEmpty()) {
+                            val newId = db.addFamilyProfile(name.trim(), gender)
+                            db.switchProfile(newId)
+                            CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+                            showAddSheet = false
+                            refreshKey++
+                            onProfileChanged()
+                        }
+                    },
+                    modifier = Modifier.weight(2f)
+                )
+            }
+        ) {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama (misal: Ibu, Ayah, Kakak)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Gender.entries.forEach { g ->
+                    val sel = g == gender
+                    Box(
+                        modifier = Modifier.weight(1f).clip(CircleShape).background(if (sel) p.stone else p.surfaceAlt).clickable { gender = g }.padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(g.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
                 }
             }
         }

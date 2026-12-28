@@ -458,33 +458,30 @@ fun MetricDetailScreen(
         )
     }
 
-    // Modal Bottom Sheet: Add Record (Harvee-inspired)
+    // Modal Bottom Sheet: Add Record (keyboard-safe OuraFormBottomSheet)
     if (showFormSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showFormSheet = false },
-            containerColor = p.card,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        ) {
-            MetricAddFormContent(
-                metricType = metricType,
-                onSave = {
-                    showFormSheet = false
-                    refreshKey++
-                    CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
-                    onDataChanged()
-                },
-                onCancel = { showFormSheet = false },
-                db = db
-            )
-        }
+        MetricAddFormSheet(
+            metricType = metricType,
+            onSave = {
+                showFormSheet = false
+                refreshKey++
+                CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+                onDataChanged()
+            },
+            onCancel = { showFormSheet = false },
+            db = db
+        )
     }
 
     // Modal Bottom Sheet: Standard Picker
     if (showStandardSheet && standardLabel != null) {
+        val stdSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showStandardSheet = false },
+            sheetState = stdSheetState,
             containerColor = p.card,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            modifier = Modifier.statusBarsPadding()
         ) {
             StandardPickerContent(
                 metricType = metricType,
@@ -502,6 +499,7 @@ fun MetricDetailScreen(
 
     // Modal Bottom Sheet: Threshold Info (complete normal & abnormal ranges per active standard)
     if (showInfoSheet) {
+        val infoSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val thresholdRows = remember(metricType, profile) {
             HealthClassifier.thresholdRows(metricType, profile)
         }
@@ -517,8 +515,10 @@ fun MetricDetailScreen(
         }
         ModalBottomSheet(
             onDismissRequest = { showInfoSheet = false },
+            sheetState = infoSheetState,
             containerColor = p.card,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -580,7 +580,7 @@ fun MetricDetailScreen(
 }
 
 @Composable
-private fun MetricAddFormContent(
+private fun MetricAddFormSheet(
     metricType: MetricCardType,
     db: DatabaseHelper,
     onSave: () -> Unit,
@@ -597,15 +597,81 @@ private fun MetricAddFormContent(
     var notes by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    fun submit() {
+        val now = recordedAtMs
+        val cleanNote = notes.trim().takeIf { it.isNotEmpty() }
+        fun d(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
+        fun i(s: String) = s.trim().toIntOrNull()
+
+        val ok = when (metricType) {
+            MetricCardType.BMI -> {
+                val w = d(f1); val h = d(f2)
+                if (w == null || h == null || w < 10 || h < 50) { errorMsg = "Masukkan berat & tinggi yang valid."; false }
+                else { db.saveBmiRecord(BmiRecord(weightKg = w, heightCm = h, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.BLOOD_PRESSURE -> {
+                val s = i(f1); val di = i(f2); val hr = i(f3)
+                if (s == null || di == null || s !in 50..280 || di !in 30..180) { errorMsg = "Sistolik 50-280, Diastolik 30-180 mmHg."; false }
+                else { db.saveBloodPressureRecord(BloodPressureRecord(systolic = s, diastolic = di, heartRate = hr, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.BLOOD_SUGAR -> {
+                val v = d(f1)
+                if (v == null || v !in 20.0..700.0) { errorMsg = "Masukkan gula darah 20 - 700 mg/dL."; false }
+                else { db.saveBloodSugarRecord(BloodSugarRecord(valueMgDl = v, type = sugarType, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.CHOLESTEROL -> {
+                val t = d(f1)
+                if (t == null || t !in 50.0..600.0) { errorMsg = "Kolesterol total wajib diisi (50-600 mg/dL)."; false }
+                else { db.saveCholesterolRecord(CholesterolRecord(totalMgDl = t, ldlMgDl = d(f2), hdlMgDl = d(f3), triglyceridesMgDl = d(f4), recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.URIC_ACID -> {
+                val v = d(f1)
+                if (v == null || v !in 1.0..20.0) { errorMsg = "Masukkan asam urat 1.0 - 20.0 mg/dL."; false }
+                else { db.saveUricAcidRecord(UricAcidRecord(valueMgDl = v, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.LIVER -> {
+                val s1 = d(f1); val s2 = d(f2)
+                if (s1 == null && s2 == null) { errorMsg = "Isi minimal salah satu SGOT atau SGPT."; false }
+                else { db.saveLiverRecord(LiverRecord(sgot = s1, sgpt = s2, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.KIDNEY -> {
+                val u = d(f1); val cr = d(f2)
+                if (u == null && cr == null) { errorMsg = "Isi minimal salah satu Ureum atau Kreatinin."; false }
+                else { db.saveKidneyRecord(KidneyRecord(ureum = u, creatinine = cr, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.HBA1C -> {
+                val v = d(f1)
+                if (v == null || v !in 3.0..18.0) { errorMsg = "Masukkan nilai HbA1c 3.0 - 18.0%."; false }
+                else { db.saveHba1cRecord(Hba1cRecord(valuePercent = v, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.SPO2_TEMP -> {
+                val s = d(f1); val t = d(f2)
+                if (s == null && t == null) { errorMsg = "Isi minimal SpO2 atau Suhu Tubuh."; false }
+                else { db.saveSpo2TempRecord(Spo2TempRecord(spo2Percent = s, tempCelsius = t, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.SLEEP -> {
+                val h = i(f1) ?: 0; val m = i(f2) ?: 0
+                val totalMin = h * 60 + m
+                if (totalMin < 15) { errorMsg = "Durasi tidur minimal 15 menit."; false }
+                else { db.saveSleepRecord(SleepRecord(durationMinutes = totalMin, quality = sleepQuality, recordedAtMs = now, notes = cleanNote)); true }
+            }
+            MetricCardType.WAIST -> {
+                val cm = d(f1)
+                if (cm == null || cm !in 40.0..200.0) { errorMsg = "Masukkan lingkar perut 40 - 200 cm."; false }
+                else { db.saveWaistRecord(WaistRecord(circumferenceCm = cm, recordedAtMs = now, notes = cleanNote)); true }
+            }
+        }
+        if (ok) onSave()
+    }
+
+    OuraFormBottomSheet(
+        title = "Catat ${metricType.title}",
+        onDismissRequest = onCancel,
+        footer = {
+            OuraSecondaryButton("Batal", onClick = onCancel, modifier = Modifier.weight(1f))
+            OuraPrimaryButton(text = "Simpan Catatan", onClick = ::submit, modifier = Modifier.weight(2f))
+        }
     ) {
-        Text("Catat ${metricType.title}", style = OuraText.editorial(p.textPrimary, 21.sp))
 
         when (metricType) {
             MetricCardType.BMI -> {
@@ -703,80 +769,6 @@ private fun MetricAddFormContent(
         )
 
         errorMsg?.let { Text(it, color = p.highFg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)) {
-            OuraSecondaryButton("Batal", onClick = onCancel, modifier = Modifier.weight(1f))
-            OuraPrimaryButton(
-                text = "Simpan Catatan",
-                onClick = {
-                    val now = recordedAtMs
-                    val cleanNote = notes.trim().takeIf { it.isNotEmpty() }
-                    fun d(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
-                    fun i(s: String) = s.trim().toIntOrNull()
-
-                    val ok = when (metricType) {
-                        MetricCardType.BMI -> {
-                            val w = d(f1); val h = d(f2)
-                            if (w == null || h == null || w < 10 || h < 50) { errorMsg = "Masukkan berat & tinggi yang valid."; false }
-                            else { db.saveBmiRecord(BmiRecord(weightKg = w, heightCm = h, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.BLOOD_PRESSURE -> {
-                            val s = i(f1); val di = i(f2); val hr = i(f3)
-                            if (s == null || di == null || s !in 50..280 || di !in 30..180) { errorMsg = "Sistolik 50-280, Diastolik 30-180 mmHg."; false }
-                            else { db.saveBloodPressureRecord(BloodPressureRecord(systolic = s, diastolic = di, heartRate = hr, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.BLOOD_SUGAR -> {
-                            val v = d(f1)
-                            if (v == null || v !in 20.0..700.0) { errorMsg = "Masukkan gula darah 20 - 700 mg/dL."; false }
-                            else { db.saveBloodSugarRecord(BloodSugarRecord(valueMgDl = v, type = sugarType, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.CHOLESTEROL -> {
-                            val t = d(f1)
-                            if (t == null || t !in 50.0..600.0) { errorMsg = "Kolesterol total wajib diisi (50-600 mg/dL)."; false }
-                            else { db.saveCholesterolRecord(CholesterolRecord(totalMgDl = t, ldlMgDl = d(f2), hdlMgDl = d(f3), triglyceridesMgDl = d(f4), recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.URIC_ACID -> {
-                            val v = d(f1)
-                            if (v == null || v !in 1.0..20.0) { errorMsg = "Masukkan asam urat 1.0 - 20.0 mg/dL."; false }
-                            else { db.saveUricAcidRecord(UricAcidRecord(valueMgDl = v, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.LIVER -> {
-                            val s1 = d(f1); val s2 = d(f2)
-                            if (s1 == null && s2 == null) { errorMsg = "Isi minimal salah satu SGOT atau SGPT."; false }
-                            else { db.saveLiverRecord(LiverRecord(sgot = s1, sgpt = s2, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.KIDNEY -> {
-                            val u = d(f1); val cr = d(f2)
-                            if (u == null && cr == null) { errorMsg = "Isi minimal salah satu Ureum atau Kreatinin."; false }
-                            else { db.saveKidneyRecord(KidneyRecord(ureum = u, creatinine = cr, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.HBA1C -> {
-                            val v = d(f1)
-                            if (v == null || v !in 3.0..18.0) { errorMsg = "Masukkan nilai HbA1c 3.0 - 18.0%."; false }
-                            else { db.saveHba1cRecord(Hba1cRecord(valuePercent = v, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.SPO2_TEMP -> {
-                            val s = d(f1); val t = d(f2)
-                            if (s == null && t == null) { errorMsg = "Isi minimal SpO2 atau Suhu Tubuh."; false }
-                            else { db.saveSpo2TempRecord(Spo2TempRecord(spo2Percent = s, tempCelsius = t, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.SLEEP -> {
-                            val h = i(f1) ?: 0; val m = i(f2) ?: 0
-                            val totalMin = h * 60 + m
-                            if (totalMin < 15) { errorMsg = "Durasi tidur minimal 15 menit."; false }
-                            else { db.saveSleepRecord(SleepRecord(durationMinutes = totalMin, quality = sleepQuality, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                        MetricCardType.WAIST -> {
-                            val cm = d(f1)
-                            if (cm == null || cm !in 40.0..200.0) { errorMsg = "Masukkan lingkar perut 40 - 200 cm."; false }
-                            else { db.saveWaistRecord(WaistRecord(circumferenceCm = cm, recordedAtMs = now, notes = cleanNote)); true }
-                        }
-                    }
-                    if (ok) onSave()
-                },
-                modifier = Modifier.weight(2f)
-            )
-        }
     }
 }
 

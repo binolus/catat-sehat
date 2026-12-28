@@ -933,6 +933,26 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
 
     fun deletePrnMedicationLog(id: Int) = deleteById("prn_medication_logs", id)
 
+    fun updateMedicationLogTime(id: Int, takenAtMs: Long) {
+        writableDatabase.update(
+            "medication_logs",
+            ContentValues().apply { put("taken_at", takenAtMs) },
+            "id = ?",
+            arrayOf(id.toString())
+        )
+    }
+
+    fun deleteMedicationLog(id: Int) = deleteById("medication_logs", id)
+
+    fun updatePrnMedicationLogTime(id: Int, takenAtMs: Long) {
+        writableDatabase.update(
+            "prn_medication_logs",
+            ContentValues().apply { put("taken_at", takenAtMs) },
+            "id = ?",
+            arrayOf(id.toString())
+        )
+    }
+
     // ─── Checkup Reminders, BP Reminder Settings & Lab Attachments ───
     fun getCheckupReminders(allProfiles: Boolean = false): List<CheckupReminder> {
         val pid = resolveActiveProfileId(writableDatabase).toString()
