@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://binolus.loc.cc/catat-sehat/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://binolus.loc.cc/catat-sehat/screenshots/01_beranda.png</image:loc>
+      <image:title>Beranda Catat Sehat</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://binolus.loc.cc/catat-sehat/screenshots/02_tekanan_darah.png</image:loc>
+      <image:title>Riwayat Tekanan Darah Catat Sehat</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://binolus.loc.cc/catat-sehat/screenshots/03_kolesterol_lipid.png</image:loc>
+      <image:title>Catatan Kolesterol dan Lipid Catat Sehat</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://binolus.loc.cc/catat-sehat/roadmap.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>
