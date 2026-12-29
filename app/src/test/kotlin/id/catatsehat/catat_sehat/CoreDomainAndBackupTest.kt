@@ -196,4 +196,17 @@ class CoreDomainAndBackupTest {
         assertFalse(fixes.any { it.contains("abcdef123456") })
         assertFalse(optimizations.any { it.contains("abcdef123456") })
     }
+
+    @Test
+    fun checkupReminderLeadTimeCalculationAndLabelsWork() {
+        val apptMs = 1_767_060_000_000L
+        val sixHoursBefore = CheckupReminder(title = "Poli Gigi", nextDateMs = apptMs, remindBeforeMinutes = 360)
+        assertEquals(apptMs - 360 * 60_000L, sixHoursBefore.reminderTriggerAtMs)
+        assertEquals("6 jam sebelum", sixHoursBefore.remindBeforeLabel())
+
+        assertEquals("Tepat waktu", CheckupReminder.formatRemindBefore(0))
+        assertEquals("30 menit sebelum", CheckupReminder.formatRemindBefore(30))
+        assertEquals("1 hari sebelum", CheckupReminder.formatRemindBefore(1440))
+        assertEquals("2 jam 30 menit sebelum", CheckupReminder.formatRemindBefore(150))
+    }
 }

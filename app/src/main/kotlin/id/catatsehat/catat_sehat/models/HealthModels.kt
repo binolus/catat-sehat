@@ -502,12 +502,31 @@ data class CheckupReminder(
     val title: String,
     val category: CheckupCategory = CheckupCategory.DOKTER,
     val nextDateMs: Long,
+    val remindBeforeMinutes: Int = 60,
     val intervalMonths: Int = 0,
     val location: String? = null,
     val notes: String? = null,
     val active: Boolean = true,
     val createdAtMs: Long = System.currentTimeMillis()
-)
+) {
+    val reminderTriggerAtMs: Long
+        get() = nextDateMs - remindBeforeMinutes.coerceAtLeast(0) * 60_000L
+
+    fun remindBeforeLabel(): String = formatRemindBefore(remindBeforeMinutes)
+
+    companion object {
+        fun formatRemindBefore(minutes: Int): String {
+            val m = minutes.coerceAtLeast(0)
+            return when {
+                m == 0 -> "Tepat waktu"
+                m % 1440 == 0 -> "${m / 1440} hari sebelum"
+                m % 60 == 0 -> "${m / 60} jam sebelum"
+                m > 60 -> "${m / 60} jam ${m % 60} menit sebelum"
+                else -> "$m menit sebelum"
+            }
+        }
+    }
+}
 
 data class BpReminderSetting(
     val profileId: Int = 1,

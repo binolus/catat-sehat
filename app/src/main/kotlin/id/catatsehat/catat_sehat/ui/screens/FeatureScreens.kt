@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -120,7 +122,7 @@ fun TrendSummaryScreen(onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     val ctx = LocalContext.current
@@ -129,6 +131,7 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
 
     var refreshKey by remember { mutableStateOf(0) }
     var showSheet by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<CheckupReminder?>(null) }
     val items = remember(refreshKey) { db.getCheckupReminders() }
 
     Scaffold(
@@ -142,7 +145,12 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
         },
         bottomBar = {
             Box(Modifier.fillMaxWidth().background(p.canvas).navigationBarsPadding().padding(16.dp)) {
-                OuraPrimaryButton("Tambah Jadwal Kontrol", icon = Icons.Rounded.Add, onClick = { showSheet = true }, modifier = Modifier.fillMaxWidth())
+                OuraPrimaryButton(
+                    "Tambah Jadwal Kontrol",
+                    icon = Icons.Rounded.Add,
+                    onClick = { editingItem = null; showSheet = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     ) { inner ->
@@ -158,19 +166,39 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                         title = "Belum ada jadwal kontrol",
                         subtitle = "Simpan jadwal kunjungan dokter atau cek lab berkala agar tidak terlewat.",
                         actionLabel = "Tambah Jadwal",
-                        onAction = { showSheet = true }
+                        onAction = { editingItem = null; showSheet = true }
                     )
                 }
             } else {
                 items(items, key = { it.id ?: 0 }) { r ->
-                    OuraCard {
+                    OuraCard(onClick = { editingItem = r; showSheet = true }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(r.category.label.uppercase(), style = OuraText.eyebrow(p.textMuted))
-                                Spacer(Modifier.height(3.dp))
                                 Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                Text(Formatters.fullDate(r.nextDateMs), fontSize = 12.5.sp, color = p.textSecondary)
+                                Text(
+                                    "${Formatters.fullDate(r.nextDateMs)} · ${Formatters.timeOnly(r.nextDateMs)}",
+                                    fontSize = 12.5.sp,
+                                    color = p.textSecondary
+                                )
                                 r.location?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 12.sp, color = p.textMuted) }
+                                Spacer(Modifier.height(2.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(p.surfaceAlt)
+                                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = p.stone, modifier = Modifier.size(13.dp))
+                                    Text(
+                                        "Ingatkan: ${r.remindBeforeLabel()}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = p.stone
+                                    )
+                                }
                             }
                             IconButton(onClick = {
                                 r.id?.let { db.deleteCheckupReminder(it) }
@@ -188,40 +216,99 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     }
 
     if (showSheet) {
-        var title by remember { mutableStateOf("") }
-        var location by remember { mutableStateOf("") }
-        var selectedDateMs by remember {
+        val initial = editingItem
+        val presets = remember {
+            listOf(
+                0 to "Tepat waktu",
+                30 to "30 menit",
+                60 to "1 jam",
+                180 to "3 jam",
+                360 to "6 jam",
+                1440 to "1 hari",
+                2880 to "2 hari"
+            )
+        }
+        val initialMinutes = initial?.remindBeforeMinutes ?: 60
+        val initIsPreset = presets.any { it.first == initialMinutes }
+
+        var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+        var location by remember(initial) { mutableStateOf(initial?.location.orEmpty()) }
+        var selectedDateMs by remember(initial) {
             mutableStateOf(
-                Calendar.getInstance().apply {
+                initial?.nextDateMs ?: Calendar.getInstance().apply {
                     add(Calendar.DAY_OF_YEAR, 7)
                     set(Calendar.HOUR_OF_DAY, 8)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
                 }.timeInMillis
             )
         }
-        var showDatePicker by remember { mutableStateOf(false) }
-        var category by remember { mutableStateOf(CheckupCategory.DOKTER) }
+        var category by remember(initial) { mutableStateOf(initial?.category ?: CheckupCategory.DOKTER) }
+        var useCustomRemind by remember(initial) { mutableStateOf(!initIsPreset) }
+        var remindBeforeMinutes by remember(initial) { mutableStateOf(initialMinutes) }
+        var customValueStr by remember(initial) {
+            mutableStateOf(
+                when {
+                    initIsPreset -> "6"
+                    initialMinutes % 1440 == 0 -> (initialMinutes / 1440).toString()
+                    initialMinutes % 60 == 0 -> (initialMinutes / 60).toString()
+                    else -> initialMinutes.toString()
+                }
+            )
+        }
+        // 0 = Menit, 1 = Jam, 2 = Hari
+        var customUnitIdx by remember(initial) {
+            mutableStateOf(
+                when {
+                    initIsPreset -> 1
+                    initialMinutes % 1440 == 0 -> 2
+                    initialMinutes % 60 == 0 -> 1
+                    else -> 0
+                }
+            )
+        }
+
+        val effectiveRemindMinutes = if (useCustomRemind) {
+            val n = (customValueStr.trim().toIntOrNull() ?: 0).coerceIn(0, 999)
+            val mult = when (customUnitIdx) {
+                2 -> 1440
+                1 -> 60
+                else -> 1
+            }
+            n * mult
+        } else {
+            remindBeforeMinutes
+        }
+        val previewTriggerMs = selectedDateMs - effectiveRemindMinutes * 60_000L
 
         OuraFormBottomSheet(
-            title = "Jadwal Kontrol Baru",
-            onDismissRequest = { showSheet = false },
+            title = if (initial == null) "Jadwal Kontrol Baru" else "Ubah Jadwal Kontrol",
+            onDismissRequest = { showSheet = false; editingItem = null },
             footer = {
-                OuraSecondaryButton("Batal", onClick = { showSheet = false }, modifier = Modifier.weight(1f))
+                OuraSecondaryButton("Batal", onClick = { showSheet = false; editingItem = null }, modifier = Modifier.weight(1f))
                 OuraPrimaryButton(
                     text = "Simpan",
                     onClick = {
                         if (title.trim().isNotEmpty()) {
                             db.saveCheckupReminder(
                                 CheckupReminder(
+                                    id = initial?.id,
+                                    profileId = initial?.profileId,
                                     title = title.trim(),
                                     category = category,
                                     nextDateMs = selectedDateMs,
-                                    location = location.trim().takeIf { it.isNotEmpty() }
+                                    remindBeforeMinutes = effectiveRemindMinutes,
+                                    intervalMonths = initial?.intervalMonths ?: 0,
+                                    location = location.trim().takeIf { it.isNotEmpty() },
+                                    notes = initial?.notes,
+                                    active = initial?.active ?: true,
+                                    createdAtMs = initial?.createdAtMs ?: System.currentTimeMillis()
                                 )
                             )
                             NotificationService.syncAllReminders(ctx)
                             showSheet = false
+                            editingItem = null
                             refreshKey++
                             onDataChanged()
                         }
@@ -242,26 +329,14 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul (misal: Kontrol Poli Penyakit Dalam)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Lokasi / Klinik / Lab (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-            // Interactive Calendar Date Picker Tile
+            // Interactive Date + Time Picker Row + Quick Date Offsets
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(p.surfaceAlt)
-                        .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
-                        .clickable { showDatePicker = true }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = p.stone, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Tanggal Kontrol", fontSize = 11.sp, color = p.textMuted)
-                        Text(Formatters.fullDate(selectedDateMs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    }
-                    Text("Pilih", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)
-                }
+                OuraDateTimeRow(
+                    timestampMs = selectedDateMs,
+                    onTimestampChange = { selectedDateMs = it },
+                    dateLabel = "Tanggal Kontrol",
+                    timeLabel = "Jam Kontrol"
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("+1 Minggu" to 7, "+1 Bulan" to 30, "+3 Bulan" to 90).forEach { (lbl, days) ->
                         Box(
@@ -270,10 +345,13 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                                 .background(p.surfaceAlt)
                                 .border(p.borderWidth, p.border, CircleShape)
                                 .clickable {
+                                    val curCal = Calendar.getInstance().apply { timeInMillis = selectedDateMs }
                                     selectedDateMs = Calendar.getInstance().apply {
                                         add(Calendar.DAY_OF_YEAR, days)
-                                        set(Calendar.HOUR_OF_DAY, 8)
-                                        set(Calendar.MINUTE, 0)
+                                        set(Calendar.HOUR_OF_DAY, curCal.get(Calendar.HOUR_OF_DAY))
+                                        set(Calendar.MINUTE, curCal.get(Calendar.MINUTE))
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
                                     }.timeInMillis
                                 }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -281,25 +359,109 @@ fun CheckupRemindersScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                     }
                 }
             }
-        }
 
-        if (showDatePicker) {
-            OuraDatePickerDialog(
-                initialDateMs = selectedDateMs,
-                onDismiss = { showDatePicker = false },
-                onConfirm = { pickedUtcMs ->
-                    val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickedUtcMs }
-                    selectedDateMs = Calendar.getInstance().apply {
-                        set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
-                        set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
-                        set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
-                        set(Calendar.HOUR_OF_DAY, 8)
-                        set(Calendar.MINUTE, 0)
-                        set(Calendar.SECOND, 0)
-                    }.timeInMillis
-                    showDatePicker = false
+            // Flexible Reminder Lead-Time Selector (Presets + Free Custom)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ingatkan Sebelumnya", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { (mins, lbl) ->
+                        val sel = !useCustomRemind && remindBeforeMinutes == mins
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (sel) p.stone else p.surfaceAlt)
+                                .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                .clickable {
+                                    useCustomRemind = false
+                                    remindBeforeMinutes = mins
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (useCustomRemind) p.stone else p.card)
+                            .border(p.borderWidth, p.stone, CircleShape)
+                            .clickable { useCustomRemind = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            "Kustom",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (useCustomRemind) p.card else p.stone
+                        )
+                    }
                 }
-            )
+
+                if (useCustomRemind) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = customValueStr,
+                            onValueChange = { customValueStr = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Jumlah") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.width(100.dp)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                            listOf("Menit", "Jam", "Hari").forEachIndexed { idx, unit ->
+                                val sel = customUnitIdx == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(if (sel) p.stone else p.surfaceAlt)
+                                        .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                        .clickable { customUnitIdx = idx }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(unit, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val isPastTrigger = previewTriggerMs <= System.currentTimeMillis()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isPastTrigger) p.riskBg else p.surfaceAlt)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.NotificationsActive,
+                        contentDescription = null,
+                        tint = if (isPastTrigger) p.riskFg else p.stone,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        if (isPastTrigger) {
+                            "Waktu pengingat (${CheckupReminder.formatRemindBefore(effectiveRemindMinutes)}) sudah lewat; notifikasi akan dikirim saat jam kontrol."
+                        } else {
+                            "Notifikasi: ${Formatters.dateTime(previewTriggerMs)} (${CheckupReminder.formatRemindBefore(effectiveRemindMinutes)})"
+                        },
+                        fontSize = 11.5.sp,
+                        color = if (isPastTrigger) p.riskFg else p.textSecondary,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
         }
     }
 }

@@ -25,7 +25,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
     DB_VERSION
 ) {
     companion object {
-        const val DB_VERSION = 17
+        const val DB_VERSION = 18
         @Volatile
         private var INSTANCE: DatabaseHelper? = null
 
@@ -61,8 +61,13 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Ensure all v17 tables exist safely on upgrade from any earlier schema
+        // Ensure all tables exist safely on upgrade from any earlier schema
         createAllTables(db)
+        if (oldVersion < 18) {
+            runCatching {
+                db.execSQL("ALTER TABLE checkup_reminders ADD COLUMN remind_before_minutes INTEGER NOT NULL DEFAULT 60")
+            }
+        }
     }
 
     private fun createAllTables(db: SQLiteDatabase) {
@@ -293,6 +298,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
                 title TEXT NOT NULL,
                 category TEXT NOT NULL,
                 next_date INTEGER NOT NULL,
+                remind_before_minutes INTEGER NOT NULL DEFAULT 60,
                 interval_months INTEGER NOT NULL DEFAULT 0,
                 location TEXT,
                 notes TEXT,
@@ -967,6 +973,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
                     title = c.str("title").orEmpty(),
                     category = CheckupCategory.fromKey(c.str("category")),
                     nextDateMs = c.lng("next_date"),
+                    remindBeforeMinutes = c.int("remind_before_minutes", 60),
                     intervalMonths = c.int("interval_months", 0),
                     location = c.str("location"),
                     notes = c.str("notes"),
@@ -986,6 +993,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(
             put("title", r.title.trim())
             put("category", r.category.key)
             put("next_date", r.nextDateMs)
+            put("remind_before_minutes", r.remindBeforeMinutes.coerceAtLeast(0))
             put("interval_months", r.intervalMonths)
             put("location", r.location)
             put("notes", r.notes)

@@ -105,12 +105,18 @@ object NotificationService {
         val checkups = db.getCheckupReminders(allProfiles = true).filter { it.active }
         var checkCode = 30000
         val now = System.currentTimeMillis()
+        val timeFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.forLanguageTag("id-ID"))
         for (c in checkups) {
-            if (c.nextDateMs > now) {
+            val triggerMs = if (c.reminderTriggerAtMs > now) c.reminderTriggerAtMs else c.nextDateMs
+            if (triggerMs > now) {
+                val timeStr = timeFmt.format(java.util.Date(c.nextDateMs))
+                val lead = if (c.remindBeforeMinutes > 0 && c.reminderTriggerAtMs > now) {
+                    " (${c.remindBeforeLabel()})"
+                } else ""
                 scheduleOneShot(
-                    context, alarmMgr, checkCode++, c.nextDateMs,
-                    "Jadwal ${c.category.label}",
-                    "${c.title}${c.location?.let { " - $it" }.orEmpty()}"
+                    context, alarmMgr, checkCode++, triggerMs,
+                    "Pengingat ${c.category.label}",
+                    "${c.title} pukul $timeStr$lead${c.location?.let { " · $it" }.orEmpty()}"
                 )
             }
         }

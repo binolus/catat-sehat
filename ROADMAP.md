@@ -209,5 +209,10 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.0.x`). Seluruh fit
 
 ---
 
+## v2.0.4 *(Dirilis)*
+- [x] **Jam Kontrol & Pengingat Fleksibel pada Kontrol & Cek Lab**: tambah pemilih **Jam Kontrol** (`TimePicker`) berdampingan dengan tanggal, serta pengaturan waktu pengingat sebelumnya dengan preset cepat (**Tepat Waktu**, **30 Menit**, **1 Jam**, **3 Jam**, **6 Jam**, **1 Hari**, **2 Hari**) dan opsi **Kustom** bebas (menit/jam/hari) lengkap dengan pratinjau waktu notifikasi aktual dan dukungan edit jadwal
+
+---
+
 ## Punya Usulan Fitur?
 Sampaikan saran atau laporkan kendala lewat halaman [**GitHub Issues**](https://github.com/binolus/catat-sehat/issues).
