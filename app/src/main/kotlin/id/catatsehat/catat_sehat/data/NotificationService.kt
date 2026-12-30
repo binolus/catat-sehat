@@ -7,12 +7,26 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import id.catatsehat.catat_sehat.MainActivity
 import id.catatsehat.catat_sehat.R
+import id.catatsehat.catat_sehat.models.BpReminderMode
 import id.catatsehat.catat_sehat.models.MedicationSchedule
+import java.time.ZoneId
 import java.util.Calendar
+
+data class NotificationDiagnosticStatus(
+    val timeZoneName: String,
+    val scheduledCount: Int,
+    val notificationsEnabled: Boolean,
+    val exactAlarmsAllowed: Boolean,
+    val ignoringBatteryOptimizations: Boolean
+)
 
 object NotificationService {
     const val CHANNEL_MEDS = "catat_sehat_meds"
@@ -56,6 +70,85 @@ object NotificationService {
         runCatching { mgr.notify(id, notif) }
     }
 
+    fun getDiagnosticStatus(context: Context): NotificationDiagnosticStatus {
+        val db = DatabaseHelper.getInstance(context)
+        val profile = db.getProfile()
+        val medSlots = if (profile.medReminderEnabled) {
+            db.getMedicationSchedules(allProfiles = true).filter { it.isActiveOnDate() }.sumOf { it.times.size }
+        } else 0
+        val bpCfg = db.getBpReminderSetting()
+        val bpSlots = if (bpCfg.enabled) (if (bpCfg.mode == BpReminderMode.HBPM_7D) 2 else 1) else 0
+        val now = System.currentTimeMillis()
+        val checkupSlots = db.getCheckupReminders(allProfiles = true).count { it.active && (it.reminderTriggerAtMs > now || it.nextDateMs > now) }
+
+        val notifEnabled = runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
+        val alarmMgr = context.getSystemService(AlarmManager::class.java)
+        val exactAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { alarmMgr?.canScheduleExactAlarms() == true }.getOrDefault(false)
+        } else true
+        val pm = context.getSystemService(PowerManager::class.java)
+        val ignoreBattery = runCatching { pm?.isIgnoringBatteryOptimizations(context.packageName) == true }.getOrDefault(false)
+
+        return NotificationDiagnosticStatus(
+            timeZoneName = ZoneId.systemDefault().id,
+            scheduledCount = medSlots + bpSlots + checkupSlots,
+            notificationsEnabled = notifEnabled,
+            exactAlarmsAllowed = exactAllowed,
+            ignoringBatteryOptimizations = ignoreBattery
+        )
+    }
+
+    fun sendTestNotification(context: Context) {
+        showImmediate(
+            context = context,
+            id = 99001,
+            title = "Tes Notifikasi Catat Sehat",
+            body = "Notifikasi pengingat minum obat dan kontrol aktif di perangkat Anda.",
+            channelId = CHANNEL_MEDS
+        )
+    }
+
+    fun openSystemNotificationSettings(context: Context) {
+        runCatching {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun openExactAlarmSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                return
+            }
+        }
+        openSystemNotificationSettings(context)
+    }
+
+    fun openBatteryOptimizationSettings(context: Context) {
+        runCatching {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            runCatching {
+                val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(fallback)
+            }
+        }
+    }
+
     fun syncAllReminders(context: Context) {
         ensureChannels(context)
         val db = DatabaseHelper.getInstance(context)
@@ -91,14 +184,16 @@ object NotificationService {
                 "Pengingat Ukur Tekanan Darah",
                 "Saatnya catat tekanan darah pagi Anda di Catat Sehat."
             )
-            val eParts = bpCfg.eveningTime.split(":")
-            scheduleDaily(
-                context, alarmMgr, 20002,
-                eParts.getOrNull(0)?.toIntOrNull() ?: 20,
-                eParts.getOrNull(1)?.toIntOrNull() ?: 0,
-                "Pengingat Ukur Tekanan Darah",
-                "Saatnya catat tekanan darah malam Anda di Catat Sehat."
-            )
+            if (bpCfg.mode == BpReminderMode.HBPM_7D) {
+                val eParts = bpCfg.eveningTime.split(":")
+                scheduleDaily(
+                    context, alarmMgr, 20002,
+                    eParts.getOrNull(0)?.toIntOrNull() ?: 20,
+                    eParts.getOrNull(1)?.toIntOrNull() ?: 0,
+                    "Pengingat Ukur Tekanan Darah",
+                    "Saatnya catat tekanan darah malam Anda di Catat Sehat."
+                )
+            }
         }
 
         // 3. Checkup reminders

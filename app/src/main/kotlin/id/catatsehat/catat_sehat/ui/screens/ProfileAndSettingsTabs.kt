@@ -1,6 +1,8 @@
 package id.catatsehat.catat_sehat.ui.screens
 
+import android.Manifest
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -343,8 +345,10 @@ fun ProfileTabContent(
 fun SettingsTabContent(
     profile: UserProfile,
     availableUpdate: UpdateInfo?,
+    resumeTick: Int = 0,
     onProfileUpdated: (UserProfile) -> Unit,
     onDataRestored: () -> Unit,
+    onOpenHealthConnect: () -> Unit = {},
     onOpenUpdateScreen: () -> Unit,
     onMessage: (String) -> Unit
 ) {
@@ -354,25 +358,21 @@ fun SettingsTabContent(
     val scope = rememberCoroutineScope()
 
     var backupCfg by remember { mutableStateOf(db.getBackupReminderConfig()) }
+    var diagRefresh by remember { mutableStateOf(0) }
+    val notifDiag = remember(resumeTick, diagRefresh, profile.medReminderEnabled) {
+        NotificationService.getDiagnosticStatus(ctx)
+    }
     var showExportDialog by remember { mutableStateOf(false) }
     var exportPassword by remember { mutableStateOf("") }
     var exportAllProfiles by remember { mutableStateOf(false) }
     var pendingRestoreBytes by remember { mutableStateOf<ByteArray?>(null) }
     var restorePassword by remember { mutableStateOf("") }
     var restoreMode by remember { mutableStateOf(RestoreMode.MERGE) }
-    var hcStatus by remember { mutableStateOf(HealthConnectManager.getStatus(ctx)) }
-    var hcHasPerm by remember { mutableStateOf(false) }
-    var hcLastSync by remember { mutableStateOf(db.getHealthConnectLastSyncMs()) }
 
-    LaunchedEffect(Unit) {
-        hcHasPerm = HealthConnectManager.hasPermissions(ctx)
-    }
-
-    val hcPermLauncher = rememberLauncherForActivityResult(
-        PermissionController.createRequestPermissionResultContract()
-    ) { granted ->
-        hcHasPerm = granted.containsAll(HealthConnectManager.requiredPermissions)
-        onMessage(if (hcHasPerm) "Izin Health Connect diberikan." else "Izin Health Connect belum lengkap.")
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) NotificationService.openSystemNotificationSettings(ctx)
+        NotificationService.syncAllReminders(ctx)
+        diagRefresh++
     }
 
     val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
@@ -454,6 +454,30 @@ fun SettingsTabContent(
                 SettingsToggleRow("Kontras Tinggi", "Garis batas dan kontras warna lebih tegas", profile.highContrastEnabled) { v ->
                     updateProfile { it.copy(highContrastEnabled = v) }
                 }
+                HorizontalDivider(color = p.border, modifier = Modifier.padding(vertical = 8.dp))
+                Text("Refresh Rate Layar", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Text("Pilih 60Hz, 90Hz, atau 120Hz sesuai dukungan layar HP", fontSize = 12.sp, color = p.textMuted)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(60.0 to "60Hz", 90.0 to "90Hz", 120.0 to "120Hz").forEach { (hz, lbl) ->
+                        val sel = profile.preferredRefreshRate.toInt() == hz.toInt()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (sel) p.stone else p.surfaceAlt)
+                                .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                .clickable {
+                                    updateProfile { it.copy(preferredRefreshRate = hz) }
+                                    onMessage("Refresh rate diatur ke $lbl.")
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(lbl, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary)
+                        }
+                    }
+                }
             }
         }
 
@@ -468,10 +492,77 @@ fun SettingsTabContent(
                 HorizontalDivider(color = p.border, modifier = Modifier.padding(vertical = 8.dp))
                 SettingsToggleRow("Pengingat Minum Obat", "Aktifkan notifikasi lokal sesuai jadwal", profile.medReminderEnabled) { v ->
                     updateProfile { it.copy(medReminderEnabled = v) }
+                    diagRefresh++
                 }
                 HorizontalDivider(color = p.border, modifier = Modifier.padding(vertical = 8.dp))
                 SettingsToggleRow("Peringatan Stok Obat Menipis", "Beri tahu saat sisa obat mencapai batas minimum", profile.lowStockAlertEnabled) { v ->
                     updateProfile { it.copy(lowStockAlertEnabled = v) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceAlt)
+                        .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Zona waktu: ${notifDiag.timeZoneName} · ${notifDiag.scheduledCount} pengingat terjadwal",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.textSecondary
+                    )
+                    NotifStatusRow(
+                        label = "Izin Notifikasi Android",
+                        ok = notifDiag.notificationsEnabled,
+                        okText = "Diizinkan",
+                        warnText = "Belum diizinkan, notifikasi tidak tampil",
+                        actionLabel = "Izinkan",
+                        onAction = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                NotificationService.openSystemNotificationSettings(ctx)
+                            }
+                        }
+                    )
+                    NotifStatusRow(
+                        label = "Alarm Tepat Waktu (Tahan Doze)",
+                        ok = notifDiag.exactAlarmsAllowed,
+                        okText = "Aktif, tepat waktu walau layar mati",
+                        warnText = "Belum aktif, jadwal bisa tertunda",
+                        actionLabel = "Aktifkan",
+                        onAction = { NotificationService.openExactAlarmSettings(ctx) }
+                    )
+                    NotifStatusRow(
+                        label = "Penghemat Baterai",
+                        ok = notifDiag.ignoringBatteryOptimizations,
+                        okText = "Bebas pembatasan latar belakang",
+                        warnText = "Disarankan bebaskan agar tidak tertahan ROM",
+                        actionLabel = "Bebaskan",
+                        onAction = { NotificationService.openBatteryOptimizationSettings(ctx) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OuraSecondaryButton(
+                        text = "Tes Notifikasi",
+                        icon = Icons.Outlined.Notifications,
+                        onClick = {
+                            NotificationService.sendTestNotification(ctx)
+                            diagRefresh++
+                            onMessage("Notifikasi uji dikirim. Periksa bilah notifikasi HP Anda.")
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OuraSecondaryButton(
+                        text = "Nada & Sistem",
+                        icon = Icons.Rounded.Tune,
+                        onClick = { NotificationService.openSystemNotificationSettings(ctx) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -505,56 +596,55 @@ fun SettingsTabContent(
                 HorizontalDivider(color = p.border, modifier = Modifier.padding(vertical = 12.dp))
                 SettingsToggleRow(
                     "Pengingat Cadangan Berkala",
-                    "Ingatkan tiap ${backupCfg.intervalDays} hari${backupCfg.lastBackupAtMs?.let { " · Terakhir ${Formatters.shortDate(it)}" }.orEmpty()}",
+                    if (backupCfg.lastBackupAtMs == null) {
+                        "Tiap ${backupCfg.intervalDays} hari · Belum pernah mencadangkan"
+                    } else {
+                        "Tiap ${backupCfg.intervalDays} hari · Terakhir ${Formatters.shortDate(backupCfg.lastBackupAtMs!!)}" +
+                            if (backupCfg.isOverdue()) " (waktunya cadangkan lagi)" else ""
+                    },
                     backupCfg.enabled
                 ) { v ->
                     db.saveBackupReminderConfig(v, backupCfg.intervalDays)
                     backupCfg = db.getBackupReminderConfig()
                 }
+                if (backupCfg.enabled) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7, 14, 30, 60, 90).forEach { days ->
+                            val sel = backupCfg.intervalDays == days
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .background(if (sel) p.stone else p.surfaceAlt)
+                                    .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                    .clickable {
+                                        db.saveBackupReminderConfig(true, days)
+                                        backupCfg = db.getBackupReminderConfig()
+                                        onMessage("Pengingat cadangan diatur tiap $days hari.")
+                                    }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("${days}h", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary)
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // 4. Android Health Connect
+        // 4. Android Health Connect (Dedicated full screen)
         item {
-            OuraCard {
-                Text("ANDROID HEALTH CONNECT", style = OuraText.eyebrow(p.textMuted))
-                Spacer(Modifier.height(6.dp))
-                val statusText = when {
-                    hcStatus != HealthConnectStatus.AVAILABLE -> "Health Connect belum tersedia di perangkat ini."
-                    hcHasPerm -> "Terhubung · Siap impor SpO2 & Durasi Tidur.${hcLastSync?.let { "\nSinkron terakhir: ${Formatters.dateTime(it)}" }.orEmpty()}"
-                    else -> "Tersedia · Berikan izin baca lokal untuk impor data smartwatch."
-                }
-                Text(statusText, fontSize = 12.5.sp, color = p.textSecondary, lineHeight = 18.sp)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hcStatus == HealthConnectStatus.AVAILABLE && !hcHasPerm) {
-                        OuraSecondaryButton(
-                            text = "Beri Izin",
-                            onClick = { hcPermLauncher.launch(HealthConnectManager.requiredPermissions) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    } else if (hcStatus == HealthConnectStatus.AVAILABLE) {
-                        OuraSecondaryButton(
-                            text = "Sinkron 14 Hari",
-                            icon = Icons.Rounded.Sync,
-                            onClick = {
-                                scope.launch {
-                                    runCatching {
-                                        val res = HealthConnectManager.syncRecentData(ctx, 14)
-                                        hcLastSync = db.getHealthConnectLastSyncMs()
-                                        onDataRestored()
-                                        onMessage("Impor selesai: ${res.importedSpo2} SpO2, ${res.importedSleep} tidur.")
-                                    }.onFailure { onMessage("Gagal sinkron: ${it.message}") }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+            OuraCard(onClick = onOpenHealthConnect) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Watch, contentDescription = null, tint = p.stone)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Android Health Connect (Lokal)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Text("Sinkronkan Detak Jantung, SpO2 & Tidur dari smartwatch tanpa cloud", fontSize = 12.sp, color = p.textMuted)
                     }
-                    OuraSecondaryButton(
-                        text = "Buka HC",
-                        onClick = { HealthConnectManager.openSettings(ctx) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = p.stone)
                 }
             }
         }
@@ -566,6 +656,14 @@ fun SettingsTabContent(
                 Spacer(Modifier.height(6.dp))
                 Text("Catat Sehat v${BuildConfig.VERSION_NAME} (Native Kotlin)", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                 Text("Lisensi GPLv3 · 100% Offline & Privat", fontSize = 12.sp, color = p.textMuted)
+                HorizontalDivider(color = p.border, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    "Cek Pembaruan Otomatis",
+                    "Periksa versi terbaru di GitHub saat aplikasi dibuka (tanpa mengirim data kesehatan)",
+                    profile.bgUpdateCheckEnabled
+                ) { v ->
+                    updateProfile { it.copy(bgUpdateCheckEnabled = v) }
+                }
                 Spacer(Modifier.height(12.dp))
                 OuraSecondaryButton(
                     text = availableUpdate?.let { "Pembaruan v${it.latestVersion} Tersedia" } ?: "Cek Pembaruan & Catatan Rilis",
@@ -679,6 +777,37 @@ fun SettingsTabContent(
             },
             dismissButton = { TextButton(onClick = { pendingRestoreBytes = null }) { Text("Batal") } }
         )
+    }
+}
+
+@Composable
+private fun NotifStatusRow(
+    label: String,
+    ok: Boolean,
+    okText: String,
+    warnText: String,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    val p = LocalOuraPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (ok) p.normalFg else p.riskFg)
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+            Text(if (ok) okText else warnText, fontSize = 11.5.sp, color = if (ok) p.textMuted else p.riskFg)
+        }
+        if (!ok) {
+            Spacer(Modifier.width(6.dp))
+            TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                Text(actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+            }
+        }
     }
 }
 

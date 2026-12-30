@@ -43,6 +43,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 private data class MedHistoryEntry(
     val id: Int?,
@@ -81,6 +82,9 @@ fun MedicationTabContent(
     var refreshKey by remember { mutableStateOf(0) }
     var tabIndex by remember { mutableStateOf(0) } // 0=Hari Ini, 1=Jadwal, 2=Riwayat
     var showAddSchedule by remember { mutableStateOf(false) }
+    var editingSchedule by remember { mutableStateOf<MedicationSchedule?>(null) }
+    var deleteScheduleCandidate by remember { mutableStateOf<MedicationSchedule?>(null) }
+    var deleteScheduleAlsoLogs by remember { mutableStateOf(false) }
     var showAddPrn by remember { mutableStateOf(false) }
     var selectedHistory by remember { mutableStateOf<MedHistoryEntry?>(null) }
     var editingHistoryTime by remember { mutableStateOf<MedHistoryEntry?>(null) }
@@ -324,6 +328,12 @@ fun MedicationTabContent(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        editingSchedule = s
+                                        showAddSchedule = true
+                                    }) {
+                                        Text("Edit", color = p.primary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                    }
                                     if (s.active) {
                                         TextButton(onClick = {
                                             db.saveMedicationSchedule(s.copy(active = false))
@@ -331,16 +341,14 @@ fun MedicationTabContent(
                                             CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
                                             refreshKey++
                                             onDataChanged()
+                                            onMessage("Jadwal ${s.name} ditandai selesai.")
                                         }) {
                                             Text("Tandai Selesai", color = p.stone, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                         }
                                     }
                                     TextButton(onClick = {
-                                        s.id?.let { db.deleteMedicationSchedule(it, deleteLogs = false) }
-                                        NotificationService.syncAllReminders(ctx)
-                                        CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
-                                        refreshKey++
-                                        onDataChanged()
+                                        deleteScheduleAlsoLogs = false
+                                        deleteScheduleCandidate = s
                                     }) {
                                         Text("Hapus", color = p.highFg, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                     }
@@ -466,56 +474,150 @@ fun MedicationTabContent(
             OuraPrimaryButton(
                 text = "Tambah Jadwal",
                 icon = Icons.Rounded.Add,
-                onClick = { showAddSchedule = true },
+                onClick = {
+                    editingSchedule = null
+                    showAddSchedule = true
+                },
                 modifier = Modifier.weight(1.2f)
             )
         }
     }
 
-    // Modal Bottom Sheet: Add Routine Schedule (keyboard-safe with interactive TimePicker chips)
+    // Delete Schedule Confirmation Dialog (keeps history intact by default, optional delete logs)
+    deleteScheduleCandidate?.let { sched ->
+        AlertDialog(
+            onDismissRequest = { deleteScheduleCandidate = null },
+            title = { Text("Hapus Jadwal Obat?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Jadwal \"${sched.name}\" akan dihapus. Secara default, riwayat minum obat sebelumnya tetap disimpan.",
+                        fontSize = 13.5.sp
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { deleteScheduleAlsoLogs = !deleteScheduleAlsoLogs },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = deleteScheduleAlsoLogs,
+                            onCheckedChange = { deleteScheduleAlsoLogs = it }
+                        )
+                        Text("Ikut hapus seluruh riwayat minum obat ini", fontSize = 12.5.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        sched.id?.let { db.deleteMedicationSchedule(it, deleteLogs = deleteScheduleAlsoLogs) }
+                        NotificationService.syncAllReminders(ctx)
+                        CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+                        deleteScheduleCandidate = null
+                        refreshKey++
+                        onDataChanged()
+                        onMessage("Jadwal ${sched.name} dihapus.")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = p.highFg, contentColor = p.card)
+                ) { Text("Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteScheduleCandidate = null }) { Text("Batal") }
+            }
+        )
+    }
+
+    // Modal Bottom Sheet: Add or Edit Routine Schedule (form/unit, start date, limited duration, TimePicker chips)
     if (showAddSchedule) {
-        var name by remember { mutableStateOf("") }
-        var dosage by remember { mutableStateOf("1 tablet") }
-        var rule by remember { mutableStateOf("Sesudah Makan") }
-        var times by remember { mutableStateOf(listOf("07:00", "19:00")) }
+        val editTarget = editingSchedule
+        val formOptions = listOf("Tablet", "Kapsul", "Sirup", "Tetes", "Injeksi", "Lainnya")
+        var name by remember(editTarget?.id) { mutableStateOf(editTarget?.name ?: "") }
+        var dosage by remember(editTarget?.id) { mutableStateOf(editTarget?.dosage ?: "1") }
+        var form by remember(editTarget?.id) { mutableStateOf(editTarget?.form ?: "Tablet") }
+        var rule by remember(editTarget?.id) { mutableStateOf(editTarget?.rule ?: "Sesudah Makan") }
+        var times by remember(editTarget?.id) { mutableStateOf(editTarget?.times?.ifEmpty { listOf("07:00", "19:00") } ?: listOf("07:00", "19:00")) }
         var editingTimeIndex by remember { mutableStateOf<Int?>(null) } // null = closed, -1 = adding new
-        var stockStr by remember { mutableStateOf("") }
-        var durationStr by remember { mutableStateOf("") }
+        var stockStr by remember(editTarget?.id) { mutableStateOf(editTarget?.stockCount?.toString() ?: "") }
+        var isLimited by remember(editTarget?.id) { mutableStateOf(editTarget?.isLimitedDuration == true) }
+        var startDate by remember(editTarget?.id) { mutableStateOf(editTarget?.effectiveStartDate() ?: LocalDate.now()) }
+        var pickingStartDate by remember { mutableStateOf(false) }
+        var durationStr by remember(editTarget?.id) { mutableStateOf(editTarget?.durationDays?.toString() ?: "5") }
 
         OuraFormBottomSheet(
-            title = "Tambah Jadwal Obat Rutin",
-            onDismissRequest = { showAddSchedule = false },
+            title = if (editTarget != null) "Edit Jadwal Obat" else "Tambah Jadwal Obat Rutin",
+            onDismissRequest = {
+                showAddSchedule = false
+                editingSchedule = null
+            },
             footer = {
-                OuraSecondaryButton("Batal", onClick = { showAddSchedule = false }, modifier = Modifier.weight(1f))
+                OuraSecondaryButton(
+                    "Batal",
+                    onClick = {
+                        showAddSchedule = false
+                        editingSchedule = null
+                    },
+                    modifier = Modifier.weight(1f)
+                )
                 OuraPrimaryButton(
-                    text = "Simpan Jadwal",
+                    text = if (editTarget != null) "Simpan Perubahan" else "Simpan Jadwal",
                     onClick = {
                         if (name.trim().isNotEmpty()) {
-                            val dur = durationStr.trim().toIntOrNull()
+                            val dur = if (isLimited) durationStr.trim().toIntOrNull()?.takeIf { it > 0 } else null
                             db.saveMedicationSchedule(
                                 MedicationSchedule(
+                                    id = editTarget?.id,
+                                    profileId = editTarget?.profileId,
                                     name = name.trim(),
-                                    dosage = dosage.trim().ifEmpty { "1 dosis" },
+                                    dosage = dosage.trim().ifEmpty { "1" },
+                                    form = form,
                                     rule = rule,
                                     times = times.distinct().sorted().ifEmpty { listOf("08:00") },
+                                    active = editTarget?.active ?: true,
+                                    notes = editTarget?.notes,
                                     stockCount = stockStr.trim().toIntOrNull(),
-                                    startDateIso = if (dur != null && dur > 0) LocalDate.now().toString() else null,
-                                    durationDays = dur
+                                    dosePerIntake = editTarget?.dosePerIntake ?: 1,
+                                    lowStockThreshold = editTarget?.lowStockThreshold ?: 5,
+                                    startDateIso = if (dur != null) startDate.toString() else null,
+                                    durationDays = dur,
+                                    createdAtMs = editTarget?.createdAtMs ?: System.currentTimeMillis()
                                 )
                             )
                             NotificationService.syncAllReminders(ctx)
                             CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
                             showAddSchedule = false
+                            editingSchedule = null
                             refreshKey++
                             onDataChanged()
+                            onMessage(if (editTarget != null) "Jadwal obat diperbarui." else "Jadwal obat ditambahkan.")
                         }
                     },
                     modifier = Modifier.weight(2f)
                 )
             }
         ) {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Amlodipine 5mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1 tablet") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Amlodipine 5 mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1, 0.5, 5 ml") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Bentuk / Satuan", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    formOptions.forEach { opt ->
+                        val sel = opt == form
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (sel) p.stone else p.surfaceAlt)
+                                .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                .clickable { form = opt }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(opt, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary)
+                        }
+                    }
+                }
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
                     val sel = r == rule
@@ -581,23 +683,91 @@ fun MedicationTabContent(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = stockStr,
-                    onValueChange = { stockStr = it },
-                    label = { Text("Stok Awal (opsional)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = durationStr,
-                    onValueChange = { durationStr = it },
-                    label = { Text("Durasi Hari (opsional)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
+            // Duration mode: Rutin vs Durasi Terbatas
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Lama Konsumsi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "Rutin Terus", true to "Durasi Terbatas").forEach { (lim, lbl) ->
+                        val sel = isLimited == lim
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (sel) p.stone else p.surfaceAlt)
+                                .clickable { isLimited = lim }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+                    }
+                }
+                if (isLimited) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(p.surfaceAlt)
+                                .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                                .clickable { pickingStartDate = true }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text("Tanggal Mulai", fontSize = 11.sp, color = p.textMuted)
+                            val startMs = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            Text(Formatters.shortDate(startMs), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        }
+                        OutlinedTextField(
+                            value = durationStr,
+                            onValueChange = { durationStr = it },
+                            label = { Text("Jumlah Hari") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("3", "5", "7", "14").forEach { preset ->
+                            val sel = durationStr.trim() == preset
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .background(if (sel) p.stone else p.surfaceAlt)
+                                    .clickable { durationStr = preset }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) { Text("$preset hr", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = stockStr,
+                onValueChange = { stockStr = it },
+                label = { Text("Stok Tersedia (opsional, dalam ${form.lowercase()})") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (pickingStartDate) {
+            val initUtcMs = startDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+            val dpState = rememberDatePickerState(initialSelectedDateMillis = initUtcMs)
+            DatePickerDialog(
+                onDismissRequest = { pickingStartDate = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dpState.selectedDateMillis?.let { utcMs ->
+                            val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMs }
+                            startDate = LocalDate.of(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+                        }
+                        pickingStartDate = false
+                    }) { Text("Pilih") }
+                },
+                dismissButton = { TextButton(onClick = { pickingStartDate = false }) { Text("Batal") } }
+            ) {
+                DatePicker(state = dpState)
             }
         }
 
@@ -624,10 +794,12 @@ fun MedicationTabContent(
         }
     }
 
-    // Modal Bottom Sheet: Catat Obat (PRN / Insidental) keyboard-safe with Date & Time Picker
+    // Modal Bottom Sheet: Catat Obat (PRN / Insidental) keyboard-safe with Form/Unit & Date & Time Picker
     if (showAddPrn) {
+        val prnForms = listOf("Tablet", "Kapsul", "Sirup", "Tetes", "Lainnya")
         var name by remember { mutableStateOf("") }
-        var dosage by remember { mutableStateOf("1 tablet") }
+        var dosage by remember { mutableStateOf("1") }
+        var form by remember { mutableStateOf("Tablet") }
         var reason by remember { mutableStateOf("") }
         var takenAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
         val recentNames = remember(prnLogs) { prnLogs.map { it.medicationName }.distinct() }
@@ -649,7 +821,8 @@ fun MedicationTabContent(
                             db.savePrnMedicationLog(
                                 PrnMedicationLog(
                                     medicationName = name.trim(),
-                                    dosage = dosage.trim(),
+                                    dosage = dosage.trim().ifEmpty { "1" },
+                                    form = form,
                                     reason = reason.trim(),
                                     dateKey = dKey,
                                     takenAtMs = takenAtMs
@@ -665,7 +838,7 @@ fun MedicationTabContent(
                 )
             }
         ) {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Parasetamol 500mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama & Kekuatan Obat") }, placeholder = { Text("Misal: Parasetamol 500 mg") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (suggestions.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     suggestions.forEach { s ->
@@ -673,13 +846,32 @@ fun MedicationTabContent(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(p.surfaceAlt)
-                                .clickable { name = s }
+                                .clickable {
+                                    name = s
+                                    prnLogs.firstOrNull { it.medicationName == s }?.let { prev ->
+                                        if (prev.dosage.isNotBlank()) dosage = prev.dosage
+                                        if (prev.form.isNotBlank()) form = prev.form
+                                    }
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) { Text(s, fontSize = 12.sp, color = p.stone, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
-            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("Jumlah Minum") }, placeholder = { Text("Misal: 1, 0.5, 5 ml") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                prnForms.forEach { opt ->
+                    val sel = opt == form
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (sel) p.stone else p.surfaceAlt)
+                            .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                            .clickable { form = opt }
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                    ) { Text(opt, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+                }
+            }
             OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Keluhan / Alasan (misal: Sakit kepala)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OuraDateTimeRow(
                 timestampMs = takenAtMs,

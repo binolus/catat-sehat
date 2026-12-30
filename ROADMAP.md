@@ -215,6 +215,16 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.1.x`). Seluruh fit
 
 ---
 
+## v2.0.7 *(Dirilis — Pemulihan Paritas Penuh v1.5.4)*
+- [x] **Desain Ulang Laporan PDF Dokter v2 (Setara v1.5.4)**: kembalikan tata letak PDF medis terstruktur di `PdfReportService.kt` — header dua kolom, tabel ber-header warna & zebra-striping (`Ringkasan Nilai Terakhir`, `Jadwal Obat Aktif`, dan riwayat tiap metrik), badge status berwarna, kolom **Alasan / Rentang Nilai** + catatan, **Grafik Tren Ringkas** (Tekanan Darah & Gula Darah), persentase **Kepatuhan Obat Rutin** + tabel **Obat Insidental (PRN)**, **4 Metrik Opsional** (HbA1c, SpO2/Suhu, Tidur, Lingkar Perut), seluruh data pada rentang kustom, serta footer nomor halaman (`Hal X/Y`)
+- [x] **Detail Riwayat & Edit Catatan pada Semua 11 Metrik**: ketuk kartu riwayat pemeriksaan untuk melihat detail lengkap (parameter, rentang acuan, catatan) serta tombol **Edit** untuk mengubah angka, tanggal/jam, atau catatan tanpa harus hapus dan input ulang
+- [x] **Mode HBPM Lengkap (Checklist, 2x Ukur Otomatis Rata-rata & Timer 1 Menit)**: kembalikan checklist 4 langkah sebelum ukur (InaSH/AHA/ESC), form Pengukuran 1 & 2 otomatis dirata-rata dan simpan, hitung mundur jeda 1 menit dengan bunyi & getar saat selesai, serta pilihan pola jadwal (HBPM 7 hari vs stabil 1–3x seminggu)
+- [x] **Edit Jadwal Obat, Bentuk/Satuan, Tanggal Mulai Durasi & Konfirmasi Hapus**: tambahkan aksi **Edit** pada jadwal obat rutin, pilihan **Bentuk / Satuan** (`Tablet`, `Kapsul`, `Sirup`, dll.), **Tanggal Mulai** untuk durasi terbatas, serta dialog konfirmasi saat menghapus jadwal (dengan opsi tetap simpan atau ikut hapus riwayat minum)
+- [x] **Pengaturan Notifikasi Lengkap, Refresh Rate 60/90/120Hz & Interval Pengingat Cadangan**: kembalikan panel status izin notifikasi (Izin Notifikasi Android, Alarm Tepat Waktu / Doze, Penghemat Baterai, zona waktu + jumlah pengingat aktif), tombol **Tes Notifikasi** & **Nada & Sistem**, pemilih **Refresh Rate Layar** (`60Hz` / `90Hz` / `120Hz` via `preferredDisplayModeId`), pilihan interval pengingat cadangan (`7 / 14 / 30 / 60 / 90 hari`), serta sakelar cek pembaruan latar belakang
+- [x] **Layar Android Health Connect Lengkap**: pilih rentang sinkronisasi (`7 / 14 / 30 hari`), tampilkan ringkasan hasil impor (SpO2, tidur, detak jantung, duplikat dilewati), tawaran 1-ketuk menyalakan kartu `SpO2` / `Tidur` di Beranda bila masih tersembunyi, serta panduan singkat menghubungkan smartwatch
+
+---
+
 ## v2.1.0 *(Direncanakan — Backlog Fitur)*
 - [ ] **Widget Layar Utama Tambahan (2x2 & 4x1)**: tambah 3 ukuran widget baru di luar `4x2`, yaitu `2x2` khusus **Obat Berikutnya** (dengan tombol **Minum**), `2x2` khusus **Ringkasan Tensi & Gula**, dan `4x1` pita horizontal ringkas **Obat Berikutnya**
 - [ ] **Ketuk Bagian Widget Langsung ke Halaman Terkait**: ketuk area **Tensi** untuk membuka detail Tekanan Darah, **Gula** untuk Gula Darah, dan **Obat** untuk tab Obat (tombol **Minum** instan tetap dipertahankan)

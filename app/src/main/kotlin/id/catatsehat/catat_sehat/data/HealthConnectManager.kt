@@ -23,7 +23,9 @@ enum class HealthConnectStatus { AVAILABLE, UPDATE_REQUIRED, UNAVAILABLE }
 data class HealthConnectSyncResult(
     val importedSpo2: Int,
     val importedSleep: Int,
-    val avgHeartRateBpm: Int?
+    val heartRateRead: Int,
+    val latestHeartRateBpm: Int?,
+    val skippedDuplicates: Int
 )
 
 object HealthConnectManager {
@@ -76,6 +78,7 @@ object HealthConnectManager {
 
             val existingSpo2 = db.getSpo2TempRecords().map { it.recordedAtMs }.toMutableSet()
             var spo2Count = 0
+            var skipped = 0
             val spo2Res = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range))
             for (rec in spo2Res.records) {
                 val ts = rec.time.toEpochMilli()
@@ -89,6 +92,8 @@ object HealthConnectManager {
                     )
                     existingSpo2 += ts
                     spo2Count++
+                } else {
+                    skipped++
                 }
             }
 
@@ -98,25 +103,35 @@ object HealthConnectManager {
             for (rec in sleepRes.records) {
                 val mins = Duration.between(rec.startTime, rec.endTime).toMinutes().toInt()
                 val ts = rec.endTime.toEpochMilli()
-                if (mins >= 15 && ts !in existingSleep) {
-                    db.saveSleepRecord(
-                        SleepRecord(
-                            durationMinutes = mins,
-                            quality = 3,
-                            recordedAtMs = ts,
-                            notes = "Impor Health Connect"
+                if (mins >= 15) {
+                    if (ts !in existingSleep) {
+                        db.saveSleepRecord(
+                            SleepRecord(
+                                durationMinutes = mins,
+                                quality = 3,
+                                recordedAtMs = ts,
+                                notes = "Impor Health Connect"
+                            )
                         )
-                    )
-                    existingSleep += ts
-                    sleepCount++
+                        existingSleep += ts
+                        sleepCount++
+                    } else {
+                        skipped++
+                    }
                 }
             }
 
             val hrRes = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range))
-            val allBpm = hrRes.records.flatMap { it.samples }.map { it.beatsPerMinute }
-            val avgHr = if (allBpm.isNotEmpty()) allBpm.average().toInt() else null
+            val allSamples = hrRes.records.flatMap { it.samples }.sortedBy { it.time }
+            val latestHr = allSamples.lastOrNull()?.beatsPerMinute?.toInt()
 
             db.setHealthConnectLastSyncMs(System.currentTimeMillis())
-            HealthConnectSyncResult(spo2Count, sleepCount, avgHr)
+            HealthConnectSyncResult(
+                importedSpo2 = spo2Count,
+                importedSleep = sleepCount,
+                heartRateRead = allSamples.size,
+                latestHeartRateBpm = latestHr,
+                skippedDuplicates = skipped
+            )
         }
 }

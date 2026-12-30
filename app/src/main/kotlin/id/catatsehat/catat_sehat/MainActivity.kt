@@ -1,5 +1,7 @@
 package id.catatsehat.catat_sehat
 
+import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +50,28 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
+
+fun applyPreferredRefreshRate(activity: Activity, targetHz: Double) {
+    runCatching {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            activity.display
+        } else {
+            @Suppress("DEPRECATION")
+            activity.windowManager.defaultDisplay
+        } ?: return
+        val modes = display.supportedModes ?: return
+        val current = display.mode
+        val sameRes = modes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }.ifEmpty { modes.toList() }
+        val best = sameRes.minByOrNull { abs(it.refreshRate - targetHz.toFloat()) } ?: return
+        val lp = activity.window.attributes
+        lp.preferredDisplayModeId = best.modeId
+        lp.preferredRefreshRate = best.refreshRate
+        activity.window.attributes = lp
+    }
+}
 
 private sealed interface AppRoute {
     data object MainTabs : AppRoute
@@ -59,6 +83,7 @@ private sealed interface AppRoute {
     data object FamilyProfiles : AppRoute
     data object Hbpm : AppRoute
     data object UpdateCheck : AppRoute
+    data object HealthConnect : AppRoute
     data class PdfPreview(val period: PdfPeriodSpec) : AppRoute
 }
 
@@ -73,6 +98,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val db = DatabaseHelper.getInstance(this)
         val initialProfile = db.getProfile()
+        applyPreferredRefreshRate(this, initialProfile.preferredRefreshRate)
         lockState = initialProfile.appLockEnabled
         if (lockState) triggerBiometricUnlock()
 
@@ -94,10 +120,11 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick++
+        val prof = DatabaseHelper.getInstance(this).getProfile()
+        applyPreferredRefreshRate(this, prof.preferredRefreshRate)
         val paused = pausedAtMs
         pausedAtMs = null
         if (paused != null && System.currentTimeMillis() - paused >= 15_000L) {
-            val prof = DatabaseHelper.getInstance(this).getProfile()
             if (prof.appLockEnabled && !lockState) {
                 lockState = true
                 triggerBiometricUnlock()
@@ -223,10 +250,12 @@ private fun CatatSehatRoot(
 
     LaunchedEffect(Unit) {
         NotificationService.syncAllReminders(ctx)
-        runCatching {
-            val info = UpdateService.checkForUpdate()
-            if (info.hasUpdate) {
-                dashState = dashState.copy(availableUpdate = info)
+        if (db.getProfile().bgUpdateCheckEnabled) {
+            runCatching {
+                val info = UpdateService.checkForUpdate()
+                if (info.hasUpdate) {
+                    dashState = dashState.copy(availableUpdate = info)
+                }
             }
         }
     }
@@ -329,6 +358,11 @@ private fun CatatSehatRoot(
             AppRoute.FamilyProfiles -> FamilyProfilesScreen(onBack = { route = AppRoute.MainTabs }, onProfileChanged = { reloadAll() })
             AppRoute.Hbpm -> HbpmScreen(onBack = { route = AppRoute.MetricDetail(MetricCardType.BLOOD_PRESSURE) }, onDataChanged = { reloadAll() })
             AppRoute.UpdateCheck -> UpdateScreen(onBack = { route = AppRoute.MainTabs }, onMessage = ::showMessage)
+            AppRoute.HealthConnect -> HealthConnectScreen(
+                onBack = { route = AppRoute.MainTabs },
+                onDataChanged = { reloadAll() },
+                onMessage = ::showMessage
+            )
             is AppRoute.PdfPreview -> PdfPreviewScreen(
                 period = active.period,
                 onBack = { route = AppRoute.MainTabs },
@@ -401,10 +435,15 @@ private fun CatatSehatRoot(
                             3 -> SettingsTabContent(
                                 profile = dashState.profile,
                                 availableUpdate = dashState.availableUpdate,
+                                resumeTick = resumeTick,
                                 onProfileUpdated = { updated ->
                                     dashState = dashState.copy(profile = updated)
+                                    (ctx as? Activity)?.let { act ->
+                                        applyPreferredRefreshRate(act, updated.preferredRefreshRate)
+                                    }
                                 },
                                 onDataRestored = { reloadAll() },
+                                onOpenHealthConnect = { route = AppRoute.HealthConnect },
                                 onOpenUpdateScreen = { route = AppRoute.UpdateCheck },
                                 onMessage = ::showMessage
                             )

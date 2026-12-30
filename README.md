@@ -2,7 +2,7 @@
   <img src="app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
 </p>
 
-<h1 align="center">Catat Sehat v2.0.6</h1>
+<h1 align="center">Catat Sehat v2.0.7</h1>
 
 <p align="center">
   <strong>Aplikasi pencatatan kesehatan mandiri Android (Native Kotlin + Jetpack Compose) yang 100% offline, ultra-ringan (~2 MB), dan privat.</strong><br/>
@@ -27,10 +27,13 @@
 
 ---
 
-## Yang Baru di v2.0.6
+## Yang Baru di v2.0.7
 
-- **Pratinjau Laporan PDF di Dalam Aplikasi:** Pilih periode (30 hari, 90 hari, seluruh riwayat, atau rentang tanggal kustom via kalender) untuk langsung melihat pratinjau halaman A4 di layar HP—bisa digulir dan diperbesar (*pinch-to-zoom*) sebelum memilih **Simpan PDF** atau **Bagikan**.
-- **Tab Profil Lebih Ringkas:** Menghapus kartu daftar *Standar Rujukan Aktif* yang memenuhi layar Profil agar tampilan lebih bersih dan fokus (pengaturan standar rujukan tetap dapat diakses langsung di tiap halaman metrik).
+- **Laporan PDF Dokter v2 (Setara v1.5.4):** Header dua kolom, tabel terstruktur ber-header biru & zebra-striping (`Ringkasan Nilai Terakhir`, `Jadwal Obat Aktif`, riwayat seluruh metrik), badge status berwarna, kolom **Alasan / Rentang Nilai** + catatan, **Grafik Tren Ringkas** (Tekanan Darah & Gula Darah), persentase **Kepatuhan Obat Rutin** + tabel **Obat Insidental (PRN)**, **4 Metrik Opsional**, dan nomor halaman `Hal X/Y`.
+- **Detail Riwayat & Edit Catatan (Semua 11 Metrik):** Ketuk kartu riwayat mana saja untuk melihat penjelasan rentang acuan dan langsung **Edit** angka, tanggal/jam, atau catatan.
+- **Mode HBPM Lengkap:** Checklist 4 langkah sebelum ukur, kalkulator 2x ukur otomatis rata-rata & simpan, **timer jeda 1 menit dengan bunyi & getar**, serta pilihan pola jadwal (HBPM 7 hari / stabil 3x atau 1x seminggu).
+- **Edit Jadwal Obat & Konfirmasi Hapus Aman:** Tambah aksi **Edit**, pemilih **Bentuk / Satuan**, **Tanggal Mulai** untuk durasi terbatas, dan dialog konfirmasi hapus yang menjaga riwayat minum tetap tersimpan secara default.
+- **Pengaturan Lengkap & Layar Health Connect:** Panel status izin notifikasi + **Tes Notifikasi** + **Nada & Sistem**, pemilih **Refresh Rate 60/90/120Hz**, interval pengingat cadangan (`7–90 hari`), sakelar cek pembaruan otomatis, serta layar **Android Health Connect** lengkap dengan rentang `7/14/30 hari`, tawaran tampilkan kartu `SpO2/Tidur`, dan panduan smartwatch.
 
 ## Pembaruan Utama Seri v2.0
 

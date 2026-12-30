@@ -79,7 +79,7 @@ fun PdfPreviewScreen(
     var preview by remember { mutableStateOf<RenderedPdfPreview?>(null) }
     var zoomedPageIndex by remember { mutableStateOf<Int?>(null) }
 
-    val stamp = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    val fileName = remember(period) { PdfReportService.buildFileName(period) }
 
     LaunchedEffect(period) {
         loading = true
@@ -89,7 +89,7 @@ fun PdfPreviewScreen(
                 val bytes = PdfReportService.generateSummaryPdf(ctx, period)
                 val dir = File(ctx.cacheDir, "pdf_preview").apply { mkdirs() }
                 dir.listFiles()?.filter { it.name.endsWith(".pdf") }?.forEach { runCatching { it.delete() } }
-                val file = File(dir, "ringkasan_catat_sehat_$stamp.pdf")
+                val file = File(dir, fileName)
                 file.writeBytes(bytes)
 
                 val bitmaps = mutableListOf<Bitmap>()
@@ -197,7 +197,7 @@ fun PdfPreviewScreen(
                         OuraPrimaryButton(
                             text = "Simpan PDF",
                             icon = Icons.Outlined.Download,
-                            onClick = { pdfSaver.launch("ringkasan_catat_sehat_$stamp.pdf") },
+                            onClick = { pdfSaver.launch(fileName) },
                             modifier = Modifier.weight(1.3f)
                         )
                     }

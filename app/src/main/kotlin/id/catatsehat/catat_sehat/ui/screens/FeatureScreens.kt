@@ -1,7 +1,13 @@
 package id.catatsehat.catat_sehat.ui.screens
 
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -43,11 +49,14 @@ import androidx.core.content.FileProvider
 import id.catatsehat.catat_sehat.CatatSehatWidgetProvider
 import id.catatsehat.catat_sehat.data.DatabaseHelper
 import id.catatsehat.catat_sehat.data.NotificationService
+import id.catatsehat.catat_sehat.domain.HealthClassifier
 import id.catatsehat.catat_sehat.domain.TrendAnalyzer
 import id.catatsehat.catat_sehat.models.*
 import id.catatsehat.catat_sehat.ui.components.*
 import id.catatsehat.catat_sehat.ui.theme.LocalOuraPalette
 import id.catatsehat.catat_sehat.ui.theme.OuraText
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -857,7 +866,10 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     val ctx = LocalContext.current
     val db = remember { DatabaseHelper.getInstance(ctx) }
     val p = LocalOuraPalette.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
+    val profile = remember { db.getProfile() }
     var cfg by remember { mutableStateOf(db.getBpReminderSetting()) }
     var editingSlot by remember { mutableStateOf<String?>(null) } // "morning" | "evening"
     val bp7d = remember {
@@ -868,11 +880,83 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     val morning = bp7d.filter { Instant.ofEpochMilli(it.recordedAtMs).atZone(zone).hour in 4..11 }
     val evening = bp7d.filter { Instant.ofEpochMilli(it.recordedAtMs).atZone(zone).hour in 17..23 }
 
+    // HBPM pre-measurement checklist (InaSH / AHA / ESC)
+    val checklistLabels = remember {
+        listOf(
+            "Sudah duduk tenang bersandar selama 5 menit",
+            "Tidak minum kopi, teh kental, atau merokok 30 menit terakhir",
+            "Kandung kemih sudah dikosongkan",
+            "Kaki menapak lantai (tidak disilangkan) dan manset sejajar jantung"
+        )
+    }
+    val checked = remember { mutableStateListOf(false, false, false, false) }
+
+    // 2x measurement inputs + 1-minute rest timer
+    var sys1 by remember { mutableStateOf("") }
+    var dia1 by remember { mutableStateOf("") }
+    var hr1 by remember { mutableStateOf("") }
+    var sys2 by remember { mutableStateOf("") }
+    var dia2 by remember { mutableStateOf("") }
+    var hr2 by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var secondsLeft by remember { mutableStateOf(0) }
+    var timerRunning by remember { mutableStateOf(false) }
+
+    fun notifyTimerDone() {
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            RingtoneManager.getRingtone(ctx, uri)?.play()
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(450L, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                v?.vibrate(VibrationEffect.createOneShot(450L, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        }
+        scope.launch {
+            snackbarHostState.showSnackbar("Jeda 1 menit selesai. Silakan lanjut pengukuran ke-2.")
+        }
+    }
+
+    LaunchedEffect(timerRunning) {
+        if (!timerRunning) return@LaunchedEffect
+        while (secondsLeft > 0 && timerRunning) {
+            delay(1000L)
+            secondsLeft--
+        }
+        if (timerRunning && secondsLeft == 0) {
+            timerRunning = false
+            notifyTimerDone()
+        }
+    }
+
+    val s1Val = sys1.trim().toIntOrNull()
+    val d1Val = dia1.trim().toIntOrNull()
+    val s2Val = sys2.trim().toIntOrNull()
+    val d2Val = dia2.trim().toIntOrNull()
+    val validAvg: Triple<Int, Int, Int?>? = if (
+        s1Val != null && d1Val != null && s2Val != null && d2Val != null &&
+        s1Val in 50..260 && s2Val in 50..260 && d1Val in 30..180 && d2Val in 30..180
+    ) {
+        val h1Val = hr1.trim().toIntOrNull()
+        val h2Val = hr2.trim().toIntOrNull()
+        val avgHr = when {
+            h1Val != null && h2Val != null -> ((h1Val + h2Val) / 2.0).roundToInt()
+            else -> h1Val ?: h2Val
+        }
+        Triple(((s1Val + s2Val) / 2.0).roundToInt(), ((d1Val + d2Val) / 2.0).roundToInt(), avgHr)
+    } else null
+
     Scaffold(
         containerColor = p.canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Mode HBPM 7 Hari", style = OuraText.editorial(p.textPrimary, 20.sp)) },
+                title = { Text("Mode HBPM & Pengingat Tensi", style = OuraText.editorial(p.textPrimary, 19.sp)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali", tint = p.textPrimary) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = p.canvas)
             )
@@ -880,51 +964,39 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
     ) { inner ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                OuraCard {
-                    Text("PROTOKOL INA-SH / ESC-ESH", style = OuraText.eyebrow(p.textMuted))
-                    Spacer(Modifier.height(6.dp))
-                    Text("Pemantauan Tensi Rumah (7 Hari)", style = OuraText.editorial(p.textPrimary, 20.sp))
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Ukur tekanan darah 2x sehari (pagi sebelum obat & makan, malam sebelum tidur) selama 7 hari berturut-turut untuk rata-rata klinis yang akurat.",
-                        fontSize = 13.sp,
-                        color = p.textSecondary,
-                        lineHeight = 19.sp
-                    )
-                }
-            }
-            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OuraCard(modifier = Modifier.weight(1f)) {
-                        Text("Rata-rata Pagi", fontSize = 12.sp, color = p.textMuted)
+                        Text("Rata-rata Pagi (7 hr)", fontSize = 12.sp, color = p.textMuted)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (morning.isEmpty()) "-" else "${morning.map { it.systolic }.average().roundToInt()} / ${morning.map { it.diastolic }.average().roundToInt()}",
-                            style = OuraText.metricValue(p.textPrimary, 22.sp)
+                            style = OuraText.metricValue(p.textPrimary, 21.sp)
                         )
                         Text("${morning.size}x ukur", fontSize = 11.5.sp, color = p.textSecondary)
                     }
                     OuraCard(modifier = Modifier.weight(1f)) {
-                        Text("Rata-rata Malam", fontSize = 12.sp, color = p.textMuted)
+                        Text("Rata-rata Malam (7 hr)", fontSize = 12.sp, color = p.textMuted)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (evening.isEmpty()) "-" else "${evening.map { it.systolic }.average().roundToInt()} / ${evening.map { it.diastolic }.average().roundToInt()}",
-                            style = OuraText.metricValue(p.textPrimary, 22.sp)
+                            style = OuraText.metricValue(p.textPrimary, 21.sp)
                         )
                         Text("${evening.size}x ukur", fontSize = 11.5.sp, color = p.textSecondary)
                     }
                 }
             }
+
+            // Reminder Configuration Card
             item {
                 OuraCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Pengingat Ukur Tensi", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                            Text("Ketuk jam di bawah untuk mengubah waktu", fontSize = 12.sp, color = p.textMuted)
+                            Text("Pengingat Cek Tensi Berkala", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text("Atur jadwal pengingat sesuai fase pemantauan", fontSize = 12.sp, color = p.textMuted)
                         }
                         Switch(
                             checked = cfg.enabled,
@@ -936,6 +1008,39 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                                 onDataChanged()
                             }
                         )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("POLA JADWAL", style = OuraText.eyebrow(p.textMuted))
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BpReminderMode.entries.forEach { mode ->
+                            val sel = cfg.mode == mode
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (sel) p.surfaceAlt else p.card)
+                                    .border(if (sel) 1.5.dp else p.borderWidth, if (sel) p.stone else p.border, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        val updated = cfg.copy(mode = mode)
+                                        cfg = updated
+                                        db.saveBpReminderSetting(updated)
+                                        NotificationService.syncAllReminders(ctx)
+                                        onDataChanged()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (sel) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                                    contentDescription = null,
+                                    tint = if (sel) p.stone else p.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(mode.label, fontSize = 12.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = p.textPrimary)
+                            }
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -956,24 +1061,216 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                                 Text(cfg.morningTime, style = OuraText.metricValue(p.textPrimary, 14.sp))
                             }
                         }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(p.surfaceAlt)
-                                .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
-                                .clickable { editingSlot = "evening" }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Outlined.NightsStay, null, tint = p.stone, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Malam", fontSize = 11.sp, color = p.textMuted)
-                                Text(cfg.eveningTime, style = OuraText.metricValue(p.textPrimary, 14.sp))
+                        if (cfg.mode == BpReminderMode.HBPM_7D) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(p.surfaceAlt)
+                                    .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                                    .clickable { editingSlot = "evening" }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.NightsStay, null, tint = p.stone, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text("Malam", fontSize = 11.sp, color = p.textMuted)
+                                    Text(cfg.eveningTime, style = OuraText.metricValue(p.textPrimary, 14.sp))
+                                }
                             }
                         }
                     }
+                }
+            }
+
+            // Pre-Measurement Checklist Card
+            item {
+                OuraCard {
+                    Text("CHECKLIST SEBELUM UKUR (INASH / AHA / ESC)", style = OuraText.eyebrow(p.textMuted))
+                    Spacer(Modifier.height(8.dp))
+                    checklistLabels.forEachIndexed { idx, lbl ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { checked[idx] = !checked[idx] }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = checked[idx],
+                                onCheckedChange = { checked[idx] = it }
+                            )
+                            Text(lbl, fontSize = 12.8.sp, color = p.textPrimary, lineHeight = 18.sp)
+                        }
+                    }
+                }
+            }
+
+            // 2x Measurement + 1-Minute Rest Timer Card
+            item {
+                OuraCard {
+                    Text("UKUR 2X & RATA-RATA OTOMATIS", style = OuraText.eyebrow(p.textMuted))
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Lakukan pengukuran pertama, tunggu jeda 1 menit dengan timer di bawah, lalu lakukan pengukuran kedua.",
+                        fontSize = 12.5.sp,
+                        color = p.textSecondary,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    Text("Pengukuran 1", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = sys1,
+                            onValueChange = { sys1 = it },
+                            label = { Text("Sistolik") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = dia1,
+                            onValueChange = { dia1 = it },
+                            label = { Text("Diastolik") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = hr1,
+                            onValueChange = { hr1 = it },
+                            label = { Text("Nadi") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.surfaceAlt)
+                            .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Timer Jeda 1 Menit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text(
+                                if (timerRunning) "Sisa waktu: 00:${secondsLeft.toString().padStart(2, '0')}"
+                                else "Berbunyi & bergetar saat jeda selesai",
+                                fontSize = 12.sp,
+                                color = if (timerRunning) p.primary else p.textMuted
+                            )
+                        }
+                        if (timerRunning) {
+                            OuraSecondaryButton(
+                                text = "Hentikan",
+                                onClick = { timerRunning = false; secondsLeft = 0 }
+                            )
+                        } else {
+                            OuraSecondaryButton(
+                                text = "Mulai 1 Menit",
+                                icon = Icons.Outlined.Timer,
+                                onClick = { secondsLeft = 60; timerRunning = true }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text("Pengukuran 2", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = sys2,
+                            onValueChange = { sys2 = it },
+                            label = { Text("Sistolik") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = dia2,
+                            onValueChange = { dia2 = it },
+                            label = { Text("Diastolik") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = hr2,
+                            onValueChange = { hr2 = it },
+                            label = { Text("Nadi") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Catatan tambahan (opsional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (validAvg != null) {
+                        val st = HealthClassifier.classifyBloodPressure(validAvg.first, validAvg.second, profile.bpStandard)
+                        val (fg, bg) = p.statusColors(st.level)
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(bg)
+                                .border(1.dp, fg.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("Rata-rata 2x Pengukuran", fontSize = 11.5.sp, color = fg, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${validAvg.first} / ${validAvg.second} mmHg${validAvg.third?.let { " · $it bpm" }.orEmpty()}",
+                                    style = OuraText.metricValue(p.textPrimary, 18.sp)
+                                )
+                            }
+                            StatusPill(st)
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    OuraPrimaryButton(
+                        text = "Simpan Rata-rata HBPM",
+                        enabled = validAvg != null,
+                        onClick = {
+                            val avg = validAvg ?: return@OuraPrimaryButton
+                            val extra = notes.trim()
+                            val fullNote = "[HBPM 2x ukur: ${sys1.trim()}/${dia1.trim()} & ${sys2.trim()}/${dia2.trim()}]" +
+                                if (extra.isNotEmpty()) " $extra" else ""
+                            db.saveBloodPressureRecord(
+                                BloodPressureRecord(
+                                    systolic = avg.first,
+                                    diastolic = avg.second,
+                                    heartRate = avg.third,
+                                    recordedAtMs = System.currentTimeMillis(),
+                                    notes = fullNote
+                                )
+                            )
+                            CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+                            onDataChanged()
+                            onBack()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

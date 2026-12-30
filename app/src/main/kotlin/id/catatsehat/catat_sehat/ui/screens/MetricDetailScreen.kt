@@ -63,6 +63,8 @@ fun MetricDetailScreen(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     var showFormSheet by remember { mutableStateOf(false) }
+    var editingRecordId by remember { mutableStateOf<Int?>(null) }
+    var selectedDetailRow by remember { mutableStateOf<MetricRowVm?>(null) }
     var showInfoSheet by remember { mutableStateOf(false) }
     var showStandardSheet by remember { mutableStateOf(false) }
     var deleteCandidateId by remember { mutableStateOf<Int?>(null) }
@@ -394,7 +396,10 @@ fun MetricDetailScreen(
                     )
                 }
                 items(filteredRows, key = { it.id }) { row ->
-                    OuraCard(contentPadding = PaddingValues(14.dp)) {
+                    OuraCard(
+                        onClick = { selectedDetailRow = row },
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(Formatters.dateTime(row.recordedAtMs), fontSize = 11.5.sp, color = p.textMuted)
@@ -408,15 +413,95 @@ fun MetricDetailScreen(
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 StatusPill(row.status)
-                                IconButton(
-                                    onClick = { deleteCandidateId = row.id },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus catatan", tint = p.textMuted, modifier = Modifier.size(18.dp))
-                                }
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Lihat detail", tint = p.textMuted, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Detail Riwayat Modal Bottom Sheet (tap any history card to inspect, edit, or delete)
+    selectedDetailRow?.let { detail ->
+        val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val (stFg, stBg) = p.statusColors(detail.status.level)
+        ModalBottomSheet(
+            onDismissRequest = { selectedDetailRow = null },
+            sheetState = detailSheetState,
+            containerColor = p.card,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            modifier = Modifier.statusBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Detail ${metricType.title}", style = OuraText.editorial(p.textPrimary, 20.sp))
+                Text(
+                    "${Formatters.fullDate(detail.recordedAtMs)} · ${Formatters.timeOnly(detail.recordedAtMs)}",
+                    fontSize = 12.5.sp,
+                    color = p.textMuted
+                )
+
+                OuraCard(contentPadding = PaddingValues(14.dp)) {
+                    Text(detail.headline, style = OuraText.metricValue(p.textPrimary, 22.sp, FontWeight.ExtraBold))
+                    detail.subline?.let {
+                        Spacer(Modifier.height(3.dp))
+                        Text(it, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(stBg)
+                            .border(1.dp, stFg.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(detail.status.label, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = stFg)
+                            Spacer(Modifier.height(2.dp))
+                            Text(detail.status.summary, fontSize = 12.sp, color = p.textPrimary, lineHeight = 17.sp)
+                        }
+                    }
+                    if (!detail.notes.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("CATATAN", style = OuraText.eyebrow(p.textMuted))
+                        Spacer(Modifier.height(3.dp))
+                        Text(detail.notes, fontSize = 13.sp, color = p.textPrimary, lineHeight = 18.sp)
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                ) {
+                    OuraSecondaryButton(
+                        text = "Hapus",
+                        icon = Icons.Outlined.DeleteOutline,
+                        tint = p.highFg,
+                        onClick = {
+                            selectedDetailRow = null
+                            deleteCandidateId = detail.id
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OuraPrimaryButton(
+                        text = "Edit Catatan",
+                        icon = Icons.Outlined.Edit,
+                        onClick = {
+                            selectedDetailRow = null
+                            editingRecordId = detail.id
+                            showFormSheet = true
+                        },
+                        modifier = Modifier.weight(1.3f)
+                    )
                 }
             }
         }
@@ -458,17 +543,46 @@ fun MetricDetailScreen(
         )
     }
 
-    // Modal Bottom Sheet: Add Record (keyboard-safe OuraFormBottomSheet)
+    // Modal Bottom Sheet: Add or Edit Record (keyboard-safe OuraFormBottomSheet)
     if (showFormSheet) {
+        val editId = editingRecordId
+        val initBmi = editId?.let { id -> bmiList.firstOrNull { it.id == id } }
+        val initBp = editId?.let { id -> bpList.firstOrNull { it.id == id } }
+        val initBs = editId?.let { id -> bsList.firstOrNull { it.id == id } }
+        val initChol = editId?.let { id -> cholList.firstOrNull { it.id == id } }
+        val initUric = editId?.let { id -> uricList.firstOrNull { it.id == id } }
+        val initLiver = editId?.let { id -> liverList.firstOrNull { it.id == id } }
+        val initKidney = editId?.let { id -> kidneyList.firstOrNull { it.id == id } }
+        val initHba1c = editId?.let { id -> hba1cList.firstOrNull { it.id == id } }
+        val initSpo2 = editId?.let { id -> spo2List.firstOrNull { it.id == id } }
+        val initSleep = editId?.let { id -> sleepList.firstOrNull { it.id == id } }
+        val initWaist = editId?.let { id -> waistList.firstOrNull { it.id == id } }
+
         MetricAddFormSheet(
             metricType = metricType,
+            editingId = editId,
+            initBmi = initBmi,
+            initBp = initBp,
+            initBs = initBs,
+            initChol = initChol,
+            initUric = initUric,
+            initLiver = initLiver,
+            initKidney = initKidney,
+            initHba1c = initHba1c,
+            initSpo2 = initSpo2,
+            initSleep = initSleep,
+            initWaist = initWaist,
             onSave = {
                 showFormSheet = false
+                editingRecordId = null
                 refreshKey++
                 CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
                 onDataChanged()
             },
-            onCancel = { showFormSheet = false },
+            onCancel = {
+                showFormSheet = false
+                editingRecordId = null
+            },
             db = db
         )
     }
@@ -582,19 +696,94 @@ fun MetricDetailScreen(
 @Composable
 private fun MetricAddFormSheet(
     metricType: MetricCardType,
+    editingId: Int? = null,
+    initBmi: BmiRecord? = null,
+    initBp: BloodPressureRecord? = null,
+    initBs: BloodSugarRecord? = null,
+    initChol: CholesterolRecord? = null,
+    initUric: UricAcidRecord? = null,
+    initLiver: LiverRecord? = null,
+    initKidney: KidneyRecord? = null,
+    initHba1c: Hba1cRecord? = null,
+    initSpo2: Spo2TempRecord? = null,
+    initSleep: SleepRecord? = null,
+    initWaist: WaistRecord? = null,
     db: DatabaseHelper,
     onSave: () -> Unit,
     onCancel: () -> Unit
 ) {
     val p = LocalOuraPalette.current
-    var f1 by remember { mutableStateOf("") }
-    var f2 by remember { mutableStateOf("") }
-    var f3 by remember { mutableStateOf("") }
-    var f4 by remember { mutableStateOf("") }
-    var sugarType by remember { mutableStateOf(BloodSugarType.SEWAKTU) }
-    var sleepQuality by remember { mutableStateOf(3) }
-    var recordedAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    var notes by remember { mutableStateOf("") }
+    fun fmtNum(v: Double?): String = when {
+        v == null -> ""
+        v == v.toLong().toDouble() -> v.toLong().toString()
+        else -> v.toString()
+    }
+    var f1 by remember(editingId) {
+        mutableStateOf(
+            when (metricType) {
+                MetricCardType.BMI -> fmtNum(initBmi?.weightKg)
+                MetricCardType.BLOOD_PRESSURE -> initBp?.systolic?.toString().orEmpty()
+                MetricCardType.BLOOD_SUGAR -> fmtNum(initBs?.valueMgDl)
+                MetricCardType.CHOLESTEROL -> fmtNum(initChol?.totalMgDl)
+                MetricCardType.URIC_ACID -> fmtNum(initUric?.valueMgDl)
+                MetricCardType.LIVER -> fmtNum(initLiver?.sgot)
+                MetricCardType.KIDNEY -> fmtNum(initKidney?.ureum)
+                MetricCardType.HBA1C -> fmtNum(initHba1c?.valuePercent)
+                MetricCardType.SPO2_TEMP -> fmtNum(initSpo2?.spo2Percent)
+                MetricCardType.SLEEP -> initSleep?.let { (it.durationMinutes / 60).toString() }.orEmpty()
+                MetricCardType.WAIST -> fmtNum(initWaist?.circumferenceCm)
+            }
+        )
+    }
+    var f2 by remember(editingId) {
+        mutableStateOf(
+            when (metricType) {
+                MetricCardType.BMI -> fmtNum(initBmi?.heightCm)
+                MetricCardType.BLOOD_PRESSURE -> initBp?.diastolic?.toString().orEmpty()
+                MetricCardType.CHOLESTEROL -> fmtNum(initChol?.ldlMgDl)
+                MetricCardType.LIVER -> fmtNum(initLiver?.sgpt)
+                MetricCardType.KIDNEY -> fmtNum(initKidney?.creatinine)
+                MetricCardType.SPO2_TEMP -> fmtNum(initSpo2?.tempCelsius)
+                MetricCardType.SLEEP -> initSleep?.let { (it.durationMinutes % 60).toString() }.orEmpty()
+                else -> ""
+            }
+        )
+    }
+    var f3 by remember(editingId) {
+        mutableStateOf(
+            when (metricType) {
+                MetricCardType.BLOOD_PRESSURE -> initBp?.heartRate?.toString().orEmpty()
+                MetricCardType.CHOLESTEROL -> fmtNum(initChol?.hdlMgDl)
+                else -> ""
+            }
+        )
+    }
+    var f4 by remember(editingId) {
+        mutableStateOf(
+            when (metricType) {
+                MetricCardType.CHOLESTEROL -> fmtNum(initChol?.triglyceridesMgDl)
+                else -> ""
+            }
+        )
+    }
+    var sugarType by remember(editingId) { mutableStateOf(initBs?.type ?: BloodSugarType.SEWAKTU) }
+    var sleepQuality by remember(editingId) { mutableStateOf(initSleep?.quality ?: 3) }
+    var recordedAtMs by remember(editingId) {
+        mutableStateOf(
+            initBmi?.recordedAtMs ?: initBp?.recordedAtMs ?: initBs?.recordedAtMs
+                ?: initChol?.recordedAtMs ?: initUric?.recordedAtMs ?: initLiver?.recordedAtMs
+                ?: initKidney?.recordedAtMs ?: initHba1c?.recordedAtMs ?: initSpo2?.recordedAtMs
+                ?: initSleep?.recordedAtMs ?: initWaist?.recordedAtMs ?: System.currentTimeMillis()
+        )
+    }
+    var notes by remember(editingId) {
+        mutableStateOf(
+            initBmi?.notes ?: initBp?.notes ?: initBs?.notes
+                ?: initChol?.notes ?: initUric?.notes ?: initLiver?.notes
+                ?: initKidney?.notes ?: initHba1c?.notes ?: initSpo2?.notes
+                ?: initSleep?.notes ?: initWaist?.notes ?: ""
+        )
+    }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     fun submit() {
@@ -607,69 +796,73 @@ private fun MetricAddFormSheet(
             MetricCardType.BMI -> {
                 val w = d(f1); val h = d(f2)
                 if (w == null || h == null || w < 10 || h < 50) { errorMsg = "Masukkan berat & tinggi yang valid."; false }
-                else { db.saveBmiRecord(BmiRecord(weightKg = w, heightCm = h, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveBmiRecord(BmiRecord(id = editingId, weightKg = w, heightCm = h, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.BLOOD_PRESSURE -> {
                 val s = i(f1); val di = i(f2); val hr = i(f3)
                 if (s == null || di == null || s !in 50..280 || di !in 30..180) { errorMsg = "Sistolik 50-280, Diastolik 30-180 mmHg."; false }
-                else { db.saveBloodPressureRecord(BloodPressureRecord(systolic = s, diastolic = di, heartRate = hr, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveBloodPressureRecord(BloodPressureRecord(id = editingId, systolic = s, diastolic = di, heartRate = hr, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.BLOOD_SUGAR -> {
                 val v = d(f1)
                 if (v == null || v !in 20.0..700.0) { errorMsg = "Masukkan gula darah 20 - 700 mg/dL."; false }
-                else { db.saveBloodSugarRecord(BloodSugarRecord(valueMgDl = v, type = sugarType, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveBloodSugarRecord(BloodSugarRecord(id = editingId, valueMgDl = v, type = sugarType, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.CHOLESTEROL -> {
                 val t = d(f1)
                 if (t == null || t !in 50.0..600.0) { errorMsg = "Kolesterol total wajib diisi (50-600 mg/dL)."; false }
-                else { db.saveCholesterolRecord(CholesterolRecord(totalMgDl = t, ldlMgDl = d(f2), hdlMgDl = d(f3), triglyceridesMgDl = d(f4), recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveCholesterolRecord(CholesterolRecord(id = editingId, totalMgDl = t, ldlMgDl = d(f2), hdlMgDl = d(f3), triglyceridesMgDl = d(f4), recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.URIC_ACID -> {
                 val v = d(f1)
                 if (v == null || v !in 1.0..20.0) { errorMsg = "Masukkan asam urat 1.0 - 20.0 mg/dL."; false }
-                else { db.saveUricAcidRecord(UricAcidRecord(valueMgDl = v, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveUricAcidRecord(UricAcidRecord(id = editingId, valueMgDl = v, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.LIVER -> {
                 val s1 = d(f1); val s2 = d(f2)
                 if (s1 == null && s2 == null) { errorMsg = "Isi minimal salah satu SGOT atau SGPT."; false }
-                else { db.saveLiverRecord(LiverRecord(sgot = s1, sgpt = s2, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveLiverRecord(LiverRecord(id = editingId, sgot = s1, sgpt = s2, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.KIDNEY -> {
                 val u = d(f1); val cr = d(f2)
                 if (u == null && cr == null) { errorMsg = "Isi minimal salah satu Ureum atau Kreatinin."; false }
-                else { db.saveKidneyRecord(KidneyRecord(ureum = u, creatinine = cr, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveKidneyRecord(KidneyRecord(id = editingId, ureum = u, creatinine = cr, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.HBA1C -> {
                 val v = d(f1)
                 if (v == null || v !in 3.0..18.0) { errorMsg = "Masukkan nilai HbA1c 3.0 - 18.0%."; false }
-                else { db.saveHba1cRecord(Hba1cRecord(valuePercent = v, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveHba1cRecord(Hba1cRecord(id = editingId, valuePercent = v, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.SPO2_TEMP -> {
                 val s = d(f1); val t = d(f2)
                 if (s == null && t == null) { errorMsg = "Isi minimal SpO2 atau Suhu Tubuh."; false }
-                else { db.saveSpo2TempRecord(Spo2TempRecord(spo2Percent = s, tempCelsius = t, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveSpo2TempRecord(Spo2TempRecord(id = editingId, spo2Percent = s, tempCelsius = t, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.SLEEP -> {
                 val h = i(f1) ?: 0; val m = i(f2) ?: 0
                 val totalMin = h * 60 + m
                 if (totalMin < 15) { errorMsg = "Durasi tidur minimal 15 menit."; false }
-                else { db.saveSleepRecord(SleepRecord(durationMinutes = totalMin, quality = sleepQuality, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveSleepRecord(SleepRecord(id = editingId, durationMinutes = totalMin, quality = sleepQuality, recordedAtMs = now, notes = cleanNote)); true }
             }
             MetricCardType.WAIST -> {
                 val cm = d(f1)
                 if (cm == null || cm !in 40.0..200.0) { errorMsg = "Masukkan lingkar perut 40 - 200 cm."; false }
-                else { db.saveWaistRecord(WaistRecord(circumferenceCm = cm, recordedAtMs = now, notes = cleanNote)); true }
+                else { db.saveWaistRecord(WaistRecord(id = editingId, circumferenceCm = cm, recordedAtMs = now, notes = cleanNote)); true }
             }
         }
         if (ok) onSave()
     }
 
     OuraFormBottomSheet(
-        title = "Catat ${metricType.title}",
+        title = if (editingId != null) "Edit ${metricType.title}" else "Catat ${metricType.title}",
         onDismissRequest = onCancel,
         footer = {
             OuraSecondaryButton("Batal", onClick = onCancel, modifier = Modifier.weight(1f))
-            OuraPrimaryButton(text = "Simpan Catatan", onClick = ::submit, modifier = Modifier.weight(2f))
+            OuraPrimaryButton(
+                text = if (editingId != null) "Simpan Perubahan" else "Simpan Catatan",
+                onClick = ::submit,
+                modifier = Modifier.weight(2f)
+            )
         }
     ) {
 
