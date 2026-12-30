@@ -15,11 +15,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,12 +65,18 @@ private fun formatHistoryDateHeader(date: LocalDate, sampleMs: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationTabContent(
+    dayKey: String = DatabaseHelper.formatDateKey(),
+    externalRefreshTick: Int = 0,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onDataChanged: () -> Unit,
     onMessage: (String) -> Unit
 ) {
     val ctx = LocalContext.current
     val db = remember { DatabaseHelper.getInstance(ctx) }
     val p = LocalOuraPalette.current
+    val haptic = LocalHapticFeedback.current
+    val pullState = rememberPullToRefreshState()
 
     var refreshKey by remember { mutableStateOf(0) }
     var tabIndex by remember { mutableStateOf(0) } // 0=Hari Ini, 1=Jadwal, 2=Riwayat
@@ -75,16 +86,16 @@ fun MedicationTabContent(
     var editingHistoryTime by remember { mutableStateOf<MedHistoryEntry?>(null) }
     var deletingHistory by remember { mutableStateOf<MedHistoryEntry?>(null) }
 
-    val todayKey = remember { DatabaseHelper.formatDateKey() }
-    val schedules = remember(refreshKey) { db.getMedicationSchedules() }
-    val todayLogs = remember(refreshKey) { db.getMedicationLogs(todayKey) }
-    val allLogs = remember(refreshKey) { db.getMedicationLogs(null, 150) }
-    val prnLogs = remember(refreshKey) { db.getPrnMedicationLogs(150) }
+    val todayKey = remember(dayKey, refreshKey, externalRefreshTick) { DatabaseHelper.formatDateKey() }
+    val schedules = remember(refreshKey, todayKey, externalRefreshTick) { db.getMedicationSchedules() }
+    val todayLogs = remember(refreshKey, todayKey, externalRefreshTick) { db.getMedicationLogs(todayKey) }
+    val allLogs = remember(refreshKey, todayKey, externalRefreshTick) { db.getMedicationLogs(null, 150) }
+    val prnLogs = remember(refreshKey, todayKey, externalRefreshTick) { db.getPrnMedicationLogs(150) }
 
     val activeToday = schedules.filter { it.isActiveOnDate() }
     val todaySlots = activeToday.flatMap { s -> s.times.map { t -> s to t } }.sortedBy { it.second }
     val takenKeys = todayLogs.map { "${it.scheduleId}|${it.scheduledTime}" }.toSet()
-    val groupedHistory = remember(schedules, allLogs, prnLogs) {
+    val groupedHistory = remember(todayKey, schedules, allLogs, prnLogs) {
         val zone = ZoneId.systemDefault()
         val schedById = schedules.mapNotNull { s -> s.id?.let { it to s } }.toMap()
         val combined = (allLogs.map { log ->
@@ -153,11 +164,30 @@ fun MedicationTabContent(
             }
         }
 
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                refreshKey++
+                onRefresh()
+            },
+            state = pullState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    containerColor = p.card,
+                    color = p.primary
+                )
+            }
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             when (tabIndex) {
                 0 -> {
                     if (todaySlots.isEmpty()) {
@@ -415,6 +445,7 @@ fun MedicationTabContent(
                     }
                 }
             }
+        }
         }
 
         // Bottom Action Bar (like v1.5.4: Catat Obat + Tambah Jadwal in thumb zone)

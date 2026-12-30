@@ -12,11 +12,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +57,12 @@ data class DashboardState(
     val availableUpdate: UpdateInfo? = null
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTabContent(
     state: DashboardState,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onOpenProfileTab: () -> Unit,
     onOpenFamilyProfiles: () -> Unit,
     onOpenMedTab: () -> Unit,
@@ -67,6 +75,8 @@ fun HomeTabContent(
     onOpenUpdateDialog: (UpdateInfo) -> Unit
 ) {
     val p = LocalOuraPalette.current
+    val haptic = LocalHapticFeedback.current
+    val pullState = rememberPullToRefreshState()
     if (state.loading) {
         DashboardSkeleton()
         return
@@ -79,11 +89,29 @@ fun HomeTabContent(
     val takenSlots = allSlots.count { "${it.first.id}|${it.second}" in takenKeys }
     val nextDue = allSlots.firstOrNull { "${it.first.id}|${it.second}" !in takenKeys }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onRefresh()
+        },
+        state = pullState,
         modifier = Modifier.fillMaxSize().background(p.canvas),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = p.card,
+                color = p.primary
+            )
+        }
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().background(p.canvas),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         // Editorial Profile Header
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -227,7 +255,7 @@ fun HomeTabContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 QuickTile("Ringkasan Tren", Icons.Rounded.Insights, onOpenTrendSummary, Modifier.weight(1f))
                 QuickTile("Kontrol & Lab", Icons.Outlined.EventNote, onOpenCheckups, Modifier.weight(1f))
-                QuickTile("Foto Lab/Resep", Icons.Outlined.PhotoLibrary, onOpenLabAttachments, Modifier.weight(1f))
+                QuickTile("Foto Lab", Icons.Outlined.PhotoLibrary, onOpenLabAttachments, Modifier.weight(1f))
             }
         }
 
@@ -273,6 +301,7 @@ fun HomeTabContent(
                     }
                 }
             }
+        }
         }
     }
 }

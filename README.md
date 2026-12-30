@@ -2,7 +2,7 @@
   <img src="app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
 </p>
 
-<h1 align="center">Catat Sehat v2.0</h1>
+<h1 align="center">Catat Sehat v2.0.5</h1>
 
 <p align="center">
   <strong>Aplikasi pencatatan kesehatan mandiri Android (Native Kotlin + Jetpack Compose) yang 100% offline, ultra-ringan (~2 MB), dan privat.</strong><br/>
@@ -27,14 +27,20 @@
 
 ---
 
-## Yang Baru di v2.0.0
+## Yang Baru di v2.0.5
+
+- **Tarik untuk Segarkan (Pull-to-Refresh):** Tarik layar ke bawah di tab **Beranda** dan tab **Obat** untuk menyegarkan metrik, status minum obat, dan sinkronisasi widget secara instan.
+- **Segarkan Otomatis Saat Ganti Hari & Resume:** Pengingat obat, header riwayat (*Hari Ini* / *Kemarin*), dan widget ikut diperbarui otomatis saat aplikasi kembali dibuka maupun melewati pukul `00.00`.
+- **Kontras Status Bar Mode Terang & Label Pintasan:** Jam dan ikon status bar kini gelap dan tajam terbaca pada tema terang *Warm Paper*, serta label pintasan `"Foto Lab"` tampil utuh tanpa terpotong.
+
+## Pembaruan Utama Seri v2.0
 
 - **Migrasi Penuh ke Native Kotlin & Jetpack Compose:** Ukuran APK universal turun drastis dari ~68 MB (Flutter universal) / ~25 MB (`arm64-v8a`) menjadi hanya **~2 MB universal**, dengan waktu buka instan dan konsumsi RAM jauh lebih hemat.
 - **Overhaul Desain Oura Warm-Paper Wellness (`DESIGN.md`):** Kanvas kertas hangat (`#F7F1E8`) dan *Dark Ink-World* (`#101012`) yang tenang, disiplin 1 aksen Action Blue (`#2A72DE`) khusus CTA utama, mode **Kontras Tinggi** & **Teks Besar**, serta dukungan *reduced motion*.
-- **Interaksi & Grafik Baru:** Grafik tren interaktif dengan *scrubbing* haptik + tombol stepper aksesibel, *sliding pill* pemilih rentang, *skeleton loading* berstruktur, dan *empty state* editorial.
+- **Interaksi, Grafik & Kontrol Lebih Nyaman:** Grafik tren interaktif dengan *scrubbing* haptik + tombol stepper, pemilih jam & tanggal interaktif (`TimePicker` / `DatePicker`), pengingat jadwal kontrol fleksibel (preset & kustom), penampil foto lab layar penuh (*pinch-to-zoom*), riwayat obat terkelompok per tanggal dengan edit/hapus, serta layar pembaruan aplikasi lengkap.
 - **Upgrade Langsung dari v1.5.4:** Memakai `applicationId`, kunci penandatanganan, database SQLite v17 (`app_flutter/catat_sehat.db`), serta format cadangan `.catatsehat` (Gzip + AES-256-GCM) yang kompatibel penuh dengan versi v1.x.
 
-> Kode sumber versi Flutter lama (v1.5.4) tetap diarsipkan pada branch `v1-flutter`.
+> Kode sumber versi Flutter lama (v1.5.4) tetap diarsipkan pada branch `v1-flutter`. Lihat riwayat lengkap & rencana fitur di [ROADMAP.md](ROADMAP.md).
 
 ---
 

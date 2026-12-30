@@ -42,8 +42,11 @@ import id.catatsehat.catat_sehat.ui.screens.*
 import id.catatsehat.catat_sehat.ui.theme.CatatSehatTheme
 import id.catatsehat.catat_sehat.ui.theme.LocalOuraPalette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
 
 private sealed interface AppRoute {
     data object MainTabs : AppRoute
@@ -61,6 +64,7 @@ class MainActivity : FragmentActivity() {
     private var pausedAtMs: Long? = null
     private var lockState by mutableStateOf(false)
     private var authenticating by mutableStateOf(false)
+    private var resumeTick by mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +78,7 @@ class MainActivity : FragmentActivity() {
             CatatSehatRoot(
                 locked = lockState,
                 authenticating = authenticating,
+                resumeTick = resumeTick,
                 onUnlockClick = { triggerBiometricUnlock() }
             )
         }
@@ -86,6 +91,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumeTick++
         val paused = pausedAtMs
         pausedAtMs = null
         if (paused != null && System.currentTimeMillis() - paused >= 15_000L) {
@@ -137,6 +143,7 @@ class MainActivity : FragmentActivity() {
 private fun CatatSehatRoot(
     locked: Boolean,
     authenticating: Boolean,
+    resumeTick: Int,
     onUnlockClick: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -145,6 +152,9 @@ private fun CatatSehatRoot(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var dashState by remember { mutableStateOf(DashboardState(loading = true, profile = db.getProfile())) }
+    var activeDateKey by remember { mutableStateOf(DatabaseHelper.formatDateKey()) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    var manualRefreshTick by remember { mutableStateOf(0) }
     var currentTab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf<AppRoute>(AppRoute.MainTabs) }
     var showOnboarding by remember { mutableStateOf(!dashState.profile.onboardingCompleted) }
@@ -153,49 +163,94 @@ private fun CatatSehatRoot(
         scope.launch { snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short) }
     }
 
+    suspend fun reloadAllSuspend() {
+        val loaded = withContext(Dispatchers.IO) {
+            CatatSehatWidgetProvider.syncPendingTogglesToDb(ctx)
+            val todayKey = DatabaseHelper.formatDateKey()
+            val profile = db.getProfile()
+            DashboardState(
+                loading = false,
+                profile = profile,
+                familyProfiles = db.getFamilyProfiles(),
+                cardSettings = db.getCardSettings(),
+                latestBmi = db.getBmiRecords(1).firstOrNull(),
+                latestBp = db.getBloodPressureRecords(1).firstOrNull(),
+                latestBs = db.getBloodSugarRecords(1).firstOrNull(),
+                latestChol = db.getCholesterolRecords(1).firstOrNull(),
+                latestUric = db.getUricAcidRecords(1).firstOrNull(),
+                latestLiver = db.getLiverRecords(1).firstOrNull(),
+                latestKidney = db.getKidneyRecords(1).firstOrNull(),
+                latestHba1c = db.getHba1cRecords(1).firstOrNull(),
+                latestSpo2Temp = db.getSpo2TempRecords(1).firstOrNull(),
+                latestSleep = db.getSleepRecords(1).firstOrNull(),
+                latestWaist = db.getWaistRecords(1).firstOrNull(),
+                medSchedules = db.getMedicationSchedules(),
+                todayMedLogs = db.getMedicationLogs(todayKey),
+                stats = db.getProfileStats(),
+                availableUpdate = dashState.availableUpdate
+            )
+        }
+        dashState = loaded
+        withContext(Dispatchers.IO) {
+            CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+        }
+    }
+
     fun reloadAll() {
+        scope.launch { reloadAllSuspend() }
+    }
+
+    fun handlePullToRefresh() {
+        if (isRefreshing) return
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                CatatSehatWidgetProvider.syncPendingTogglesToDb(ctx)
-                val todayKey = DatabaseHelper.formatDateKey()
-                val profile = db.getProfile()
-                DashboardState(
-                    loading = false,
-                    profile = profile,
-                    familyProfiles = db.getFamilyProfiles(),
-                    cardSettings = db.getCardSettings(),
-                    latestBmi = db.getBmiRecords(1).firstOrNull(),
-                    latestBp = db.getBloodPressureRecords(1).firstOrNull(),
-                    latestBs = db.getBloodSugarRecords(1).firstOrNull(),
-                    latestChol = db.getCholesterolRecords(1).firstOrNull(),
-                    latestUric = db.getUricAcidRecords(1).firstOrNull(),
-                    latestLiver = db.getLiverRecords(1).firstOrNull(),
-                    latestKidney = db.getKidneyRecords(1).firstOrNull(),
-                    latestHba1c = db.getHba1cRecords(1).firstOrNull(),
-                    latestSpo2Temp = db.getSpo2TempRecords(1).firstOrNull(),
-                    latestSleep = db.getSleepRecords(1).firstOrNull(),
-                    latestWaist = db.getWaistRecords(1).firstOrNull(),
-                    medSchedules = db.getMedicationSchedules(),
-                    todayMedLogs = db.getMedicationLogs(todayKey),
-                    stats = db.getProfileStats(),
-                    availableUpdate = dashState.availableUpdate
-                )
-            }
-            dashState = loaded
-            withContext(Dispatchers.IO) {
-                CatatSehatWidgetProvider.pushSnapshotFromDb(ctx)
+            isRefreshing = true
+            try {
+                val nowKey = DatabaseHelper.formatDateKey()
+                if (nowKey != activeDateKey) {
+                    activeDateKey = nowKey
+                    NotificationService.syncAllReminders(ctx)
+                }
+                reloadAllSuspend()
+                manualRefreshTick++
+                delay(260L)
+            } finally {
+                isRefreshing = false
             }
         }
     }
 
     LaunchedEffect(Unit) {
-        reloadAll()
         NotificationService.syncAllReminders(ctx)
         runCatching {
             val info = UpdateService.checkForUpdate()
             if (info.hasUpdate) {
                 dashState = dashState.copy(availableUpdate = info)
             }
+        }
+    }
+
+    // Refresh dashboard & medication state every time the activity resumes (including day rollover or widget toggle)
+    LaunchedEffect(resumeTick) {
+        val nowKey = DatabaseHelper.formatDateKey()
+        val dayChanged = nowKey != activeDateKey
+        if (dayChanged) {
+            activeDateKey = nowKey
+            NotificationService.syncAllReminders(ctx)
+        }
+        reloadAll()
+    }
+
+    // Auto-refresh at midnight if the app stays open in foreground across 00:00
+    LaunchedEffect(activeDateKey) {
+        val zone = ZoneId.systemDefault()
+        val nextMidnightMs = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val waitMs = (nextMidnightMs - System.currentTimeMillis() + 1_500L).coerceAtLeast(1_500L)
+        delay(waitMs)
+        val freshKey = DatabaseHelper.formatDateKey()
+        if (freshKey != activeDateKey) {
+            activeDateKey = freshKey
+            NotificationService.syncAllReminders(ctx)
+            reloadAll()
         }
     }
 
@@ -295,6 +350,8 @@ private fun CatatSehatRoot(
                         when (currentTab) {
                             0 -> HomeTabContent(
                                 state = dashState,
+                                isRefreshing = isRefreshing,
+                                onRefresh = ::handlePullToRefresh,
                                 onOpenProfileTab = { currentTab = 2 },
                                 onOpenFamilyProfiles = { route = AppRoute.FamilyProfiles },
                                 onOpenMedTab = { currentTab = 1 },
@@ -316,6 +373,10 @@ private fun CatatSehatRoot(
                                 onOpenUpdateDialog = { route = AppRoute.UpdateCheck }
                             )
                             1 -> MedicationTabContent(
+                                dayKey = activeDateKey,
+                                externalRefreshTick = resumeTick + manualRefreshTick,
+                                isRefreshing = isRefreshing,
+                                onRefresh = ::handlePullToRefresh,
                                 onDataChanged = { reloadAll() },
                                 onMessage = ::showMessage
                             )
