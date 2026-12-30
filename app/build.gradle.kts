@@ -27,8 +27,8 @@ android {
         applicationId = "id.catatsehat.catat_sehat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20005
-        versionName = "2.0.5"
+        versionCode = 20006
+        versionName = "2.0.6"
     }
 
     androidResources {

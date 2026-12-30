@@ -8,8 +8,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
@@ -36,25 +38,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileTabContent(
     profile: UserProfile,
     stats: ProfileStats,
     onProfileUpdated: (UserProfile) -> Unit,
     onOpenFamilyProfiles: () -> Unit,
+    onOpenPdfPreview: (PdfPeriodSpec) -> Unit,
     onMessage: (String) -> Unit
 ) {
     val ctx = LocalContext.current
     val db = remember { DatabaseHelper.getInstance(ctx) }
     val p = LocalOuraPalette.current
-    val scope = rememberCoroutineScope()
 
     var name by remember(profile.id, profile.name) { mutableStateOf(profile.name) }
     var gender by remember(profile.id, profile.gender) { mutableStateOf(profile.gender) }
-    var pendingPdfDays by remember { mutableStateOf<Int?>(90) }
     var showPdfPicker by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -69,20 +73,6 @@ fun ProfileTabContent(
                 onProfileUpdated(updated)
                 onMessage("Foto profil disimpan secara lokal.")
             }.onFailure { onMessage("Gagal memilih foto.") }
-        }
-    }
-
-    val pdfSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val bytes = withContext(Dispatchers.IO) { PdfReportService.generateSummaryPdf(ctx, pendingPdfDays) }
-                    withContext(Dispatchers.IO) {
-                        ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    }
-                    onMessage("Ringkasan PDF dokter berhasil disimpan.")
-                }.onFailure { onMessage("Gagal membuat PDF: ${it.message}") }
-            }
         }
     }
 
@@ -183,66 +173,169 @@ fun ProfileTabContent(
                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, tint = p.stone)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Ekspor Ringkasan PDF untuk Dokter", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Text("Buat ringkasan A4 (30 hari / 90 hari / seluruh riwayat)", fontSize = 12.sp, color = p.textMuted)
+                        Text("Ringkasan PDF untuk Dokter", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Text("Pratinjau halaman A4 sebelum simpan atau bagikan", fontSize = 12.sp, color = p.textMuted)
                     }
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = p.stone)
-                }
-            }
-        }
-
-        // Clinical Reference Standards Overview
-        item {
-            OuraCard {
-                Text("STANDAR RUJUKAN AKTIF", style = OuraText.eyebrow(p.textMuted))
-                Spacer(Modifier.height(8.dp))
-                val rows = listOf(
-                    "IMT" to profile.bmiStandard.label,
-                    "Tekanan Darah" to profile.bpStandard.label,
-                    "Gula Darah" to profile.bloodSugarStandard.label,
-                    "Kolesterol" to profile.cholesterolStandard.label,
-                    "Asam Urat" to profile.uricAcidStandard.label,
-                    "Fungsi Hati" to profile.liverStandard.label,
-                    "Fungsi Ginjal" to profile.kidneyStandard.label
-                )
-                rows.forEachIndexed { idx, (k, v) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(k, fontSize = 12.5.sp, color = p.textSecondary)
-                        Spacer(Modifier.width(10.dp))
-                        Text(v, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    }
-                    if (idx < rows.lastIndex) HorizontalDivider(color = p.border)
                 }
             }
         }
     }
 
     if (showPdfPicker) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val todayEnd = remember {
+            Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        }
+        val thirtyDaysAgoStart = remember {
+            Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, -29)
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+        var customStartMs by remember { mutableStateOf(thirtyDaysAgoStart) }
+        var customEndMs by remember { mutableStateOf(todayEnd) }
+        var pickingStartDate by remember { mutableStateOf(false) }
+        var pickingEndDate by remember { mutableStateOf(false) }
+
+        ModalBottomSheet(
             onDismissRequest = { showPdfPicker = false },
-            title = { Text("Pilih Periode Laporan PDF") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30 to "30 Hari Terakhir", 90 to "90 Hari Terakhir", null to "Seluruh Riwayat").forEach { (days, lbl) ->
-                        OuraSecondaryButton(
-                            text = lbl,
-                            onClick = {
-                                pendingPdfDays = days
-                                showPdfPicker = false
-                                val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-                                pdfSaver.launch("ringkasan_catat_sehat_$stamp.pdf")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+            sheetState = sheetState,
+            containerColor = p.card
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Pilih Periode Laporan PDF", style = OuraText.editorial(p.textPrimary, 20.sp))
+                Text(
+                    "Pratinjau halaman A4 akan tampil di layar sebelum Anda simpan atau bagikan.",
+                    fontSize = 12.5.sp,
+                    color = p.textMuted
+                )
+                Spacer(Modifier.height(2.dp))
+                listOf(
+                    PdfPeriodSpec(daysWindow = 30, label = "30 Hari Terakhir"),
+                    PdfPeriodSpec(daysWindow = 90, label = "90 Hari Terakhir"),
+                    PdfPeriodSpec(daysWindow = null, label = "Seluruh Riwayat")
+                ).forEach { spec ->
+                    OuraSecondaryButton(
+                        text = spec.label,
+                        onClick = {
+                            showPdfPicker = false
+                            onOpenPdfPreview(spec)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(color = p.border)
+                Spacer(Modifier.height(2.dp))
+                Text("RENTANG TANGGAL KUSTOM", style = OuraText.eyebrow(p.textMuted))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surfaceAlt)
+                            .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                            .clickable { pickingStartDate = true }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text("Dari Tanggal", fontSize = 11.sp, color = p.textMuted)
+                        Spacer(Modifier.height(2.dp))
+                        Text(Formatters.shortDate(customStartMs), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surfaceAlt)
+                            .border(p.borderWidth, p.border, RoundedCornerShape(12.dp))
+                            .clickable { pickingEndDate = true }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text("Sampai Tanggal", fontSize = 11.sp, color = p.textMuted)
+                        Spacer(Modifier.height(2.dp))
+                        Text(Formatters.shortDate(customEndMs), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showPdfPicker = false }) { Text("Batal") } }
-        )
+
+                OuraPrimaryButton(
+                    text = "Lihat Pratinjau Rentang Ini",
+                    onClick = {
+                        val s = minOf(customStartMs, customEndMs)
+                        val e = maxOf(customStartMs, customEndMs)
+                        showPdfPicker = false
+                        onOpenPdfPreview(
+                            PdfPeriodSpec(
+                                daysWindow = null,
+                                startMs = s,
+                                endMs = e,
+                                label = "${Formatters.shortDate(s)} - ${Formatters.shortDate(e)}"
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        if (pickingStartDate) {
+            val dpState = rememberDatePickerState(initialSelectedDateMillis = customStartMs)
+            DatePickerDialog(
+                onDismissRequest = { pickingStartDate = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dpState.selectedDateMillis?.let { utcMs ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMs }
+                            customStartMs = Calendar.getInstance().apply {
+                                set(utcCal.get(Calendar.YEAR), utcCal.get(Calendar.MONTH), utcCal.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                        }
+                        pickingStartDate = false
+                    }) { Text("Pilih") }
+                },
+                dismissButton = { TextButton(onClick = { pickingStartDate = false }) { Text("Batal") } }
+            ) {
+                DatePicker(state = dpState)
+            }
+        }
+
+        if (pickingEndDate) {
+            val dpState = rememberDatePickerState(initialSelectedDateMillis = customEndMs)
+            DatePickerDialog(
+                onDismissRequest = { pickingEndDate = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dpState.selectedDateMillis?.let { utcMs ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMs }
+                            customEndMs = Calendar.getInstance().apply {
+                                set(utcCal.get(Calendar.YEAR), utcCal.get(Calendar.MONTH), utcCal.get(Calendar.DAY_OF_MONTH), 23, 59, 59)
+                                set(Calendar.MILLISECOND, 999)
+                            }.timeInMillis
+                        }
+                        pickingEndDate = false
+                    }) { Text("Pilih") }
+                },
+                dismissButton = { TextButton(onClick = { pickingEndDate = false }) { Text("Batal") } }
+            ) {
+                DatePicker(state = dpState)
+            }
+        }
     }
 }
 

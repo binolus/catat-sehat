@@ -2,7 +2,7 @@
   <img src="app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
 </p>
 
-<h1 align="center">Catat Sehat v2.0.5</h1>
+<h1 align="center">Catat Sehat v2.0.6</h1>
 
 <p align="center">
   <strong>Aplikasi pencatatan kesehatan mandiri Android (Native Kotlin + Jetpack Compose) yang 100% offline, ultra-ringan (~2 MB), dan privat.</strong><br/>
@@ -27,11 +27,10 @@
 
 ---
 
-## Yang Baru di v2.0.5
+## Yang Baru di v2.0.6
 
-- **Tarik untuk Segarkan (Pull-to-Refresh):** Tarik layar ke bawah di tab **Beranda** dan tab **Obat** untuk menyegarkan metrik, status minum obat, dan sinkronisasi widget secara instan.
-- **Segarkan Otomatis Saat Ganti Hari & Resume:** Pengingat obat, header riwayat (*Hari Ini* / *Kemarin*), dan widget ikut diperbarui otomatis saat aplikasi kembali dibuka maupun melewati pukul `00.00`.
-- **Kontras Status Bar Mode Terang & Label Pintasan:** Jam dan ikon status bar kini gelap dan tajam terbaca pada tema terang *Warm Paper*, serta label pintasan `"Foto Lab"` tampil utuh tanpa terpotong.
+- **Pratinjau Laporan PDF di Dalam Aplikasi:** Pilih periode (30 hari, 90 hari, seluruh riwayat, atau rentang tanggal kustom via kalender) untuk langsung melihat pratinjau halaman A4 di layar HP—bisa digulir dan diperbesar (*pinch-to-zoom*) sebelum memilih **Simpan PDF** atau **Bagikan**.
+- **Tab Profil Lebih Ringkas:** Menghapus kartu daftar *Standar Rujukan Aktif* yang memenuhi layar Profil agar tampilan lebih bersih dan fokus (pengaturan standar rujukan tetap dapat diakses langsung di tiap halaman metrik).
 
 ## Pembaruan Utama Seri v2.0
 

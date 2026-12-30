@@ -13,6 +13,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class PdfPeriodSpec(
+    val daysWindow: Int? = 90,
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+    val label: String = when (daysWindow) {
+        null -> "Seluruh Riwayat"
+        else -> "$daysWindow Hari Terakhir"
+    }
+)
+
 /**
  * Generates a clean, zero-dependency A4 doctor summary PDF using Android's native PdfDocument.
  */
@@ -20,17 +30,30 @@ object PdfReportService {
     private val dateFmt = SimpleDateFormat("d MMM yyyy, HH:mm", Locale("id", "ID"))
 
     fun generateSummaryPdf(context: Context, daysWindow: Int? = 90): ByteArray {
+        return generateSummaryPdf(context, PdfPeriodSpec(daysWindow = daysWindow))
+    }
+
+    fun generateSummaryPdf(context: Context, period: PdfPeriodSpec): ByteArray {
         val db = DatabaseHelper.getInstance(context)
         val profile: UserProfile = db.getProfile()
-        val cutoff = daysWindow?.let { System.currentTimeMillis() - it * 24L * 60L * 60L * 1000L }
+        val cutoff = if (period.startMs == null) {
+            period.daysWindow?.let { System.currentTimeMillis() - it * 24L * 60L * 60L * 1000L }
+        } else null
 
-        val bp = db.getBloodPressureRecords(50).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val bs = db.getBloodSugarRecords(50).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val bmi = db.getBmiRecords(30).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val chol = db.getCholesterolRecords(30).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val uric = db.getUricAcidRecords(30).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val liver = db.getLiverRecords(20).filter { cutoff == null || it.recordedAtMs >= cutoff }
-        val kidney = db.getKidneyRecords(20).filter { cutoff == null || it.recordedAtMs >= cutoff }
+        fun inRange(ts: Long): Boolean {
+            if (period.startMs != null && period.endMs != null) {
+                return ts in period.startMs..period.endMs
+            }
+            return cutoff == null || ts >= cutoff
+        }
+
+        val bp = db.getBloodPressureRecords(50).filter { inRange(it.recordedAtMs) }
+        val bs = db.getBloodSugarRecords(50).filter { inRange(it.recordedAtMs) }
+        val bmi = db.getBmiRecords(30).filter { inRange(it.recordedAtMs) }
+        val chol = db.getCholesterolRecords(30).filter { inRange(it.recordedAtMs) }
+        val uric = db.getUricAcidRecords(30).filter { inRange(it.recordedAtMs) }
+        val liver = db.getLiverRecords(20).filter { inRange(it.recordedAtMs) }
+        val kidney = db.getKidneyRecords(20).filter { inRange(it.recordedAtMs) }
         val meds = db.getMedicationSchedules().filter { it.active }
 
         val doc = PdfDocument()
@@ -92,7 +115,7 @@ object PdfReportService {
             }
         }
 
-        val periodLabel = if (daysWindow == null) "Seluruh Riwayat" else "$daysWindow Hari Terakhir"
+        val periodLabel = period.label
         canvas.drawText("Ringkasan Kesehatan Catat Sehat", margin, y, titlePaint)
         y += 18f
         canvas.drawText(

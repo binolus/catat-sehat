@@ -36,6 +36,7 @@ import androidx.fragment.app.FragmentActivity
 import id.catatsehat.catat_sehat.data.CatatSehatBackupCodec
 import id.catatsehat.catat_sehat.data.DatabaseHelper
 import id.catatsehat.catat_sehat.data.NotificationService
+import id.catatsehat.catat_sehat.data.PdfPeriodSpec
 import id.catatsehat.catat_sehat.data.UpdateService
 import id.catatsehat.catat_sehat.models.*
 import id.catatsehat.catat_sehat.ui.screens.*
@@ -58,6 +59,7 @@ private sealed interface AppRoute {
     data object FamilyProfiles : AppRoute
     data object Hbpm : AppRoute
     data object UpdateCheck : AppRoute
+    data class PdfPreview(val period: PdfPeriodSpec) : AppRoute
 }
 
 class MainActivity : FragmentActivity() {
@@ -327,6 +329,11 @@ private fun CatatSehatRoot(
             AppRoute.FamilyProfiles -> FamilyProfilesScreen(onBack = { route = AppRoute.MainTabs }, onProfileChanged = { reloadAll() })
             AppRoute.Hbpm -> HbpmScreen(onBack = { route = AppRoute.MetricDetail(MetricCardType.BLOOD_PRESSURE) }, onDataChanged = { reloadAll() })
             AppRoute.UpdateCheck -> UpdateScreen(onBack = { route = AppRoute.MainTabs }, onMessage = ::showMessage)
+            is AppRoute.PdfPreview -> PdfPreviewScreen(
+                period = active.period,
+                onBack = { route = AppRoute.MainTabs },
+                onMessage = ::showMessage
+            )
             AppRoute.MainTabs -> {
                 Scaffold(
                     containerColor = p.canvas,
@@ -388,6 +395,7 @@ private fun CatatSehatRoot(
                                     reloadAll()
                                 },
                                 onOpenFamilyProfiles = { route = AppRoute.FamilyProfiles },
+                                onOpenPdfPreview = { period -> route = AppRoute.PdfPreview(period) },
                                 onMessage = ::showMessage
                             )
                             3 -> SettingsTabContent(

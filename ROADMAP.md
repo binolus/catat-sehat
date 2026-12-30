@@ -209,6 +209,12 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.1.x`). Seluruh fit
 
 ---
 
+## v2.0.6 *(Dirilis)*
+- [x] **Pratinjau Laporan PDF di Dalam Aplikasi (Dengan Zoom, Simpan & Bagikan)**: tampilkan pratinjau halaman A4 Laporan PDF Dokter secara langsung di layar menggunakan `PdfRenderer` bawaan Android (bisa gulir & *pinch-to-zoom* dengan ketuk halaman) sebelum menyimpan file, lengkap dengan tombol **Simpan PDF** dan **Bagikan** serta opsi **Rentang Tanggal Kustom** (`DatePicker`)
+- [x] **Hapus Kartu "Standar Rujukan Aktif" dari Tab Profil**: bersihkan kartu daftar 7 standar rujukan *read-only* yang penuh dan tidak rata di tab Profil agar halaman Profil lebih ringkas dan fokus (pengaturan standar rujukan tetap tersedia langsung di tiap halaman metrik)
+
+---
+
 ## v2.1.0 *(Direncanakan — Backlog Fitur)*
 - [ ] **Widget Layar Utama Tambahan (2x2 & 4x1)**: tambah 3 ukuran widget baru di luar `4x2`, yaitu `2x2` khusus **Obat Berikutnya** (dengan tombol **Minum**), `2x2` khusus **Ringkasan Tensi & Gula**, dan `4x1` pita horizontal ringkas **Obat Berikutnya**
 - [ ] **Ketuk Bagian Widget Langsung ke Halaman Terkait**: ketuk area **Tensi** untuk membuka detail Tekanan Darah, **Gula** untuk Gula Darah, dan **Obat** untuk tab Obat (tombol **Minum** instan tetap dipertahankan)
