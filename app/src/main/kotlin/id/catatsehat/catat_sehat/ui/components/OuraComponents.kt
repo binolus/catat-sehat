@@ -102,13 +102,20 @@ fun OuraPrimaryButton(
             containerColor = p.primary,
             contentColor = p.onPrimary
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        contentPadding = PaddingValues(horizontal = if (icon != null) 12.dp else 16.dp, vertical = 10.dp)
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
         }
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = text,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+            lineHeight = 16.sp,
+            maxLines = 2,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -133,13 +140,20 @@ fun OuraSecondaryButton(
             containerColor = p.card,
             contentColor = fg
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+        contentPadding = PaddingValues(horizontal = if (icon != null) 10.dp else 14.dp, vertical = 10.dp)
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
         }
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = text,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+            lineHeight = 16.sp,
+            maxLines = 2,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -225,9 +239,10 @@ fun StatusPill(
             status.label,
             color = fg,
             fontSize = fontSize,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 2,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -289,7 +304,7 @@ fun StandardSelectorBar(
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(label, fontSize = 11.sp, color = p.textMuted, fontWeight = FontWeight.SemiBold)
-            Text(value, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 2)
         }
         Spacer(Modifier.width(8.dp))
         Text("Ganti", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.stone)

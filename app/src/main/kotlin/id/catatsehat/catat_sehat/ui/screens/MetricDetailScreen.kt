@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -165,7 +166,7 @@ fun MetricDetailScreen(
             TopAppBar(
                 title = { Text(metricType.title, style = OuraText.editorial(p.textPrimary, 20.sp)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = p.textPrimary) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = p.textPrimary) }
                 },
                 actions = {
                     IconButton(onClick = { showFormSheet = true }) {
@@ -193,20 +194,30 @@ fun MetricDetailScreen(
                         text = "Mode HBPM",
                         icon = Icons.Outlined.Timer,
                         onClick = onOpenHbpm,
-                        modifier = Modifier.weight(2f)
+                        modifier = Modifier.weight(1f)
+                    )
+                    OuraPrimaryButton(
+                        text = "Tambah Data",
+                        icon = Icons.Rounded.Add,
+                        onClick = { showFormSheet = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    OuraPrimaryButton(
+                        text = "Tambah Data Baru",
+                        icon = Icons.Rounded.Add,
+                        onClick = { showFormSheet = true },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                OuraPrimaryButton(
-                    text = "Tambah Data Baru",
-                    icon = Icons.Rounded.Add,
-                    onClick = { showFormSheet = true },
-                    modifier = Modifier.weight(3f)
-                )
             }
         }
     ) { inner ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(inner),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .imePadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

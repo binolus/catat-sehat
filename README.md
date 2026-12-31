@@ -2,7 +2,7 @@
   <img src="app/src/main/res/drawable-xxhdpi/splash_logo.png" alt="Catat Sehat" width="112" />
 </p>
 
-<h1 align="center">Catat Sehat v2.0.7</h1>
+<h1 align="center">Catat Sehat v2.0.8</h1>
 
 <p align="center">
   <strong>Aplikasi pencatatan kesehatan mandiri Android (Native Kotlin + Jetpack Compose) yang 100% offline, ultra-ringan (~2 MB), dan privat.</strong><br/>
@@ -27,13 +27,11 @@
 
 ---
 
-## Yang Baru di v2.0.7
+## Yang Baru di v2.0.8
 
-- **Laporan PDF Dokter v2 (Setara v1.5.4):** Header dua kolom, tabel terstruktur ber-header biru & zebra-striping (`Ringkasan Nilai Terakhir`, `Jadwal Obat Aktif`, riwayat seluruh metrik), badge status berwarna, kolom **Alasan / Rentang Nilai** + catatan, **Grafik Tren Ringkas** (Tekanan Darah & Gula Darah), persentase **Kepatuhan Obat Rutin** + tabel **Obat Insidental (PRN)**, **4 Metrik Opsional**, dan nomor halaman `Hal X/Y`.
-- **Detail Riwayat & Edit Catatan (Semua 11 Metrik):** Ketuk kartu riwayat mana saja untuk melihat penjelasan rentang acuan dan langsung **Edit** angka, tanggal/jam, atau catatan.
-- **Mode HBPM Lengkap:** Checklist 4 langkah sebelum ukur, kalkulator 2x ukur otomatis rata-rata & simpan, **timer jeda 1 menit dengan bunyi & getar**, serta pilihan pola jadwal (HBPM 7 hari / stabil 3x atau 1x seminggu).
-- **Edit Jadwal Obat & Konfirmasi Hapus Aman:** Tambah aksi **Edit**, pemilih **Bentuk / Satuan**, **Tanggal Mulai** untuk durasi terbatas, dan dialog konfirmasi hapus yang menjaga riwayat minum tetap tersimpan secara default.
-- **Pengaturan Lengkap & Layar Health Connect:** Panel status izin notifikasi + **Tes Notifikasi** + **Nada & Sistem**, pemilih **Refresh Rate 60/90/120Hz**, interval pengingat cadangan (`7–90 hari`), sakelar cek pembaruan otomatis, serta layar **Android Health Connect** lengkap dengan rentang `7/14/30 hari`, tawaran tampilkan kartu `SpO2/Tidur`, dan panduan smartwatch.
+- **Perbaikan Form Mode HBPM (Lega & Aman Keyboard):** Input Pengukuran 1 dan 2 disusun 2 kolom (`Sistolik` + `Diastolik`) dengan baris `Nadi (opsional)` di bawahnya agar label tidak patah huruf, dilengkapi `.imePadding()` supaya kolom Pengukuran 2 tetap terlihat di atas keyboard, serta kartu rata-rata 2x ukur dengan pil status yang selalu tampil utuh.
+- **Bebas Teks Terpotong (`...`) di Seluruh Layar:** Memperbaiki tombol bawah Tekanan Darah (`Mode HBPM` + `Tambah Data`), tombol Pengaturan (`Tes Notifikasi` + `Nada Sistem`), pil bacaan grafik tren (kini 2 baris rapi: nilai lengkap + tanggal), bar pedoman rujukan, `StatusPill`, kartu pintasan & kartu metrik Beranda (adaptif untuk Mode Huruf Besar), serta pilihan aturan makan obat memakai `FlowRow`.
+- **Keyboard-Safe di Semua Layar Input:** Menambahkan `.imePadding()` pada Mode HBPM, Tab Profil, Onboarding, dan pencarian riwayat metrik.
 
 ## Pembaruan Utama Seri v2.0
 

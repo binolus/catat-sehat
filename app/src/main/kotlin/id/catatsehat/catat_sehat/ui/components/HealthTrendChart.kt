@@ -35,7 +35,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.catatsehat.catat_sehat.models.ChartRange
@@ -150,26 +150,34 @@ fun HealthTrendChart(
                 }
                 AnimatedContent(
                     targetState = pt,
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 2.dp),
                     label = "chartReadout"
                 ) { current ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(primaryCol))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            current.tooltipText,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = p.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(6.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(primaryCol))
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                current.tooltipText,
+                                fontSize = 12.5.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.textPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             dateFmt.format(Date(current.dateMs)),
                             fontSize = 11.sp,
-                            color = p.textSecondary
+                            color = p.textSecondary,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -424,9 +432,9 @@ private fun aggregatePoints(
             val secs = list.mapNotNull { it.secondaryValue }
             val avgS = secs.takeIf { it.isNotEmpty() }?.average()
             val tip = when {
-                avgS != null && unit == "mmHg" -> "${fmt(avgP)}/${fmt(avgS)} $unit (Rata-rata ${list.size}x)"
+                avgS != null && unit == "mmHg" -> "${fmt(avgP)}/${fmt(avgS)} $unit · Rata-rata ${list.size}x"
                 avgS != null && secondaryLabel != null -> "$primaryLabel ${fmt(avgP)} · $secondaryLabel ${fmt(avgS)} $unit (${list.size}x)"
-                else -> "$primaryLabel ${fmt(avgP)} $unit (Rata-rata ${list.size}x)".trim()
+                else -> "$primaryLabel ${fmt(avgP)} $unit · Rata-rata ${list.size}x".trim()
             }
             ChartPoint(
                 dateMs = list.last().dateMs,

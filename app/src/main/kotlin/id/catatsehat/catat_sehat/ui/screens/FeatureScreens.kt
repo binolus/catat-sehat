@@ -963,8 +963,11 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
         }
     ) { inner ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .imePadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -1122,32 +1125,39 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
 
                     Text("Pengukuran 1", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = sys1,
                             onValueChange = { sys1 = it },
-                            label = { Text("Sistolik") },
+                            label = { Text("Sistolik (mmHg)", fontSize = 12.5.sp, maxLines = 1) },
+                            placeholder = { Text("120") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = dia1,
                             onValueChange = { dia1 = it },
-                            label = { Text("Diastolik") },
+                            label = { Text("Diastolik (mmHg)", fontSize = 12.5.sp, maxLines = 1) },
+                            placeholder = { Text("80") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = hr1,
-                            onValueChange = { hr1 = it },
-                            label = { Text("Nadi") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = hr1,
+                        onValueChange = { hr1 = it },
+                        label = { Text("Nadi / Detak Jantung (bpm, opsional)", fontSize = 12.5.sp) },
+                        placeholder = { Text("72") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Spacer(Modifier.height(12.dp))
                     Row(
@@ -1158,7 +1168,7 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                             .border(p.borderWidth, p.border, RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Timer Jeda 1 Menit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
@@ -1186,39 +1196,47 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Text("Pengukuran 2", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = sys2,
                             onValueChange = { sys2 = it },
-                            label = { Text("Sistolik") },
+                            label = { Text("Sistolik (mmHg)", fontSize = 12.5.sp, maxLines = 1) },
+                            placeholder = { Text("120") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = dia2,
                             onValueChange = { dia2 = it },
-                            label = { Text("Diastolik") },
+                            label = { Text("Diastolik (mmHg)", fontSize = 12.5.sp, maxLines = 1) },
+                            placeholder = { Text("80") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = hr2,
-                            onValueChange = { hr2 = it },
-                            label = { Text("Nadi") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = hr2,
+                        onValueChange = { hr2 = it },
+                        label = { Text("Nadi / Detak Jantung (bpm, opsional)", fontSize = 12.5.sp) },
+                        placeholder = { Text("72") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Catatan tambahan (opsional)") },
+                        label = { Text("Catatan tambahan (opsional)", fontSize = 12.5.sp) },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1226,24 +1244,45 @@ fun HbpmScreen(onBack: () -> Unit, onDataChanged: () -> Unit) {
                         val st = HealthClassifier.classifyBloodPressure(validAvg.first, validAvg.second, profile.bpStandard)
                         val (fg, bg) = p.statusColors(st.level)
                         Spacer(Modifier.height(12.dp))
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(bg)
                                 .border(1.dp, fg.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column {
-                                Text("Rata-rata 2x Pengukuran", fontSize = 11.5.sp, color = fg, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Text(
-                                    "${validAvg.first} / ${validAvg.second} mmHg${validAvg.third?.let { " · $it bpm" }.orEmpty()}",
-                                    style = OuraText.metricValue(p.textPrimary, 18.sp)
+                                    "Rata-rata 2x Pengukuran",
+                                    fontSize = 12.sp,
+                                    color = fg,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(Modifier.width(8.dp))
+                                StatusPill(st)
                             }
-                            StatusPill(st)
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "${validAvg.first} / ${validAvg.second} mmHg",
+                                    style = OuraText.metricValue(p.textPrimary, 19.sp)
+                                )
+                                validAvg.third?.let { avgHr ->
+                                    Text(
+                                        "♥ $avgHr bpm",
+                                        style = OuraText.metricValue(p.heartFg, 13.sp, FontWeight.SemiBold)
+                                    )
+                                }
+                            }
                         }
                     }
 

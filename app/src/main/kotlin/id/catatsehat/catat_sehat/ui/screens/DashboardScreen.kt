@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -252,10 +254,13 @@ fun HomeTabContent(
 
         // Quick Action Strip (Stone icons, no competing blue)
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                QuickTile("Ringkasan Tren", Icons.Rounded.Insights, onOpenTrendSummary, Modifier.weight(1f))
-                QuickTile("Kontrol & Lab", Icons.Outlined.EventNote, onOpenCheckups, Modifier.weight(1f))
-                QuickTile("Foto Lab", Icons.Outlined.PhotoLibrary, onOpenLabAttachments, Modifier.weight(1f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)
+            ) {
+                QuickTile("Ringkasan Tren", Icons.Rounded.Insights, onOpenTrendSummary, Modifier.weight(1f).fillMaxHeight())
+                QuickTile("Kontrol & Lab", Icons.AutoMirrored.Outlined.EventNote, onOpenCheckups, Modifier.weight(1f).fillMaxHeight())
+                QuickTile("Foto Lab", Icons.Outlined.PhotoLibrary, onOpenLabAttachments, Modifier.weight(1f).fillMaxHeight())
             }
         }
 
@@ -291,11 +296,11 @@ fun HomeTabContent(
             itemsIndexed(rows) { _, pair ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)
                 ) {
-                    MetricDashboardCard(pair[0].type, state, onOpenMetric, Modifier.weight(1f))
+                    MetricDashboardCard(pair[0].type, state, onOpenMetric, Modifier.weight(1f).fillMaxHeight())
                     if (pair.size > 1) {
-                        MetricDashboardCard(pair[1].type, state, onOpenMetric, Modifier.weight(1f))
+                        MetricDashboardCard(pair[1].type, state, onOpenMetric, Modifier.weight(1f).fillMaxHeight())
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
@@ -317,16 +322,16 @@ private fun QuickTile(label: String, icon: ImageVector, onClick: () -> Unit, mod
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
         ) {
             Icon(icon, contentDescription = null, tint = p.stone, modifier = Modifier.size(19.dp))
             Text(
                 label,
                 fontSize = 11.5.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
                 textAlign = TextAlign.Center
             )
         }
@@ -344,7 +349,7 @@ private fun MetricDashboardCard(
     val prof = state.profile
 
     OuraCard(
-        modifier = modifier.height(212.dp),
+        modifier = modifier.heightIn(min = 212.dp),
         onClick = { onOpenMetric(type) },
         contentPadding = PaddingValues(14.dp)
     ) {
@@ -370,9 +375,8 @@ private fun MetricDashboardCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "${String.format(Locale.US, "%.1f", r.weightKg)} kg · ${String.format(Locale.US, "%.0f", r.heightCm)} cm",
-                        style = OuraText.metricValue(fg, 16.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        style = OuraText.metricValue(fg, 15.5.sp),
+                        lineHeight = 19.sp
                     )
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -413,7 +417,7 @@ private fun MetricDashboardCard(
                 else {
                     val st = HealthClassifier.classifyBloodSugar(r.valueMgDl, r.type, prof.bloodSugarStandard)
                     val fg = p.statusColors(st.level).first
-                    Text("${Formatters.shortDate(r.recordedAtMs)} · ${r.type.label}", fontSize = 10.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${Formatters.shortDate(r.recordedAtMs)} · ${r.type.label}", fontSize = 10.5.sp, lineHeight = 14.sp, color = p.textMuted)
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("${r.valueMgDl.roundToInt()}", style = OuraText.metricValue(fg, 23.sp))
@@ -606,7 +610,7 @@ fun CustomizeCardsScreen(
             TopAppBar(
                 title = { Text("Atur Kartu Dasbor", style = OuraText.editorial(p.textPrimary, 21.sp)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = p.textPrimary) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = p.textPrimary) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = p.canvas)
             )

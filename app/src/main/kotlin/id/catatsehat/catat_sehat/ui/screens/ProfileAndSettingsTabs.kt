@@ -79,7 +79,10 @@ fun ProfileTabContent(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(p.canvas),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.canvas)
+            .imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -418,7 +421,10 @@ fun SettingsTabContent(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(p.canvas),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.canvas)
+            .imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -558,7 +564,7 @@ fun SettingsTabContent(
                         modifier = Modifier.weight(1f)
                     )
                     OuraSecondaryButton(
-                        text = "Nada & Sistem",
+                        text = "Nada Sistem",
                         icon = Icons.Rounded.Tune,
                         onClick = { NotificationService.openSystemNotificationSettings(ctx) },
                         modifier = Modifier.weight(1f)

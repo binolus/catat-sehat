@@ -225,6 +225,13 @@ Daftar rencana pengembangan **Catat Sehat** (`v1.0.0` – `v2.1.x`). Seluruh fit
 
 ---
 
+## v2.0.8 *(Dirilis — Perbaikan & Audit Menyeluruh UI Anti-Terpotong)*
+- [x] **Perbaikan Form Mode HBPM (Input Lega, Keyboard-Safe IME & Badge Status Utuh)**: ubah input Pengukuran 1 dan 2 dari 3 kolom sempit menjadi 2 kolom (`Sistolik` + `Diastolik`) dan baris `Nadi (opsional)` agar label `"Diastolik"` tidak patah huruf; tambahkan `.imePadding()` agar kolom Pengukuran 2 dan catatan selalu terlihat di atas keyboard; serta perbaiki kartu rata-rata 2x pengukuran agar badge status (`Optimal`, `Normal Berisiko`, dan lainnya) tampil utuh tanpa terpotong `Opti...`
+- [x] **Hilangkan Pemotongan Teks (`...`) pada Tombol, Grafik Tren & Bar Pedoman**: perbaiki proporsi tombol bawah Tekanan Darah (`Mode HBPM` + `Tambah Data`) agar tidak menjadi `Mode H...`, perbaiki tombol Pengaturan (`Tes Notifikasi` + `Nada Sistem`) agar tidak menjadi `Nada & Sist...`, ubah pil pembacaan grafik tren menjadi 2 baris rapi (nilai lengkap di atas, tanggal di bawah) agar tidak terpotong `Rata-...`, serta izinkan bar pedoman rujukan tampil 2 baris utuh
+- [x] **Audit & Perbaikan UI Menyeluruh di Seluruh Layar**: hapus `Ellipsis` yang memotong tombol aksi (`OuraPrimaryButton` / `OuraSecondaryButton`), `StatusPill`, kartu pintasan Beranda (`QuickTile`), dan kartu metrik 2 kolom (gunakan `heightIn(min = ...)` agar aman saat Mode Huruf Besar); ubah pilihan aturan makan obat ke `FlowRow` agar tidak mepet; serta tambahkan `.imePadding()` di seluruh layar ber-input teks (`HbpmScreen`, `ProfileTabContent`, `OnboardingScreen`, `MetricDetailScreen`)
+
+---
+
 ## v2.1.0 *(Direncanakan — Backlog Fitur)*
 - [ ] **Widget Layar Utama Tambahan (2x2 & 4x1)**: tambah 3 ukuran widget baru di luar `4x2`, yaitu `2x2` khusus **Obat Berikutnya** (dengan tombol **Minum**), `2x2` khusus **Ringkasan Tensi & Gula**, dan `4x1` pita horizontal ringkas **Obat Berikutnya**
 - [ ] **Ketuk Bagian Widget Langsung ke Halaman Terkait**: ketuk area **Tensi** untuk membuka detail Tekanan Darah, **Gula** untuk Gula Darah, dan **Obat** untuk tab Obat (tombol **Minum** instan tetap dipertahankan)

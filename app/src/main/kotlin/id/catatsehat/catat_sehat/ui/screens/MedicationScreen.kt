@@ -414,18 +414,18 @@ fun MedicationTabContent(
                                                 Text(
                                                     entry.title,
                                                     fontSize = 14.sp,
+                                                    lineHeight = 18.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = p.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    maxLines = 2
                                                 )
                                                 Spacer(Modifier.height(1.dp))
                                                 Text(
                                                     entry.subtitle,
                                                     fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
                                                     color = p.textMuted,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    maxLines = 2
                                                 )
                                             }
                                             Spacer(Modifier.width(8.dp))
@@ -618,18 +618,21 @@ fun MedicationTabContent(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
-                    val sel = r == rule
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (sel) p.stone else p.surfaceAlt)
-                            .clickable { rule = r }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) { Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Aturan Minum", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Sebelum Makan", "Sesudah Makan", "Bebas").forEach { r ->
+                        val sel = r == rule
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (sel) p.stone else p.surfaceAlt)
+                                .border(p.borderWidth, if (sel) p.stone else p.border, CircleShape)
+                                .clickable { rule = r }
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Text(r, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sel) p.card else p.textPrimary) }
+                    }
                 }
             }
 

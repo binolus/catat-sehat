@@ -93,6 +93,7 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(p.canvas)
             .statusBarsPadding()
+            .imePadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 28.dp),
